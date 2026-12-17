@@ -44,6 +44,37 @@ ThemeData buildTheme(Palette palette) {
       labelSmall: t(11, FontWeight.w500, palette.muted),
     ),
     dividerColor: palette.line,
+    dividerTheme: DividerThemeData(
+      color: palette.line,
+      thickness: 1,
+      space: 1,
+    ),
+    cardTheme: CardThemeData(
+      color: palette.surface,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.card),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      height: Sizes.navBar,
+      backgroundColor: palette.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      indicatorColor: palette.tint,
+      indicatorShape: const StadiumBorder(),
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: palette.ink,
+      contentTextStyle: t(14, FontWeight.w500, palette.surface),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.field),
+      ),
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: palette.app,
       surfaceTintColor: Colors.transparent,
@@ -55,9 +86,9 @@ ThemeData buildTheme(Palette palette) {
       style: FilledButton.styleFrom(
         backgroundColor: palette.accent,
         foregroundColor: palette.onAccent,
-        minimumSize: const Size.fromHeight(52),
+        minimumSize: const Size.fromHeight(Sizes.button),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.field),
+          borderRadius: BorderRadius.circular(Radii.button),
         ),
         textStyle: t(16, FontWeight.w600, palette.onAccent),
       ),
@@ -68,6 +99,7 @@ ThemeData buildTheme(Palette palette) {
       hintStyle: t(15, FontWeight.w400, palette.muted),
       contentPadding:
           const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      constraints: const BoxConstraints(minHeight: Sizes.field),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(Radii.field),
         borderSide: BorderSide(color: palette.line),

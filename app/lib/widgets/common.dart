@@ -8,11 +8,15 @@ class Panel extends StatelessWidget {
   const Panel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(14),
+    this.padding = const EdgeInsets.all(Insets.card),
+    this.tonal = false,
   });
 
   final Widget child;
   final EdgeInsets padding;
+
+  /// Tonal containers carry the hero figure; the plain surface carries lists.
+  final bool tonal;
 
   @override
   Widget build(BuildContext context) {
@@ -21,9 +25,8 @@ class Panel extends StatelessWidget {
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: palette.surface,
+        color: tonal ? palette.tonal : palette.surface,
         borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: palette.line),
       ),
       child: child,
     );
@@ -233,4 +236,254 @@ int daysToExpiry(String isoDate, DateTime now) {
   final parsed = DateTime.tryParse(isoDate);
   if (parsed == null) return 9999;
   return parsed.difference(DateTime(now.year, now.month, now.day)).inDays;
+}
+
+/// A grouped list drawn the way the screens are: one surface, separators that
+/// start after the leading icon rather than running edge to edge.
+class InsetList extends StatelessWidget {
+  const InsetList({super.key, required this.children, this.padding});
+
+  final List<Widget> children;
+  final EdgeInsets? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    final rows = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) {
+        rows.add(
+          Padding(
+            padding:
+                const EdgeInsetsDirectional.only(start: Sizes.separatorInset),
+            child: Container(height: 1, color: palette.line),
+          ),
+        );
+      }
+      rows.add(children[i]);
+    }
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(Radii.card),
+      ),
+      padding: padding ?? EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: rows,
+      ),
+    );
+  }
+}
+
+/// One line of an [InsetList]: title, subtitle, badge, trailing figure.
+class InsetRow extends StatelessWidget {
+  const InsetRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.leading,
+    this.trailing,
+    this.badge,
+    this.onTap,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? leading;
+  final Widget? trailing;
+  final Widget? badge;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 10)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: palette.ink,
+                    ),
+                  ),
+                  if (subtitle != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: palette.muted),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (badge != null) ...[const SizedBox(width: 8), badge!],
+            if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+enum Tone { neutral, accent, warm, hot }
+
+/// The badge rule in one place: neutral for normal, amber for a warning, red
+/// for something already wrong. No colour without meaning.
+class ToneBadge extends StatelessWidget {
+  const ToneBadge(this.label, {super.key, this.tone = Tone.neutral});
+
+  final String label;
+  final Tone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    final background = switch (tone) {
+      Tone.warm => palette.warm,
+      Tone.hot => palette.hot,
+      Tone.accent => palette.tint,
+      Tone.neutral => palette.tint,
+    };
+    final foreground = switch (tone) {
+      Tone.warm => palette.onWarm,
+      Tone.hot => palette.onHot,
+      Tone.accent => palette.accent,
+      Tone.neutral => palette.muted,
+    };
+    return Container(
+      height: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 9),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: foreground,
+        ),
+      ),
+    );
+  }
+}
+
+/// The two alert tiles under the hero: amber for a warning, red for a fault.
+class AlertTile extends StatelessWidget {
+  const AlertTile({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.hint,
+    this.hot = false,
+    this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final String hint;
+  final bool hot;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    final foreground = hot ? palette.onHot : palette.onWarm;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Radii.card),
+      child: Container(
+        padding:
+            const EdgeInsets.symmetric(horizontal: Insets.tile, vertical: 13),
+        decoration: BoxDecoration(
+          color: hot ? palette.hot : palette.warm,
+          borderRadius: BorderRadius.circular(Radii.card),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label,
+                style: TextStyle(fontSize: 11.5, color: palette.muted)),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.8,
+                color: foreground,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            Text(hint,
+                style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: foreground)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A small figure under the lists: cost, profit, a count.
+class StatBox extends StatelessWidget {
+  const StatBox({
+    super.key,
+    required this.label,
+    required this.value,
+    this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(fontSize: 11, color: palette.muted)),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+              color: color ?? palette.ink,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

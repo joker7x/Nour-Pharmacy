@@ -155,7 +155,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                                   fontWeight: FontWeight.w600,
                                   color: palette.ink)),
                           subtitle: Text(
-                            '${item.itemCode} · ${item.salesPrice.grouped} ج.م · '
+                            '${item.itemCode} · ${item.salesPrice.grouped} · '
                             '${item.stockPacks} علبة',
                             style:
                                 TextStyle(fontSize: 12, color: palette.muted),

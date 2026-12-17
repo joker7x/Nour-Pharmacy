@@ -15,6 +15,11 @@ class Palette {
     required this.warn,
     required this.danger,
     required this.onAccent,
+    this.tonal = const Color(0xFFEDF1F8),
+    this.warm = const Color(0xFFFCF0DA),
+    this.hot = const Color(0xFFFBE7E4),
+    this.onWarm = const Color(0xFF8A5A00),
+    this.onHot = const Color(0xFFA32A22),
   });
 
   final String name;
@@ -28,6 +33,17 @@ class Palette {
   final Color warn;
   final Color danger;
   final Color onAccent;
+
+  /// Material 3 tonal container: the hero card and the pill behind an active
+  /// tab. Slightly bluer and flatter than [tint].
+  final Color tonal;
+
+  /// The two alert containers. [warm] carries amber text, [hot] red text; the
+  /// hue is the meaning, not decoration.
+  final Color warm;
+  final Color hot;
+  final Color onWarm;
+  final Color onHot;
 }
 
 /// 1 - Corely Desktop's own greys with its own blue. Taken from the desktop
@@ -126,13 +142,26 @@ const Palette kPalette = corely; // palette 1, chosen by the pharmacist 17 Dec 2
 
 /// iOS-style scale, used everywhere instead of Material's defaults.
 class Insets {
-  static const double gutter = 16;
+  static const double gutter = 14;
   static const double card = 16;
   static const double row = 12;
+  static const double tile = 15;
 }
 
+/// iOS structure: 22pt continuous cards, 20pt filled controls, full pills.
 class Radii {
-  static const double card = 16;
-  static const double field = 12;
+  static const double card = 22;
+  static const double field = 16;
+  static const double button = 20;
+  static const double sheet = 24;
   static const double pill = 999;
+}
+
+/// Heights that keep the same rhythm as the approved screens.
+class Sizes {
+  static const double button = 54;
+  static const double ghostButton = 48;
+  static const double field = 50;
+  static const double navBar = 66;
+  static const double separatorInset = 16;
 }

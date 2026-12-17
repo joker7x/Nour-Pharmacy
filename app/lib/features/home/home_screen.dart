@@ -6,6 +6,7 @@ import 'package:pharma_core/pharma_core.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
+import '../../widgets/nav.dart';
 
 class _DaySummary {
   const _DaySummary({
@@ -65,6 +66,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final palette = kPalette;
     return Scaffold(
+      bottomNavigationBar: const AppNavBar(active: 0),
       body: SafeArea(
         child: FutureBuilder<_DaySummary>(
           future: _summary,
@@ -103,6 +105,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
                     children: [
                       Panel(
+                        tonal: true,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -119,11 +122,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               textBaseline: TextBaseline.alphabetic,
                               children: [
                                 MoneyText(summary?.total ?? Money.zero,
-                                    size: 34, weight: FontWeight.w700),
-                                const SizedBox(width: 6),
-                                Text('ج.م',
-                                    style: TextStyle(
-                                        fontSize: 12, color: palette.muted)),
+                                    size: 38, weight: FontWeight.w700),
                               ],
                             ),
                             const Divider(height: 20),
@@ -142,20 +141,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: _Tile(
+                            child: AlertTile(
                               label: 'نواقص',
                               value: '${summary?.lowStock ?? 0}',
                               hint: 'تحت حد الطلب',
-                              color: palette.warn,
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: _Tile(
+                            child: AlertTile(
                               label: 'صلاحية قريبة',
                               value: '${summary?.expiring ?? 0}',
                               hint: 'خلال 30 يوم',
-                              color: palette.danger,
+                              hot: true,
                             ),
                           ),
                         ],
@@ -272,37 +270,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: kPalette.ink)),
-        ],
-      ),
-    );
-  }
-}
-
-class _Tile extends StatelessWidget {
-  const _Tile({
-    required this.label,
-    required this.value,
-    required this.hint,
-    required this.color,
-  });
-
-  final String label;
-  final String value;
-  final String hint;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label,
-              style: TextStyle(fontSize: 12, color: kPalette.muted)),
-          Text(value,
-              style: TextStyle(
-                  fontSize: 24, fontWeight: FontWeight.w700, color: color)),
-          Text(hint, style: TextStyle(fontSize: 11, color: color)),
         ],
       ),
     );

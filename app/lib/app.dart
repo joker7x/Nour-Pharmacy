@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import 'features/home/home_screen.dart';
+import 'features/placeholder/placeholder_screen.dart';
 import 'features/purchase/purchase_screen.dart';
 import 'features/sale/sale_screen.dart';
 import 'theme/theme.dart';
@@ -14,6 +15,30 @@ final _router = GoRouter(
     GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
     GoRoute(path: '/sale', builder: (_, __) => const SaleScreen()),
     GoRoute(path: '/purchase', builder: (_, __) => const PurchaseScreen()),
+    GoRoute(
+      path: '/inventory',
+      builder: (_, __) => const PlaceholderScreen(
+        title: 'المخزون',
+        note: 'قائمة الأصناف والأرصدة والصلاحية\nبتتبني على نفس البيانات المحفوظة',
+        active: 2,
+      ),
+    ),
+    GoRoute(
+      path: '/customers',
+      builder: (_, __) => const PlaceholderScreen(
+        title: 'العملاء',
+        note: 'العملاء والآجل والتحصيل\nبيتبنوا بعد البيع والمورد',
+        active: 3,
+      ),
+    ),
+    GoRoute(
+      path: '/more',
+      builder: (_, __) => const PlaceholderScreen(
+        title: 'المزيد',
+        note: 'التقارير وتقفيل اليوم والإعدادات\nمكانهم هنا',
+        active: 4,
+      ),
+    ),
   ],
 );
 
