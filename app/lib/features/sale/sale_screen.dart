@@ -56,10 +56,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
           cashier: 'محمد',
         );
     if (ticket == null || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('تم حفظ فاتورة ${ticket.ticketNumber} '
-          'بمبلغ ${ticket.grandTotal.grouped}')),
-    );
+    context.push('/receipt', extra: ticket);
   }
 
   @override
@@ -368,9 +365,8 @@ class _CartLineState extends ConsumerState<_CartLine> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
-                    color: line.discount.isZero ? palette.tint : palette.surface,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: palette.line),
+                    color: line.discount.isZero ? palette.tint : palette.hot,
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     line.discount.isZero
@@ -379,7 +375,8 @@ class _CartLineState extends ConsumerState<_CartLine> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: line.discount.isZero ? palette.muted : palette.danger,
+                      color:
+                          line.discount.isZero ? palette.muted : palette.onHot,
                     ),
                   ),
                 ),
