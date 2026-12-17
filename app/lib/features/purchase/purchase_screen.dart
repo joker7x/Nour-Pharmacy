@@ -252,6 +252,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                   if (state.lines.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Panel(
+                      tonal: true,
                       child: Column(
                         children: [
                           Row(
@@ -278,7 +279,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                               (state.total - state.vendor!.minimumOrder)
                                   .grouped,
                               color: state.total < state.vendor!.minimumOrder
-                                  ? palette.danger
+                                  ? palette.onHot
                                   : palette.ink,
                             ),
                         ],
@@ -287,8 +288,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                     if (state.error != null) ...[
                       const SizedBox(height: 8),
                       Text(state.error!,
-                          style:
-                              TextStyle(fontSize: 13, color: palette.danger)),
+                          style: TextStyle(fontSize: 13, color: palette.onHot)),
                     ],
                     const SizedBox(height: 12),
                     FilledButton(
