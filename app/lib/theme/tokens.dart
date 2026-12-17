@@ -122,7 +122,7 @@ const Palette plum = Palette(
 );
 
 /// The board the pharmacist picks sets this line, nothing else.
-const Palette kPalette = corely;
+const Palette kPalette = corely; // palette 1, chosen by the pharmacist 17 Dec 2026
 
 /// iOS-style scale, used everywhere instead of Material's defaults.
 class Insets {
