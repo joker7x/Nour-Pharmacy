@@ -5,6 +5,11 @@ plugins {
 }
 
 android {
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
     namespace = "com.corely.pharmacy_app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
