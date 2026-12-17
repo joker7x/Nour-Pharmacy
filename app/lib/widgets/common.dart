@@ -122,7 +122,7 @@ class Segmented extends StatelessWidget {
               onTap: () => onChanged(i),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 140),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 decoration: BoxDecoration(
                   color: i == value ? palette.surface : Colors.transparent,
                   borderRadius: BorderRadius.circular(Radii.field - 3),
@@ -133,7 +133,7 @@ class Segmented extends StatelessWidget {
                 child: Text(
                   labels[i],
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: i == value ? FontWeight.w600 : FontWeight.w400,
                     color: i == value ? palette.ink : palette.muted,
                   ),

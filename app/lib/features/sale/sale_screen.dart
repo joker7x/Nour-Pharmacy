@@ -334,7 +334,11 @@ class _CartLineState extends ConsumerState<_CartLine> {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (divisible)
                 Segmented(
@@ -343,7 +347,6 @@ class _CartLineState extends ConsumerState<_CartLine> {
                   onChanged: (index) =>
                       setState(() => _unit = index == 0 ? SaleUnit.pack : SaleUnit.strip),
                 ),
-              const Spacer(),
               QtyStepper(
                 value: _unit == SaleUnit.pack ? draft.packs : draft.units,
                 suffix: _unit == SaleUnit.pack ? 'علبة' : 'شريط',
@@ -351,7 +354,6 @@ class _CartLineState extends ConsumerState<_CartLine> {
                     ? controller.setPacks(widget.index, value)
                     : controller.setUnits(widget.index, value),
               ),
-              const SizedBox(width: 8),
               PopupMenuButton<int>(
                 onSelected: (value) => controller.setDiscount(widget.index, value),
                 itemBuilder: (_) => const [
