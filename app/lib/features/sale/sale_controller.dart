@@ -1,0 +1,173 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pharma_core/pharma_core.dart';
+
+import '../../data/providers.dart';
+
+class SaleState {
+  const SaleState({
+    this.lines = const [],
+    this.paymentMethod = 'cash',
+    this.saving = false,
+    this.error,
+    this.lastTicket,
+  });
+
+  final List<SaleLineDraft> lines;
+  final String paymentMethod;
+  final bool saving;
+  final String? error;
+
+  /// Set once a save succeeds, so the screen can confirm and start a new cart.
+  final PosTicket? lastTicket;
+
+  SaleQuote get quote => SaleQuote.of(lines);
+  bool get isEmpty => lines.isEmpty;
+
+  SaleState copyWith({
+    List<SaleLineDraft>? lines,
+    String? paymentMethod,
+    bool? saving,
+    String? error,
+    PosTicket? lastTicket,
+    bool clearError = false,
+    bool clearTicket = false,
+  }) {
+    return SaleState(
+      lines: lines ?? this.lines,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
+      saving: saving ?? this.saving,
+      error: clearError ? null : (error ?? this.error),
+      lastTicket: clearTicket ? null : (lastTicket ?? this.lastTicket),
+    );
+  }
+}
+
+class SaleController extends Notifier<SaleState> {
+  final IdGenerator _ids = UlidGenerator();
+
+  /// One id per cart. Retrying a failed save reuses it, so the ticket can
+  /// never land twice.
+  String? _ticketId;
+
+  @override
+  SaleState build() => const SaleState();
+
+  String get ticketId => _ticketId ??= _ids.next();
+
+  void addItem(Item item, {int packs = 1, int units = 0}) {
+    final lines = [...state.lines];
+    final index = lines.indexWhere((line) => line.item.id == item.id);
+    if (index >= 0 && units == 0 && lines[index].units == 0) {
+      final current = lines[index];
+      lines[index] = SaleLineDraft(
+        item: current.item,
+        packs: current.packs + packs,
+        units: current.units,
+        discountBasisPoints: current.discountBasisPoints,
+      );
+    } else if (index >= 0) {
+      final current = lines[index];
+      lines[index] = SaleLineDraft(
+        item: current.item,
+        packs: current.packs,
+        units: current.units + units,
+        discountBasisPoints: current.discountBasisPoints,
+      );
+    } else {
+      lines.add(SaleLineDraft(item: item, packs: packs, units: units));
+    }
+    state = state.copyWith(lines: lines, clearError: true);
+  }
+
+  void setPacks(int index, int packs) {
+    final lines = [...state.lines];
+    if (index < 0 || index >= lines.length) return;
+    final current = lines[index];
+    if (packs <= 0 && current.units == 0) {
+      lines.removeAt(index);
+    } else {
+      lines[index] = SaleLineDraft(
+        item: current.item,
+        packs: packs < 0 ? 0 : packs,
+        units: current.units,
+        discountBasisPoints: current.discountBasisPoints,
+      );
+    }
+    state = state.copyWith(lines: lines, clearError: true);
+  }
+
+  void setUnits(int index, int units) {
+    final lines = [...state.lines];
+    if (index < 0 || index >= lines.length) return;
+    final current = lines[index];
+    if (units <= 0 && current.packs == 0) {
+      lines.removeAt(index);
+    } else {
+      lines[index] = SaleLineDraft(
+        item: current.item,
+        packs: current.packs,
+        units: units < 0 ? 0 : units,
+        discountBasisPoints: current.discountBasisPoints,
+      );
+    }
+    state = state.copyWith(lines: lines, clearError: true);
+  }
+
+  void setDiscount(int index, int basisPoints) {
+    final lines = [...state.lines];
+    if (index < 0 || index >= lines.length) return;
+    final current = lines[index];
+    lines[index] = SaleLineDraft(
+      item: current.item,
+      packs: current.packs,
+      units: current.units,
+      discountBasisPoints: basisPoints,
+    );
+    state = state.copyWith(lines: lines, clearError: true);
+  }
+
+  void removeAt(int index) {
+    final lines = [...state.lines]..removeAt(index);
+    state = state.copyWith(lines: lines, clearError: true);
+  }
+
+  void clear() {
+    _ticketId = null;
+    state = const SaleState();
+  }
+
+  void setPayment(String method) {
+    state = state.copyWith(paymentMethod: method);
+  }
+
+  Future<PosTicket?> save({required int shiftId, required String cashier}) async {
+    if (state.lines.isEmpty || state.saving) return null;
+    state = state.copyWith(saving: true, clearError: true, clearTicket: true);
+    try {
+      final result = await ref.read(saveSaleProvider)(SaleRequest(
+        ticketId: ticketId,
+        lines: state.lines,
+        shiftId: shiftId,
+        cashierName: cashier,
+        at: DateTime.now(),
+        paymentMethod: state.paymentMethod,
+      ));
+      _ticketId = null;
+      state = SaleState(lastTicket: result.ticket);
+      return result.ticket;
+    } on InsufficientStock catch (error) {
+      state = state.copyWith(
+        saving: false,
+        error: 'الرصيد مش كفاية: ${error.item.name} '
+            '(عندك ${error.availableStrips} شريط، مطلوب ${error.requestedStrips})',
+      );
+      return null;
+    } catch (error) {
+      state = state.copyWith(saving: false, error: 'ماحصلش الحفظ: $error');
+      return null;
+    }
+  }
+}
+
+final saleControllerProvider =
+    NotifierProvider<SaleController, SaleState>(SaleController.new);

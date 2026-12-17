@@ -1,0 +1,41 @@
+import '../models/item.dart';
+import '../models/purchase.dart';
+import '../models/sale.dart';
+import '../models/stock.dart';
+import '../models/sync.dart';
+
+/// Everything a use case needs from storage.
+///
+/// The contract that matters: [insertTicketIfAbsent] and
+/// [insertPurchaseIfAbsent] report whether they actually inserted, and
+/// [recordStockMovements] ignores a movement it has already seen. A sale that
+/// is submitted twice therefore lands once, however it is retried.
+abstract class PharmacyStore {
+  Future<Item?> itemById(int id);
+  Future<Item?> itemByCode(String code);
+  Future<List<Item>> searchItems(String query, {int limit = 20});
+  Future<List<Item>> allItems();
+  Future<void> upsertItem(Item item);
+
+  Future<Vendor?> vendorById(int id);
+  Future<List<Vendor>> vendors();
+  Future<void> upsertVendor(Vendor vendor);
+
+  Future<int> nextTicketNumber(String date);
+  Future<bool> insertTicketIfAbsent(PosTicket ticket);
+  Future<PosTicket?> ticketById(String id);
+  Future<List<PosTicket>> ticketsForDate(String date);
+  Future<int> ticketCount({String? date});
+
+  Future<bool> insertPurchaseIfAbsent(PurchaseInvoice invoice);
+  Future<PurchaseInvoice?> purchaseById(String id);
+  Future<int> purchaseCount();
+
+  Future<void> recordStockMovements(List<StockMovement> movements);
+  Future<void> applyStockDeltas(List<StockDelta> deltas);
+  Future<int> stockMovementCount();
+  Future<List<StockMovement>> movementsFor(String refType, String refId);
+
+  Future<void> enqueue(SyncOutboxEntry entry);
+  Future<List<SyncOutboxEntry>> pendingOutbox();
+}

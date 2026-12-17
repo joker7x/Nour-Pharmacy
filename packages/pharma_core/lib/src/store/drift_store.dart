@@ -1,0 +1,486 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+
+import '../db/database.dart';
+import '../models/item.dart';
+import '../models/purchase.dart';
+import '../models/sale.dart';
+import '../models/stock.dart';
+import '../models/sync.dart';
+import '../money.dart';
+import 'pharmacy_store.dart';
+
+/// The real store: SQLite through drift, on the same tables as the cloud
+/// schema. Every write that touches stock happens inside one transaction with
+/// the ticket it belongs to.
+class DriftPharmacyStore implements PharmacyStore {
+  DriftPharmacyStore(this.db);
+
+  final PharmacyDatabase db;
+
+  // ---------------------------------------------------------------- mapping
+
+  Item _item(ItemRow row) => Item(
+        id: row.id,
+        itemCode: row.itemCode,
+        name: row.name,
+        commercialName: row.commercialName,
+        activeSubstance: row.activeSubstance,
+        category: row.category,
+        form: row.form,
+        shelfLocation: row.shelfLocation,
+        parts: row.parts,
+        salesPrice: row.salesPrice,
+        costPrice: row.costPrice,
+        stockPacks: row.stockPacks,
+        stockUnits: row.stockUnits,
+        minStockAlert: row.minStockAlert,
+        expiryDate: row.expiryDate ?? '',
+        updatedAt: row.updatedAt ?? '',
+        rev: row.rev,
+      );
+
+  ItemsCompanion _itemRow(Item item) => ItemsCompanion.insert(
+        id: Value(item.id),
+        itemCode: item.itemCode,
+        name: item.name,
+        commercialName: Value(item.commercialName),
+        activeSubstance: Value(item.activeSubstance),
+        category: Value(item.category),
+        form: Value(item.form),
+        shelfLocation: Value(item.shelfLocation),
+        parts: Value(item.parts),
+        salesPrice: item.salesPrice,
+        costPrice: item.costPrice,
+        stockPacks: Value(item.stockPacks),
+        stockUnits: Value(item.stockUnits),
+        minStockAlert: Value(item.minStockAlert),
+        expiryDate: Value(item.expiryDate.isEmpty ? null : item.expiryDate),
+        updatedAt: Value(item.updatedAt.isEmpty ? null : item.updatedAt),
+        rev: Value(item.rev),
+      );
+
+  Vendor _vendor(VendorRow row) => Vendor(
+        id: row.id,
+        name: row.name,
+        shortname: row.shortname,
+        telephone: row.telephone,
+        type: row.type,
+        address: row.address,
+        tradeDiscountBasisPoints: row.tradeDiscount,
+        extraDiscountBasisPoints: row.extraDiscount,
+        notes: row.notes,
+        active: row.active,
+        minimumOrder: row.minimumOrder,
+        paymentTermsDays: row.paymentTermsDays,
+      );
+
+  VendorsCompanion _vendorRow(Vendor vendor) => VendorsCompanion.insert(
+        id: Value(vendor.id),
+        name: vendor.name,
+        shortname: Value(vendor.shortname),
+        telephone: Value(vendor.telephone),
+        type: Value(vendor.type),
+        address: Value(vendor.address),
+        tradeDiscount: Value(vendor.tradeDiscountBasisPoints),
+        extraDiscount: Value(vendor.extraDiscountBasisPoints),
+        notes: Value(vendor.notes),
+        active: Value(vendor.active),
+        minimumOrder: Value(vendor.minimumOrder),
+        paymentTermsDays: Value(vendor.paymentTermsDays),
+      );
+
+  // ------------------------------------------------------------------ items
+
+  @override
+  Future<Item?> itemById(int id) async {
+    final row = await (db.select(db.items)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    return row == null ? null : _item(row);
+  }
+
+  @override
+  Future<Item?> itemByCode(String code) async {
+    final row = await (db.select(db.items)..where((t) => t.itemCode.equals(code)))
+        .getSingleOrNull();
+    return row == null ? null : _item(row);
+  }
+
+  @override
+  Future<List<Item>> searchItems(String query, {int limit = 20}) async {
+    final needle = '%${query.trim()}%';
+    final rows = await (db.select(db.items)
+          ..where((t) => t.name.like(needle) | t.itemCode.like(needle))
+          ..orderBy([(t) => OrderingTerm(expression: t.name)])
+          ..limit(limit))
+        .get();
+    return rows.map(_item).toList();
+  }
+
+  @override
+  Future<List<Item>> allItems() async =>
+      (await db.select(db.items).get()).map(_item).toList();
+
+  @override
+  Future<void> upsertItem(Item item) async {
+    await db.into(db.items).insertOnConflictUpdate(_itemRow(item));
+  }
+
+  // ---------------------------------------------------------------- vendors
+
+  @override
+  Future<Vendor?> vendorById(int id) async {
+    final row = await (db.select(db.vendors)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    return row == null ? null : _vendor(row);
+  }
+
+  @override
+  Future<List<Vendor>> vendors() async =>
+      (await db.select(db.vendors).get()).map(_vendor).toList();
+
+  @override
+  Future<void> upsertVendor(Vendor vendor) async {
+    await db.into(db.vendors).insertOnConflictUpdate(_vendorRow(vendor));
+  }
+
+  // ---------------------------------------------------------------- tickets
+
+  @override
+  Future<int> nextTicketNumber(String date) async {
+    final row = await db.customSelect(
+      'SELECT COALESCE(MAX(CAST(ticket_number AS INTEGER)), 0) + 1 AS n '
+      'FROM pos_tickets WHERE date = ?',
+      variables: [Variable.withString(date)],
+      readsFrom: {db.posTickets},
+    ).getSingle();
+    return row.read<int>('n');
+  }
+
+  @override
+  Future<bool> insertTicketIfAbsent(PosTicket ticket) {
+    return db.transaction(() async {
+      final existing = await (db.select(db.posTickets)
+            ..where((t) => t.id.equals(ticket.id)))
+          .getSingleOrNull();
+      if (existing != null) return false;
+      await db.into(db.posTickets).insert(PosTicketsCompanion.insert(
+            id: ticket.id,
+            ticketNumber: Value(ticket.ticketNumber),
+            date: Value(ticket.date),
+            time: Value(ticket.time),
+            type: Value(ticket.type),
+            cashier: Value(ticket.cashierName),
+            shiftId: Value(ticket.shiftId),
+            customerName: Value(ticket.customerName),
+            customerPhone: Value(ticket.customerPhone),
+            deliveryAddress: Value(ticket.deliveryAddress),
+            deliveryFee: Value(ticket.deliveryFee),
+            subtotal: Value(ticket.subtotal),
+            discount: Value(ticket.discount),
+            grandTotal: Value(ticket.grandTotal),
+            paidAmount: Value(ticket.paidAmount),
+            changeAmount: Value(ticket.changeAmount),
+            paymentMethod: Value(ticket.paymentMethod),
+            status: Value(ticket.status),
+            lines: Value(jsonEncode(
+                ticket.lines.map((line) => line.toJson()).toList())),
+            createdAt: Value(ticket.createdAt),
+            rev: Value(ticket.rev),
+          ));
+      return true;
+    });
+  }
+
+  @override
+  Future<PosTicket?> ticketById(String id) async {
+    final row = await (db.select(db.posTickets)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return null;
+    final lines = (jsonDecode(row.lines) as List<dynamic>)
+        .cast<Map<String, dynamic>>()
+        .map(_saleLine)
+        .toList();
+    return PosTicket(
+      id: row.id,
+      ticketNumber: row.ticketNumber ?? '',
+      type: row.type,
+      date: row.date ?? '',
+      time: row.time ?? '',
+      createdAt: row.createdAt ?? '',
+      shiftId: row.shiftId ?? 0,
+      cashierName: row.cashier ?? '',
+      lines: lines,
+      subtotal: row.subtotal,
+      discount: row.discount,
+      grandTotal: row.grandTotal,
+      paidAmount: row.paidAmount,
+      changeAmount: row.changeAmount,
+      paymentMethod: row.paymentMethod,
+      status: row.status,
+      rev: row.rev,
+    );
+  }
+
+  @override
+  Future<List<PosTicket>> ticketsForDate(String date) async {
+    final rows = await (db.select(db.posTickets)
+          ..where((t) => t.date.equals(date))
+          ..orderBy([(t) => OrderingTerm.desc(t.time)]))
+        .get();
+    final tickets = <PosTicket>[];
+    for (final row in rows) {
+      final ticket = await ticketById(row.id);
+      if (ticket != null) tickets.add(ticket);
+    }
+    return tickets;
+  }
+
+  SaleLine _saleLine(Map<String, dynamic> json) {
+    Money money(Object? value) => Money(
+        (num.parse(value.toString()) * 100).round());
+    return SaleLine(
+      id: json['id'] as String,
+      itemId: json['itemId'] as int,
+      name: json['name'] as String,
+      itemCode: json['itemCode'] as String,
+      parts: json['parts'] as int,
+      packs: json['packs'] as int,
+      units: json['units'] as int,
+      salesPrice: money(json['salesPrice']),
+      unitPrice: money(json['unitPrice']),
+      discountBasisPoints: ((json['discountPercent'] as num) * 100).round(),
+      subtotal: money(json['subtotal']),
+      discount: money(json['discountAmount']),
+      lineTotal: money(json['lineTotal']),
+      expiryDate: json['expiryDate'] as String? ?? '',
+      costPrice: money(json['costPrice']),
+    );
+  }
+
+  @override
+  Future<int> ticketCount({String? date}) async {
+    final count = db.posTickets.id.count();
+    final query = db.selectOnly(db.posTickets)..addColumns([count]);
+    if (date != null) {
+      query.where(db.posTickets.date.equals(date));
+    }
+    final row = await query.getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  // --------------------------------------------------------------- purchase
+
+  @override
+  Future<bool> insertPurchaseIfAbsent(PurchaseInvoice invoice) {
+    return db.transaction(() async {
+      final existing = await (db.select(db.purchaseInvoices)
+            ..where((t) => t.id.equals(invoice.id)))
+          .getSingleOrNull();
+      if (existing != null) return false;
+      await db.into(db.purchaseInvoices).insert(
+            PurchaseInvoicesCompanion.insert(
+              id: invoice.id,
+              invoiceNumber: Value(invoice.invoiceCode),
+              vendorId: Value(invoice.vendorId),
+              vendorName: Value(invoice.vendorName),
+              date: Value(invoice.invoiceDate),
+              time: Value(invoice.time),
+              subtotal: Value(invoice.subtotal),
+              taxAmount: Value(invoice.taxTotal),
+              discountAmount: Value(invoice.discountTotal),
+              grandTotal: Value(invoice.grandTotal),
+              status: Value(invoice.status),
+              lines: Value(jsonEncode(
+                  invoice.lines.map((line) => line.toJson()).toList())),
+              notes: Value(invoice.notes),
+              rev: Value(invoice.rev),
+            ),
+          );
+      return true;
+    });
+  }
+
+  @override
+  Future<PurchaseInvoice?> purchaseById(String id) async {
+    final row = await (db.select(db.purchaseInvoices)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return null;
+    final lines = (jsonDecode(row.lines) as List<dynamic>)
+        .cast<Map<String, dynamic>>()
+        .map(_purchaseLine)
+        .toList();
+    return PurchaseInvoice(
+      id: row.id,
+      invoiceCode: row.invoiceNumber ?? '',
+      vendorId: row.vendorId ?? 0,
+      vendorName: row.vendorName ?? '',
+      invoiceDate: row.date ?? '',
+      time: row.time ?? '',
+      lines: lines,
+      subtotal: row.subtotal,
+      taxTotal: row.taxAmount,
+      discountTotal: row.discountAmount,
+      grandTotal: row.grandTotal,
+      status: row.status,
+      notes: row.notes,
+      rev: row.rev,
+    );
+  }
+
+  PurchaseLine _purchaseLine(Map<String, dynamic> json) {
+    Money money(Object? value) => Money(
+        (num.parse(value.toString()) * 100).round());
+    return PurchaseLine(
+      id: json['id'] as String,
+      itemId: json['itemId'] as int,
+      name: json['name'] as String,
+      itemCode: json['itemCode'] as String? ?? '',
+      parts: json['parts'] as int? ?? 1,
+      packs: json['packs'] as int,
+      units: json['units'] as int,
+      bonus: json['bonus'] as int,
+      salesPrice: money(json['salesPrice']),
+      costPrice: money(json['costPrice']),
+      tradeDiscountBasisPoints: ((json['tradeDiscount'] as num) * 100).round(),
+      extraDiscountBasisPoints: ((json['extraDiscount'] as num) * 100).round(),
+      tax: money(json['tax']),
+      lineTotal: money(json['lineTotal']),
+      expiryDate: json['expiryDate'] as String? ?? '',
+    );
+  }
+
+  @override
+  Future<int> purchaseCount() async {
+    final count = db.purchaseInvoices.id.count();
+    final row =
+        await (db.selectOnly(db.purchaseInvoices)..addColumns([count])).getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  // ------------------------------------------------------------------ stock
+
+  @override
+  Future<void> recordStockMovements(List<StockMovement> movements) async {
+    if (movements.isEmpty) return;
+    await db.batch((batch) {
+      batch.insertAll(
+        db.stockMovements,
+        movements
+            .map((m) => StockMovementsCompanion.insert(
+                  id: m.id,
+                  itemId: m.itemId,
+                  refType: m.refType,
+                  refId: m.refId,
+                  packsDelta: Value(m.packsDelta),
+                  unitsDelta: Value(m.unitsDelta),
+                  at: m.at,
+                  reason: Value(m.reason),
+                ))
+            .toList(),
+        mode: InsertMode.insertOrIgnore,
+      );
+    });
+  }
+
+  @override
+  Future<void> applyStockDeltas(List<StockDelta> deltas) {
+    return db.transaction(() async {
+      for (final delta in deltas) {
+        final row = await (db.select(db.items)
+              ..where((t) => t.id.equals(delta.itemId)))
+            .getSingleOrNull();
+        if (row == null) throw StateError('unknown item ${delta.itemId}');
+        final item = _item(row);
+        final strips =
+            item.stripsOnHand + delta.packsDelta * item.parts + delta.unitsDelta;
+        if (strips < 0) {
+          throw StateError('${item.name} would go negative: $strips strips');
+        }
+        await (db.update(db.items)..where((t) => t.id.equals(delta.itemId))).write(
+          ItemsCompanion(
+            stockPacks: Value(strips ~/ item.parts),
+            stockUnits: Value(strips % item.parts),
+            salesPrice: delta.newSalesPrice == null
+                ? const Value.absent()
+                : Value(delta.newSalesPrice!),
+            costPrice: delta.newCostPrice == null
+                ? const Value.absent()
+                : Value(delta.newCostPrice!),
+            expiryDate: delta.newExpiryDate == null
+                ? const Value.absent()
+                : Value(delta.newExpiryDate),
+          ),
+        );
+      }
+    });
+  }
+
+  @override
+  Future<int> stockMovementCount() async {
+    final count = db.stockMovements.id.count();
+    final row =
+        await (db.selectOnly(db.stockMovements)..addColumns([count])).getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  @override
+  Future<List<StockMovement>> movementsFor(String refType, String refId) async {
+    final rows = await (db.select(db.stockMovements)
+          ..where((t) => t.refType.equals(refType) & t.refId.equals(refId)))
+        .get();
+    return rows
+        .map((row) => StockMovement(
+              id: row.id,
+              itemId: row.itemId,
+              refType: row.refType,
+              refId: row.refId,
+              packsDelta: row.packsDelta,
+              unitsDelta: row.unitsDelta,
+              at: row.at,
+              reason: row.reason,
+            ))
+        .toList();
+  }
+
+  // ------------------------------------------------------------------ sync
+
+  @override
+  Future<void> enqueue(SyncOutboxEntry entry) async {
+    await db.into(db.syncOutbox).insert(
+          SyncOutboxCompanion.insert(
+            entity: entry.entity.name,
+            entityId: entry.entityId,
+            action: entry.action.name,
+            payload: entry.payload,
+            createdAt: entry.createdAt,
+            attempts: Value(entry.attempts),
+            lastError: Value(entry.lastError),
+            rev: Value(entry.rev),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+  }
+
+  @override
+  Future<List<SyncOutboxEntry>> pendingOutbox() async {
+    final rows = await (db.select(db.syncOutbox)
+          ..orderBy([(t) => OrderingTerm(expression: t.id)]))
+        .get();
+    return rows
+        .map((row) => SyncOutboxEntry(
+              id: row.id,
+              entity: SyncEntity.values.byName(row.entity),
+              entityId: row.entityId,
+              action: SyncAction.values.byName(row.action),
+              payload: row.payload,
+              createdAt: row.createdAt,
+              attempts: row.attempts,
+              lastError: row.lastError,
+              rev: row.rev,
+            ))
+        .toList();
+  }
+}

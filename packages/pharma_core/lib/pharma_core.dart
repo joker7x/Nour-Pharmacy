@@ -1,0 +1,23 @@
+/// Domain core for the pharmacy app: money, units, pricing, stock and sync.
+///
+/// Everything the UI needs to compute is here and has no Flutter dependency,
+/// so the whole money path is testable on its own.
+library;
+
+export 'src/ids.dart';
+export 'src/models/item.dart';
+export 'src/models/purchase.dart';
+export 'src/models/sale.dart';
+export 'src/models/stock.dart';
+export 'src/models/sync.dart';
+export 'src/money.dart';
+export 'src/pricing.dart';
+export 'src/store/memory_store.dart';
+export 'src/store/pharmacy_store.dart';
+export 'src/units.dart';
+export 'src/usecases/save_purchase.dart';
+export 'src/usecases/quote.dart';
+export 'src/usecases/save_sale.dart';
+
+export 'src/db/database.dart';
+export 'src/store/drift_store.dart';

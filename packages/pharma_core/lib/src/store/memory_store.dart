@@ -1,0 +1,171 @@
+import '../models/item.dart';
+import '../models/purchase.dart';
+import '../models/sale.dart';
+import '../models/stock.dart';
+import '../models/sync.dart';
+import 'pharmacy_store.dart';
+
+/// In-memory store with the same guarantees as the SQLite one, used by tests
+/// and by the demo mode of the app.
+class MemoryPharmacyStore implements PharmacyStore {
+  MemoryPharmacyStore({
+    List<Item> items = const [],
+    List<Vendor> vendors = const [],
+  }) {
+    for (final item in items) {
+      _items[item.id] = item;
+    }
+    for (final vendor in vendors) {
+      _vendors[vendor.id] = vendor;
+    }
+  }
+
+  final Map<int, Item> _items = {};
+  final Map<int, Vendor> _vendors = {};
+  final Map<String, PosTicket> _tickets = {};
+  final Map<String, PurchaseInvoice> _purchases = {};
+  final Map<String, StockMovement> _movements = {};
+  final List<SyncOutboxEntry> _outbox = [];
+  final Map<String, int> _ticketSequences = {};
+  int _outboxSequence = 0;
+
+  @override
+  Future<Item?> itemById(int id) async => _items[id];
+
+  @override
+  Future<Item?> itemByCode(String code) async {
+    for (final item in _items.values) {
+      if (item.itemCode == code) return item;
+    }
+    return null;
+  }
+
+  @override
+  Future<List<Item>> searchItems(String query, {int limit = 20}) async {
+    final needle = query.trim().toLowerCase();
+    final matches = _items.values
+        .where((item) =>
+            needle.isEmpty ||
+            item.name.toLowerCase().contains(needle) ||
+            item.itemCode.contains(needle))
+        .toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+    return matches.take(limit).toList();
+  }
+
+  @override
+  Future<List<Item>> allItems() async => _items.values.toList();
+
+  @override
+  Future<void> upsertItem(Item item) async {
+    _items[item.id] = item;
+  }
+
+  @override
+  Future<Vendor?> vendorById(int id) async => _vendors[id];
+
+  @override
+  Future<List<Vendor>> vendors() async => _vendors.values.toList();
+
+  @override
+  Future<void> upsertVendor(Vendor vendor) async {
+    _vendors[vendor.id] = vendor;
+  }
+
+  @override
+  Future<int> nextTicketNumber(String date) async {
+    final next = (_ticketSequences[date] ?? 0) + 1;
+    _ticketSequences[date] = next;
+    return next;
+  }
+
+  @override
+  Future<bool> insertTicketIfAbsent(PosTicket ticket) async {
+    if (_tickets.containsKey(ticket.id)) return false;
+    _tickets[ticket.id] = ticket;
+    return true;
+  }
+
+  @override
+  Future<PosTicket?> ticketById(String id) async => _tickets[id];
+
+  @override
+  Future<List<PosTicket>> ticketsForDate(String date) async => _tickets.values
+      .where((ticket) => ticket.date == date)
+      .toList()
+    ..sort((a, b) => b.time.compareTo(a.time));
+
+  @override
+  Future<int> ticketCount({String? date}) async => date == null
+      ? _tickets.length
+      : _tickets.values.where((ticket) => ticket.date == date).length;
+
+  @override
+  Future<bool> insertPurchaseIfAbsent(PurchaseInvoice invoice) async {
+    if (_purchases.containsKey(invoice.id)) return false;
+    _purchases[invoice.id] = invoice;
+    return true;
+  }
+
+  @override
+  Future<PurchaseInvoice?> purchaseById(String id) async => _purchases[id];
+
+  @override
+  Future<int> purchaseCount() async => _purchases.length;
+
+  @override
+  Future<void> recordStockMovements(List<StockMovement> movements) async {
+    for (final movement in movements) {
+      _movements.putIfAbsent(movement.key, () => movement);
+    }
+  }
+
+  @override
+  Future<void> applyStockDeltas(List<StockDelta> deltas) async {
+    for (final delta in deltas) {
+      final item = _items[delta.itemId];
+      if (item == null) throw StateError('unknown item ${delta.itemId}');
+      final strips = item.stripsOnHand +
+          delta.packsDelta * item.parts +
+          delta.unitsDelta;
+      if (strips < 0) {
+        throw StateError('${item.name} would go negative: $strips strips');
+      }
+      _items[delta.itemId] = item.copyWith(
+        stockPacks: strips ~/ item.parts,
+        stockUnits: strips % item.parts,
+        salesPrice: delta.newSalesPrice,
+        costPrice: delta.newCostPrice,
+        expiryDate: delta.newExpiryDate,
+      );
+    }
+  }
+
+  @override
+  Future<int> stockMovementCount() async => _movements.length;
+
+  @override
+  Future<List<StockMovement>> movementsFor(String refType, String refId) async =>
+      _movements.values
+          .where((m) => m.refType == refType && m.refId == refId)
+          .toList();
+
+  @override
+  Future<void> enqueue(SyncOutboxEntry entry) async {
+    _outbox.add(SyncOutboxEntry(
+      id: ++_outboxSequence,
+      entity: entry.entity,
+      entityId: entry.entityId,
+      action: entry.action,
+      payload: entry.payload,
+      createdAt: entry.createdAt,
+      attempts: entry.attempts,
+      lastError: entry.lastError,
+      rev: entry.rev,
+    ));
+  }
+
+  @override
+  Future<List<SyncOutboxEntry>> pendingOutbox() async =>
+      List<SyncOutboxEntry>.unmodifiable(_outbox);
+}

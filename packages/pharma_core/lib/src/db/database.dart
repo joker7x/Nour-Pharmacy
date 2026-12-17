@@ -1,0 +1,52 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+
+import '../money.dart';
+import 'tables.dart';
+
+part 'database.g.dart';
+
+/// The on-device database. Same tables, column names and JSON shapes as the
+/// Neon schema the desktop app writes to; the only deliberate difference is
+/// that money is stored as integer piasters instead of floating point.
+@DriftDatabase(tables: [
+  Items,
+  Vendors,
+  PosTickets,
+  PurchaseInvoices,
+  Shifts,
+  StockMovements,
+  SyncOutbox,
+  SyncMeta,
+])
+class PharmacyDatabase extends _$PharmacyDatabase {
+  PharmacyDatabase(super.e);
+
+  /// Opens the database on disk. Never opens a network database: the app
+  /// works offline and pushes through the outbox.
+  factory PharmacyDatabase.open(String directory) {
+    final file = File(p.join(directory, 'pharmacy.sqlite'));
+    return PharmacyDatabase(NativeDatabase.createInBackground(file));
+  }
+
+  /// In-memory database, for tests and the demo mode.
+  factory PharmacyDatabase.memory() =>
+      PharmacyDatabase(NativeDatabase.memory());
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          await m.createAll();
+        },
+        beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+          await customStatement('PRAGMA journal_mode = WAL');
+        },
+      );
+}
