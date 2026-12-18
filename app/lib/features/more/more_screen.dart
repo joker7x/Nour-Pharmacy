@@ -57,7 +57,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('$_shop · وردية #${stats?.shiftNumber ?? 1}',
+                          Text('$_shop · وردية رقم ${stats?.shiftNumber ?? 1}',
                               style: TextStyle(
                                   fontSize: 12, color: palette.muted)),
                           Text('المزيد',

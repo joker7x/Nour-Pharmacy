@@ -249,7 +249,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(closed
-            ? 'تم تقفيل الوردية #$number'
+            ? 'تم تقفيل الوردية رقم $number'
             : 'الوردية دي متقفلة قبل كده'),
       ),
     );
@@ -296,7 +296,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
         final shift = closed?.number ?? (data?.nextNumber ?? 1);
 
         return SubPage(
-          title: 'وردية #$shift · تقفيل اليوم',
+          title: 'وردية رقم $shift · تقفيل اليوم',
           subtitle: 'الورديات والخزينة',
           actionIcon: Icons.payments_outlined,
           body: ListView(

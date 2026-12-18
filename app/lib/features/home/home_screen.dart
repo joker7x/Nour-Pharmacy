@@ -100,7 +100,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('$_shop · وردية #1',
+                          Text('$_shop · وردية رقم 1',
                               style: TextStyle(
                                   fontSize: 12, color: palette.muted)),
                           Text(
