@@ -8,6 +8,7 @@ import '../models/expense.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
 import '../models/sale.dart';
+import '../models/shortage_note.dart';
 import '../models/shift.dart';
 import '../models/stock.dart';
 import '../models/sync.dart';
@@ -453,6 +454,53 @@ class DriftPharmacyStore implements PharmacyStore {
       if (invoice != null) invoices.add(invoice);
     }
     return invoices;
+  }
+
+  @override
+  Future<List<ShortageNote>> shortageNotesBetween(
+      String from, String to) async {
+    final rows = await (db.select(db.shortageNotes)
+          ..where((t) =>
+              t.date.isBiggerOrEqualValue(from) &
+              t.date.isSmallerOrEqualValue(to))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.date),
+            (t) => OrderingTerm.asc(t.time),
+          ]))
+        .get();
+    return rows
+        .map((row) => ShortageNote(
+              id: row.id,
+              date: row.date,
+              time: row.time,
+              name: row.name,
+              itemId: row.itemId,
+              source: row.source,
+              rev: row.rev,
+            ))
+        .toList();
+  }
+
+  @override
+  Future<bool> insertShortageNoteIfAbsent(ShortageNote note) {
+    return db.transaction(() async {
+      final existing = await (db.select(db.shortageNotes)
+            ..where((t) => t.id.equals(note.id)))
+          .getSingleOrNull();
+      if (existing != null) return false;
+      await db.into(db.shortageNotes).insert(
+            ShortageNotesCompanion.insert(
+              id: note.id,
+              date: note.date,
+              time: Value(note.time),
+              name: note.name,
+              itemId: Value(note.itemId),
+              source: Value(note.source),
+              rev: Value(note.rev),
+            ),
+          );
+      return true;
+    });
   }
 
   // ------------------------------------------------------------------ stock

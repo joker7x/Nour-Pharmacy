@@ -5981,6 +5981,380 @@ class CustomersCompanion extends UpdateCompanion<CustomerRow> {
   }
 }
 
+class $ShortageNotesTable extends ShortageNotes
+    with TableInfo<$ShortageNotesTable, ShortageNoteRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ShortageNotesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<String> date = GeneratedColumn<String>(
+      'date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _timeMeta = const VerificationMeta('time');
+  @override
+  late final GeneratedColumn<String> time = GeneratedColumn<String>(
+      'time', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<int> itemId = GeneratedColumn<int>(
+      'item_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+      'source', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('manual'));
+  static const VerificationMeta _revMeta = const VerificationMeta('rev');
+  @override
+  late final GeneratedColumn<int> rev = GeneratedColumn<int>(
+      'rev', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, date, time, name, itemId, source, rev];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'shortage_notes';
+  @override
+  VerificationContext validateIntegrity(Insertable<ShortageNoteRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+          _dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('time')) {
+      context.handle(
+          _timeMeta, time.isAcceptableOrUnknown(data['time']!, _timeMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(_itemIdMeta,
+          itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta));
+    }
+    if (data.containsKey('source')) {
+      context.handle(_sourceMeta,
+          source.isAcceptableOrUnknown(data['source']!, _sourceMeta));
+    }
+    if (data.containsKey('rev')) {
+      context.handle(
+          _revMeta, rev.isAcceptableOrUnknown(data['rev']!, _revMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ShortageNoteRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ShortageNoteRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      date: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}date'])!,
+      time: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}time'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      itemId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}item_id']),
+      source: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}source'])!,
+      rev: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}rev'])!,
+    );
+  }
+
+  @override
+  $ShortageNotesTable createAlias(String alias) {
+    return $ShortageNotesTable(attachedDatabase, alias);
+  }
+}
+
+class ShortageNoteRow extends DataClass implements Insertable<ShortageNoteRow> {
+  final String id;
+  final String date;
+  final String time;
+  final String name;
+  final int? itemId;
+  final String source;
+  final int rev;
+  const ShortageNoteRow(
+      {required this.id,
+      required this.date,
+      required this.time,
+      required this.name,
+      this.itemId,
+      required this.source,
+      required this.rev});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['date'] = Variable<String>(date);
+    map['time'] = Variable<String>(time);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || itemId != null) {
+      map['item_id'] = Variable<int>(itemId);
+    }
+    map['source'] = Variable<String>(source);
+    map['rev'] = Variable<int>(rev);
+    return map;
+  }
+
+  ShortageNotesCompanion toCompanion(bool nullToAbsent) {
+    return ShortageNotesCompanion(
+      id: Value(id),
+      date: Value(date),
+      time: Value(time),
+      name: Value(name),
+      itemId:
+          itemId == null && nullToAbsent ? const Value.absent() : Value(itemId),
+      source: Value(source),
+      rev: Value(rev),
+    );
+  }
+
+  factory ShortageNoteRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ShortageNoteRow(
+      id: serializer.fromJson<String>(json['id']),
+      date: serializer.fromJson<String>(json['date']),
+      time: serializer.fromJson<String>(json['time']),
+      name: serializer.fromJson<String>(json['name']),
+      itemId: serializer.fromJson<int?>(json['itemId']),
+      source: serializer.fromJson<String>(json['source']),
+      rev: serializer.fromJson<int>(json['rev']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'date': serializer.toJson<String>(date),
+      'time': serializer.toJson<String>(time),
+      'name': serializer.toJson<String>(name),
+      'itemId': serializer.toJson<int?>(itemId),
+      'source': serializer.toJson<String>(source),
+      'rev': serializer.toJson<int>(rev),
+    };
+  }
+
+  ShortageNoteRow copyWith(
+          {String? id,
+          String? date,
+          String? time,
+          String? name,
+          Value<int?> itemId = const Value.absent(),
+          String? source,
+          int? rev}) =>
+      ShortageNoteRow(
+        id: id ?? this.id,
+        date: date ?? this.date,
+        time: time ?? this.time,
+        name: name ?? this.name,
+        itemId: itemId.present ? itemId.value : this.itemId,
+        source: source ?? this.source,
+        rev: rev ?? this.rev,
+      );
+  ShortageNoteRow copyWithCompanion(ShortageNotesCompanion data) {
+    return ShortageNoteRow(
+      id: data.id.present ? data.id.value : this.id,
+      date: data.date.present ? data.date.value : this.date,
+      time: data.time.present ? data.time.value : this.time,
+      name: data.name.present ? data.name.value : this.name,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      source: data.source.present ? data.source.value : this.source,
+      rev: data.rev.present ? data.rev.value : this.rev,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ShortageNoteRow(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('time: $time, ')
+          ..write('name: $name, ')
+          ..write('itemId: $itemId, ')
+          ..write('source: $source, ')
+          ..write('rev: $rev')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, date, time, name, itemId, source, rev);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ShortageNoteRow &&
+          other.id == this.id &&
+          other.date == this.date &&
+          other.time == this.time &&
+          other.name == this.name &&
+          other.itemId == this.itemId &&
+          other.source == this.source &&
+          other.rev == this.rev);
+}
+
+class ShortageNotesCompanion extends UpdateCompanion<ShortageNoteRow> {
+  final Value<String> id;
+  final Value<String> date;
+  final Value<String> time;
+  final Value<String> name;
+  final Value<int?> itemId;
+  final Value<String> source;
+  final Value<int> rev;
+  final Value<int> rowid;
+  const ShortageNotesCompanion({
+    this.id = const Value.absent(),
+    this.date = const Value.absent(),
+    this.time = const Value.absent(),
+    this.name = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.source = const Value.absent(),
+    this.rev = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ShortageNotesCompanion.insert({
+    required String id,
+    required String date,
+    this.time = const Value.absent(),
+    required String name,
+    this.itemId = const Value.absent(),
+    this.source = const Value.absent(),
+    this.rev = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        date = Value(date),
+        name = Value(name);
+  static Insertable<ShortageNoteRow> custom({
+    Expression<String>? id,
+    Expression<String>? date,
+    Expression<String>? time,
+    Expression<String>? name,
+    Expression<int>? itemId,
+    Expression<String>? source,
+    Expression<int>? rev,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (date != null) 'date': date,
+      if (time != null) 'time': time,
+      if (name != null) 'name': name,
+      if (itemId != null) 'item_id': itemId,
+      if (source != null) 'source': source,
+      if (rev != null) 'rev': rev,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ShortageNotesCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? date,
+      Value<String>? time,
+      Value<String>? name,
+      Value<int?>? itemId,
+      Value<String>? source,
+      Value<int>? rev,
+      Value<int>? rowid}) {
+    return ShortageNotesCompanion(
+      id: id ?? this.id,
+      date: date ?? this.date,
+      time: time ?? this.time,
+      name: name ?? this.name,
+      itemId: itemId ?? this.itemId,
+      source: source ?? this.source,
+      rev: rev ?? this.rev,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<String>(date.value);
+    }
+    if (time.present) {
+      map['time'] = Variable<String>(time.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<int>(itemId.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (rev.present) {
+      map['rev'] = Variable<int>(rev.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ShortageNotesCompanion(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('time: $time, ')
+          ..write('name: $name, ')
+          ..write('itemId: $itemId, ')
+          ..write('source: $source, ')
+          ..write('rev: $rev, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$PharmacyDatabase extends GeneratedDatabase {
   _$PharmacyDatabase(QueryExecutor e) : super(e);
   $PharmacyDatabaseManager get managers => $PharmacyDatabaseManager(this);
@@ -5995,6 +6369,7 @@ abstract class _$PharmacyDatabase extends GeneratedDatabase {
   late final $SyncOutboxTable syncOutbox = $SyncOutboxTable(this);
   late final $SyncMetaTable syncMeta = $SyncMetaTable(this);
   late final $CustomersTable customers = $CustomersTable(this);
+  late final $ShortageNotesTable shortageNotes = $ShortageNotesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6009,7 +6384,8 @@ abstract class _$PharmacyDatabase extends GeneratedDatabase {
         expenses,
         syncOutbox,
         syncMeta,
-        customers
+        customers,
+        shortageNotes
       ];
 }
 
@@ -8849,6 +9225,210 @@ typedef $$CustomersTableProcessedTableManager = ProcessedTableManager<
     ),
     CustomerRow,
     PrefetchHooks Function()>;
+typedef $$ShortageNotesTableCreateCompanionBuilder = ShortageNotesCompanion
+    Function({
+  required String id,
+  required String date,
+  Value<String> time,
+  required String name,
+  Value<int?> itemId,
+  Value<String> source,
+  Value<int> rev,
+  Value<int> rowid,
+});
+typedef $$ShortageNotesTableUpdateCompanionBuilder = ShortageNotesCompanion
+    Function({
+  Value<String> id,
+  Value<String> date,
+  Value<String> time,
+  Value<String> name,
+  Value<int?> itemId,
+  Value<String> source,
+  Value<int> rev,
+  Value<int> rowid,
+});
+
+class $$ShortageNotesTableFilterComposer
+    extends Composer<_$PharmacyDatabase, $ShortageNotesTable> {
+  $$ShortageNotesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get time => $composableBuilder(
+      column: $table.time, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get itemId => $composableBuilder(
+      column: $table.itemId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get source => $composableBuilder(
+      column: $table.source, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get rev => $composableBuilder(
+      column: $table.rev, builder: (column) => ColumnFilters(column));
+}
+
+class $$ShortageNotesTableOrderingComposer
+    extends Composer<_$PharmacyDatabase, $ShortageNotesTable> {
+  $$ShortageNotesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get time => $composableBuilder(
+      column: $table.time, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get itemId => $composableBuilder(
+      column: $table.itemId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get source => $composableBuilder(
+      column: $table.source, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get rev => $composableBuilder(
+      column: $table.rev, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ShortageNotesTableAnnotationComposer
+    extends Composer<_$PharmacyDatabase, $ShortageNotesTable> {
+  $$ShortageNotesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get time =>
+      $composableBuilder(column: $table.time, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get itemId =>
+      $composableBuilder(column: $table.itemId, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<int> get rev =>
+      $composableBuilder(column: $table.rev, builder: (column) => column);
+}
+
+class $$ShortageNotesTableTableManager extends RootTableManager<
+    _$PharmacyDatabase,
+    $ShortageNotesTable,
+    ShortageNoteRow,
+    $$ShortageNotesTableFilterComposer,
+    $$ShortageNotesTableOrderingComposer,
+    $$ShortageNotesTableAnnotationComposer,
+    $$ShortageNotesTableCreateCompanionBuilder,
+    $$ShortageNotesTableUpdateCompanionBuilder,
+    (
+      ShortageNoteRow,
+      BaseReferences<_$PharmacyDatabase, $ShortageNotesTable, ShortageNoteRow>
+    ),
+    ShortageNoteRow,
+    PrefetchHooks Function()> {
+  $$ShortageNotesTableTableManager(
+      _$PharmacyDatabase db, $ShortageNotesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ShortageNotesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ShortageNotesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ShortageNotesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> date = const Value.absent(),
+            Value<String> time = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<int?> itemId = const Value.absent(),
+            Value<String> source = const Value.absent(),
+            Value<int> rev = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ShortageNotesCompanion(
+            id: id,
+            date: date,
+            time: time,
+            name: name,
+            itemId: itemId,
+            source: source,
+            rev: rev,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String date,
+            Value<String> time = const Value.absent(),
+            required String name,
+            Value<int?> itemId = const Value.absent(),
+            Value<String> source = const Value.absent(),
+            Value<int> rev = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ShortageNotesCompanion.insert(
+            id: id,
+            date: date,
+            time: time,
+            name: name,
+            itemId: itemId,
+            source: source,
+            rev: rev,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ShortageNotesTableProcessedTableManager = ProcessedTableManager<
+    _$PharmacyDatabase,
+    $ShortageNotesTable,
+    ShortageNoteRow,
+    $$ShortageNotesTableFilterComposer,
+    $$ShortageNotesTableOrderingComposer,
+    $$ShortageNotesTableAnnotationComposer,
+    $$ShortageNotesTableCreateCompanionBuilder,
+    $$ShortageNotesTableUpdateCompanionBuilder,
+    (
+      ShortageNoteRow,
+      BaseReferences<_$PharmacyDatabase, $ShortageNotesTable, ShortageNoteRow>
+    ),
+    ShortageNoteRow,
+    PrefetchHooks Function()>;
 
 class $PharmacyDatabaseManager {
   final _$PharmacyDatabase _db;
@@ -8873,4 +9453,6 @@ class $PharmacyDatabaseManager {
       $$SyncMetaTableTableManager(_db, _db.syncMeta);
   $$CustomersTableTableManager get customers =>
       $$CustomersTableTableManager(_db, _db.customers);
+  $$ShortageNotesTableTableManager get shortageNotes =>
+      $$ShortageNotesTableTableManager(_db, _db.shortageNotes);
 }

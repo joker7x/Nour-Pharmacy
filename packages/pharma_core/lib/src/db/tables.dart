@@ -291,3 +291,19 @@ class Customers extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// `shortage_notes` — the daily shortages notebook: one row per line, on the
+/// page of the day it was written.
+@DataClassName('ShortageNoteRow')
+class ShortageNotes extends Table {
+  TextColumn get id => text()();
+  TextColumn get date => text()();
+  TextColumn get time => text().withDefault(const Constant(''))();
+  TextColumn get name => text()();
+  IntColumn get itemId => integer().named('item_id').nullable()();
+  TextColumn get source => text().withDefault(const Constant('manual'))();
+  IntColumn get rev => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

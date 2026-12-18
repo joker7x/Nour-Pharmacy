@@ -9,6 +9,7 @@ export 'src/models/customer.dart';
 export 'src/models/expense.dart';
 export 'src/models/item.dart';
 export 'src/models/purchase.dart';
+export 'src/models/shortage_note.dart';
 export 'src/models/sale.dart';
 export 'src/models/shift.dart';
 export 'src/models/stock.dart';

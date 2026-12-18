@@ -140,6 +140,26 @@ class SaleController extends Notifier<SaleState> {
     state = state.copyWith(paymentMethod: method);
   }
 
+  /// The till writes into the shortages notebook by itself: any item this
+  /// ticket ran out of goes on today's page, once, without him typing it.
+  Future<void> _noteShortages(PosTicket ticket) async {
+    final store = ref.read(storeProvider);
+    final now = DateTime.now();
+    final ids = UlidGenerator();
+    for (final line in ticket.lines) {
+      final item = await store.itemById(line.itemId);
+      if (item == null || item.stripsOnHand > 0) continue;
+      await store.insertShortageNoteIfAbsent(ShortageNote(
+        id: ids.next(),
+        date: formatDate(now),
+        time: formatTime(now),
+        name: item.name,
+        itemId: item.id,
+        source: 'sale',
+      ));
+    }
+  }
+
   Future<PosTicket?> save({
     required int shiftId,
     required String cashier,
@@ -159,6 +179,7 @@ class SaleController extends Notifier<SaleState> {
       ));
       _ticketId = null;
       state = SaleState(lastTicket: result.ticket);
+      await _noteShortages(result.ticket);
       return result.ticket;
     } on InsufficientStock catch (error) {
       state = state.copyWith(

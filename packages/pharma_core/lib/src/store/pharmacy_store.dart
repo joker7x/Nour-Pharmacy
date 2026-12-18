@@ -3,6 +3,7 @@ import '../models/expense.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
 import '../models/sale.dart';
+import '../models/shortage_note.dart';
 import '../models/shift.dart';
 import '../models/stock.dart';
 import '../models/sync.dart';
@@ -19,6 +20,11 @@ abstract class PharmacyStore {
   Future<List<Item>> searchItems(String query, {int limit = 20});
   Future<List<Item>> allItems();
   Future<void> upsertItem(Item item);
+
+  /// The shortages notebook, one page per day: every note written on a date
+  /// in the range, oldest first.
+  Future<List<ShortageNote>> shortageNotesBetween(String from, String to);
+  Future<bool> insertShortageNoteIfAbsent(ShortageNote note);
 
   Future<List<Customer>> customers();
   Future<void> upsertCustomer(Customer customer);

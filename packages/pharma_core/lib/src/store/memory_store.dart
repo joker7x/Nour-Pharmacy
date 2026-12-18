@@ -3,6 +3,7 @@ import '../models/expense.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
 import '../models/sale.dart';
+import '../models/shortage_note.dart';
 import '../models/shift.dart';
 import '../models/stock.dart';
 import '../models/sync.dart';
@@ -26,6 +27,7 @@ class MemoryPharmacyStore implements PharmacyStore {
   final Map<int, Item> _items = {};
   final Map<int, Vendor> _vendors = {};
   final Map<int, Customer> _customers = {};
+  final Map<String, ShortageNote> _shortageNotes = {};
   final Map<String, PosTicket> _tickets = {};
   final Map<String, PurchaseInvoice> _purchases = {};
   final Map<String, StockMovement> _movements = {};
@@ -68,6 +70,22 @@ class MemoryPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<List<ShortageNote>> shortageNotesBetween(
+      String from, String to) async {
+    final rows = _shortageNotes.values
+        .where((note) =>
+            note.date.compareTo(from) >= 0 && note.date.compareTo(to) <= 0)
+        .toList()
+      ..sort((a, b) => '${a.date} ${a.time}'.compareTo('${b.date} ${b.time}'));
+    return rows;
+  }
+
+  Future<bool> insertShortageNoteIfAbsent(ShortageNote note) async {
+    if (_shortageNotes.containsKey(note.id)) return false;
+    _shortageNotes[note.id] = note;
+    return true;
+  }
+
   Future<List<Customer>> customers() async => _customers.values.toList();
 
   @override
