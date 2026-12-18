@@ -572,6 +572,28 @@ class DriftPharmacyStore implements PharmacyStore {
   // ------------------------------------------------------------------ sync
 
   @override
+  Future<List<StockMovement>> movementsForItem(int itemId,
+      {int limit = 40}) async {
+    final rows = await (db.select(db.stockMovements)
+          ..where((t) => t.itemId.equals(itemId))
+          ..orderBy([(t) => OrderingTerm.desc(t.at)])
+          ..limit(limit))
+        .get();
+    return rows
+        .map((row) => StockMovement(
+              id: row.id,
+              itemId: row.itemId,
+              refType: row.refType,
+              refId: row.refId,
+              packsDelta: row.packsDelta,
+              unitsDelta: row.unitsDelta,
+              at: row.at,
+              reason: row.reason,
+            ))
+        .toList();
+  }
+
+  @override
   Future<void> enqueue(SyncOutboxEntry entry) async {
     await db.into(db.syncOutbox).insert(
           SyncOutboxCompanion.insert(

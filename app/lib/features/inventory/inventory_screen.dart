@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
@@ -78,6 +79,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   child: Row(
                     children: [
                       Icon(Icons.filter_list, size: 22, color: palette.ink),
+                      const SizedBox(width: 6),
+                      InkWell(
+                        onTap: _openNew,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(Icons.add, size: 24, color: palette.accent),
+                        ),
+                      ),
                       const Spacer(),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -150,7 +160,16 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                               Divider(height: 1, color: palette.line),
                           itemBuilder: (context, i) {
                             final item = rows[i];
-                            return Padding(
+                            return InkWell(
+                              onTap: () async {
+                                final saved =
+                                    await context.push<Item>('/item', extra: item);
+                                if (saved == null) return;
+                                setState(() {
+                                  _items = ref.read(storeProvider).allItems();
+                                });
+                              },
+                              child: Padding(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 20, vertical: 12),
                               child: Row(
@@ -192,6 +211,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                   ),
                                 ],
                               ),
+                            ),
                             );
                           },
                         ),
@@ -202,6 +222,16 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _openNew() async {
+    final created = await context.push<Item>('/item-edit');
+    if (created == null || !mounted) return;
+    await context.push<void>('/item', extra: created);
+    if (!mounted) return;
+    setState(() {
+      _items = ref.read(storeProvider).allItems();
+    });
   }
 
   Widget _badge(Item item, Palette palette) {

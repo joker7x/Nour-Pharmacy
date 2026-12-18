@@ -5,6 +5,8 @@ import 'package:pharma_core/pharma_core.dart';
 
 import 'features/home/home_screen.dart';
 import 'features/inventory/inventory_screen.dart';
+import 'features/inventory/item_edit_screen.dart';
+import 'features/inventory/item_screen.dart';
 import 'features/more/barcode_screen.dart';
 import 'features/more/customers_screen.dart';
 import 'features/more/dead_screen.dart';
@@ -71,6 +73,27 @@ final _router = GoRouter(
         back: '/home',
         child: const InventoryScreen(),
       ),
+    ),
+    GoRoute(
+      path: '/item',
+      builder: (_, state) {
+        final item = state.extra;
+        if (item is! Item) return const InventoryScreen();
+        return BackScope(
+          back: '/inventory',
+          child: ItemScreen(item: item),
+        );
+      },
+    ),
+    GoRoute(
+      path: '/item-edit',
+      builder: (_, state) {
+        final item = state.extra;
+        return BackScope(
+          back: '/inventory',
+          child: ItemEditScreen(item: item is Item ? item : null),
+        );
+      },
     ),
     GoRoute(
       path: '/more',

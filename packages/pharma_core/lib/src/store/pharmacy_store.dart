@@ -60,6 +60,10 @@ abstract class PharmacyStore {
   Future<int> stockMovementCount();
   Future<List<StockMovement>> movementsFor(String refType, String refId);
 
+  /// The movements that touched one item, newest first. This is the ledger
+  /// behind حركة الصنف on the item page.
+  Future<List<StockMovement>> movementsForItem(int itemId, {int limit = 40});
+
   Future<void> enqueue(SyncOutboxEntry entry);
   Future<List<SyncOutboxEntry>> pendingOutbox();
 }

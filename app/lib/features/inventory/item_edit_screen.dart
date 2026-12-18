@@ -1,0 +1,382 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pharma_core/pharma_core.dart';
+
+import '../../data/providers.dart';
+import '../../theme/tokens.dart';
+import '../../widgets/barcode_sheet.dart';
+import '../../widgets/common.dart';
+import '../../widgets/sub_page.dart';
+
+/// 08 — إضافة صنف / تعديل صنف: one page for a new item on the shelf and for
+/// changing one that is already there. Every field is a row; tapping a row
+/// opens the keypad for that field only, so nothing is typed into the wrong
+/// box.
+class ItemEditScreen extends ConsumerStatefulWidget {
+  const ItemEditScreen({super.key, this.item});
+
+  /// Null means a new item.
+  final Item? item;
+
+  @override
+  ConsumerState<ItemEditScreen> createState() => _ItemEditScreenState();
+}
+
+class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
+  late final TextEditingController _code;
+  late final TextEditingController _name;
+  late final TextEditingController _commercial;
+  late final TextEditingController _category;
+  late final TextEditingController _parts;
+  late final TextEditingController _sales;
+  late final TextEditingController _cost;
+  late final TextEditingController _limit;
+  late final TextEditingController _expiry;
+  bool _saving = false;
+
+  bool get _isNew => widget.item == null;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.item;
+    _code = TextEditingController(text: item?.itemCode ?? '');
+    _name = TextEditingController(text: item?.name ?? '');
+    _commercial = TextEditingController(text: item?.commercialName ?? '');
+    _category = TextEditingController(text: item?.category ?? '');
+    _parts = TextEditingController(text: '${item?.parts ?? 1}');
+    _sales = TextEditingController(text: item?.salesPrice.plain ?? '');
+    _cost = TextEditingController(text: item?.costPrice.plain ?? '');
+    _limit = TextEditingController(text: '${item?.minStockAlert ?? 10}');
+    _expiry = TextEditingController(text: _monthYear(item?.expiryDate ?? ''));
+  }
+
+  @override
+  void dispose() {
+    for (final controller in [
+      _code,
+      _name,
+      _commercial,
+      _category,
+      _parts,
+      _sales,
+      _cost,
+      _limit,
+      _expiry,
+    ]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _scan() async {
+    final code = await scanBarcode(context);
+    if (code == null || !mounted) return;
+    setState(() => _code.text = code);
+  }
+
+  Future<void> _editField(
+    String title,
+    String hint,
+    TextEditingController controller, {
+    bool numeric = false,
+    bool decimal = false,
+    bool monthYear = false,
+  }) async {
+    final palette = kPalette;
+    final value = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: palette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) {
+        final field = TextEditingController(text: controller.text);
+        field.selection =
+            TextSelection(baseOffset: 0, extentOffset: field.text.length);
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+              18, 16, 18, 18 + MediaQuery.of(sheetContext).viewInsets.bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title,
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: palette.ink)),
+              const SizedBox(height: 4),
+              Text(hint,
+                  style: TextStyle(fontSize: 12, color: palette.muted)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: field,
+                autofocus: true,
+                textDirection: TextDirection.rtl,
+                keyboardType: numeric
+                    ? (decimal
+                        ? const TextInputType.numberWithOptions(decimal: true)
+                        : TextInputType.number)
+                    : (monthYear
+                        ? const TextInputType.numberWithOptions()
+                        : TextInputType.text),
+                inputFormatters: numeric
+                    ? [
+                        FilteringTextInputFormatter.allow(
+                            decimal ? RegExp(r'[0-9.]') : RegExp(r'[0-9]')),
+                      ]
+                    : (monthYear
+                        ? [
+                            FilteringTextInputFormatter.allow(
+                                RegExp(r'[0-9/]')),
+                          ]
+                        : null),
+                onSubmitted: (text) => Navigator.of(sheetContext).pop(text),
+                style: TextStyle(fontSize: 16, color: palette.ink),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                height: Sizes.button,
+                child: FilledButton(
+                  onPressed: () =>
+                      Navigator.of(sheetContext).pop(field.text.trim()),
+                  child: const Text('تم'),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (value == null || !mounted) return;
+    setState(() => controller.text = value);
+  }
+
+  Future<void> _save() async {
+    final palette = kPalette;
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      _toast('اكتب اسم الصنف', palette);
+      return;
+    }
+    final sales = Money.tryParse(_sales.text.trim());
+    final cost = Money.tryParse(_cost.text.trim());
+    if (sales == null || cost == null) {
+      _toast('راجع أسعار الصنف', palette);
+      return;
+    }
+    final parts = int.tryParse(_parts.text.trim()) ?? 0;
+    if (parts < 1) {
+      _toast('عدد الشرائط لازم يكون ١ أو أكتر', palette);
+      return;
+    }
+    final limit = int.tryParse(_limit.text.trim()) ?? 0;
+    final expiry = _isoMonth(_expiry.text.trim());
+    if (expiry == null) {
+      _toast('الصلاحية بالشكل 09/2027', palette);
+      return;
+    }
+
+    setState(() => _saving = true);
+    final store = ref.read(storeProvider);
+    final existing = widget.item;
+    var id = existing?.id;
+    if (id == null) {
+      final all = await store.allItems();
+      var maxId = 0;
+      for (final item in all) {
+        if (item.id > maxId) maxId = item.id;
+      }
+      id = maxId + 1;
+    }
+    final code = _code.text.trim().isEmpty
+        ? (existing?.itemCode ?? '1${id.toString().padLeft(5, '0')}')
+        : _code.text.trim();
+    final saved = Item(
+      id: id,
+      itemCode: code,
+      name: name,
+      commercialName: _blank(_commercial.text),
+      category: _blank(_category.text),
+      shelfLocation: existing?.shelfLocation,
+      parts: parts,
+      salesPrice: sales,
+      costPrice: cost,
+      stockPacks: existing?.stockPacks ?? 0,
+      stockUnits: existing?.stockUnits ?? 0,
+      minStockAlert: limit,
+      expiryDate: expiry,
+      updatedAt: DateTime.now().toIso8601String(),
+      rev: (existing?.rev ?? 0) + 1,
+    );
+    await store.upsertItem(saved);
+    if (!mounted) return;
+    Navigator.of(context).pop(saved);
+  }
+
+  void _toast(String message, Palette palette) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    return SubPage(
+      title: _isNew ? 'إضافة صنف' : 'تعديل الصنف',
+      subtitle: _isNew ? 'صنف جديد للمخزن' : _name.text.trim(),
+      back: '/inventory',
+      footer: PageAction(
+        label: 'حفظ الصنف',
+        icon: Icons.check,
+        busy: _saving,
+        onPressed: _saving ? null : _save,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: palette.line)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('الباركود',
+                          style: TextStyle(
+                              fontSize: 11, color: palette.muted)),
+                      const SizedBox(height: 3),
+                      Text(
+                        _code.text.trim().isEmpty
+                            ? 'لسه مفيش باركود'
+                            : _code.text.trim(),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: _code.text.trim().isEmpty
+                              ? palette.muted
+                              : palette.ink,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                InkWell(
+                  onTap: _scan,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    child: Column(
+                      children: [
+                        Icon(Icons.qr_code_scanner,
+                            size: 20, color: palette.accent),
+                        const SizedBox(height: 2),
+                        Text('امسح',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: palette.accent)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          InsetList(
+            children: [
+              _field('اسم الصنف', 'عربي كما هو على العلبة', _name),
+              _field('الاسم التجاري', 'لاتيني', _commercial),
+              _field('المجموعة', 'للتصنيف والبحث', _category),
+              _field('شرائط في العلبة', 'للبيع بالشريط', _parts, numeric: true),
+              _field('سعر الجمهور', 'للمريض', _sales,
+                  numeric: true, decimal: true),
+              _field('سعر الصيدلي', 'من المورد', _cost,
+                  numeric: true, decimal: true),
+              _field('حد الطلب', 'ينبّه عند النزول تحته', _limit,
+                  numeric: true),
+              _field('تاريخ الصلاحية', 'من العلبة', _expiry, monthYear: true),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _field(
+    String label,
+    String hint,
+    TextEditingController controller, {
+    bool numeric = false,
+    bool decimal = false,
+    bool monthYear = false,
+  }) {
+    final palette = kPalette;
+    final value = controller.text.trim();
+    return InsetRow(
+      title: label,
+      subtitle: hint,
+      onTap: () => _editField(label, hint, controller,
+          numeric: numeric, decimal: decimal, monthYear: monthYear),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            value.isEmpty ? '—' : value,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: value.isEmpty ? palette.muted : palette.ink,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(width: 4),
+          Icon(Icons.chevron_left, size: 16, color: palette.muted),
+        ],
+      ),
+    );
+  }
+}
+
+String? _blank(String input) {
+  final text = input.trim();
+  return text.isEmpty ? null : text;
+}
+
+/// `09/2027` from the stored ISO date.
+String _monthYear(String isoDate) {
+  final date = DateTime.tryParse(isoDate);
+  if (date == null) return '';
+  return '${date.month.toString().padLeft(2, '0')}/${date.year}';
+}
+
+/// `09/2027` typed by the pharmacist becomes the first of that month, the
+/// same shape the supplier invoice writes. Empty means no expiry.
+String? _isoMonth(String input) {
+  final text = input.trim();
+  if (text.isEmpty) return '';
+  final pieces = text.split('/');
+  if (pieces.length != 2) return null;
+  final month = int.tryParse(pieces[0]);
+  final year = int.tryParse(pieces[1]);
+  if (month == null || year == null) return null;
+  if (month < 1 || month > 12) return null;
+  if (year < 2000 || year > 2100) return null;
+  return '${year.toString().padLeft(4, '0')}-'
+      '${month.toString().padLeft(2, '0')}-01';
+}

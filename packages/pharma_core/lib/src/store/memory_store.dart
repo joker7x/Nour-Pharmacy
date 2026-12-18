@@ -206,6 +206,14 @@ class MemoryPharmacyStore implements PharmacyStore {
           .toList();
 
   @override
+  Future<List<StockMovement>> movementsForItem(int itemId,
+      {int limit = 40}) async {
+    final rows = _movements.values.where((m) => m.itemId == itemId).toList()
+      ..sort((a, b) => b.at.compareTo(a.at));
+    return rows.take(limit).toList();
+  }
+
+  @override
   Future<void> enqueue(SyncOutboxEntry entry) async {
     _outbox.add(SyncOutboxEntry(
       id: ++_outboxSequence,

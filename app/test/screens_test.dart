@@ -9,6 +9,8 @@ import 'package:pharma_core/pharma_core.dart';
 import 'package:pharmacy_app/data/providers.dart';
 import 'package:pharmacy_app/features/home/home_screen.dart';
 import 'package:pharmacy_app/features/inventory/inventory_screen.dart';
+import 'package:pharmacy_app/features/inventory/item_edit_screen.dart';
+import 'package:pharmacy_app/features/inventory/item_screen.dart';
 import 'package:pharmacy_app/features/invoices/invoices_screen.dart';
 import 'package:pharmacy_app/features/more/barcode_screen.dart';
 import 'package:pharmacy_app/features/more/customers_screen.dart';
@@ -275,6 +277,66 @@ void main() {
     expect(find.textContaining('175.00'), findsWidgets);
   });
 
+  testWidgets('item detail', (tester) async {
+    await shoot(
+      tester,
+      'item',
+      (container) {
+        final store = container.read(storeProvider) as MemoryPharmacyStore;
+        return _ItemLoader(store: store);
+      },
+      (container) async {
+        final store = container.read(storeProvider) as MemoryPharmacyStore;
+        await store.recordStockMovements([
+          const StockMovement(
+            id: 'm1',
+            itemId: 1,
+            refType: 'open',
+            refId: 'open',
+            packsDelta: 20,
+            unitsDelta: 0,
+            at: '2026-12-01T09:00:00',
+            reason: 'رصيد افتتاحي',
+          ),
+          const StockMovement(
+            id: 'm2',
+            itemId: 1,
+            refType: 'purchase',
+            refId: 'p1',
+            packsDelta: 10,
+            unitsDelta: 0,
+            at: '2026-12-17T11:20:00',
+            reason: 'فاتورة مورد 87774',
+          ),
+          const StockMovement(
+            id: 'm3',
+            itemId: 1,
+            refType: 'sale',
+            refId: 's1',
+            packsDelta: -4,
+            unitsDelta: 0,
+            at: '2026-12-17T13:12:00',
+            reason: 'فاتورة بيع 4821',
+          ),
+          const StockMovement(
+            id: 'm4',
+            itemId: 1,
+            refType: 'sale',
+            refId: 's2',
+            packsDelta: -2,
+            unitsDelta: 0,
+            at: '2026-12-17T14:01:00',
+            reason: 'فاتورة بيع 4824',
+          ),
+        ]);
+      },
+    );
+  });
+
+  testWidgets('new item form', (tester) async {
+    await shoot(tester, 'item-edit', (_) => const ItemEditScreen(), null);
+  });
+
   testWidgets('purchase invoice with three lines', (tester) async {
     await shoot(
       tester,
@@ -357,4 +419,35 @@ void main() {
   testWidgets('barcode label', (tester) async {
     await shoot(tester, 'barcode', (_) => const BarcodeScreen(), null);
   });
+}
+
+
+/// The item page wants an [Item]; the store above is the one the frame was
+/// given, so read the first item from it.
+class _ItemLoader extends StatefulWidget {
+  const _ItemLoader({required this.store});
+
+  final MemoryPharmacyStore store;
+
+  @override
+  State<_ItemLoader> createState() => _ItemLoaderState();
+}
+
+class _ItemLoaderState extends State<_ItemLoader> {
+  Item? _item;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.store.allItems().then((items) {
+      if (mounted) setState(() => _item = items.first);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = _item;
+    if (item == null) return const SizedBox.shrink();
+    return ItemScreen(item: item);
+  }
 }
