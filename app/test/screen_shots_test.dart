@@ -283,6 +283,7 @@ void main() {
         final items = await container.read(storeProvider).allItems();
         final c = container.read(saleControllerProvider.notifier);
         c.scan(items[0]);
+        c.scan(items[0]);
         c.scan(items[1]);
       },
     );
@@ -298,6 +299,39 @@ void main() {
     await shot(tester, 'new-sale-swipe');
     await gesture.up();
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('sale line switched to a box', (tester) async {
+    await mount(
+      tester,
+      const SaleScreen(),
+      prepare: (container) async {
+        final items = await container.read(storeProvider).allItems();
+        final c = container.read(saleControllerProvider.notifier);
+        c.scan(items[0]);
+        c.scan(items[0]);
+      },
+    );
+    await tester.tap(find.text('شريط'));
+    await tester.pumpAndSettle();
+    await shot(tester, 'new-sale-box-line');
+  });
+
+  testWidgets('sale after a swipe delete, undo showing', (tester) async {
+    await mount(
+      tester,
+      const SaleScreen(),
+      prepare: (container) async {
+        final items = await container.read(storeProvider).allItems();
+        final c = container.read(saleControllerProvider.notifier);
+        c.scan(items[0]);
+        c.scan(items[0]);
+        c.scan(items[1]);
+      },
+    );
+    await tester.drag(find.text('أوجمنتين 1 جم'), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    await shot(tester, 'new-sale-deleted');
   });
 
   testWidgets('shift open', (tester) async {

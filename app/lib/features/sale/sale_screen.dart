@@ -386,10 +386,10 @@ class _CartLineState extends ConsumerState<_CartLine> {
           borderRadius: BorderRadius.circular(Radii.card),
         ),
         child: Text('حذف',
-            style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: palette.onHot)),
+            style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: Colors.white)),
       ),
       onDismissed: (_) => widget.onDelete(),
       child: Panel(
@@ -398,6 +398,19 @@ class _CartLineState extends ConsumerState<_CartLine> {
           children: [
             Row(
               children: [
+                // The way off the invoice sits at the far edge, nowhere near
+                // the money, and it is a bin rather than an x so it cannot be
+                // read as a multiplication sign.
+                InkWell(
+                  onTap: widget.onDelete,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Icon(Icons.delete_outline,
+                        size: 20, color: palette.muted),
+                  ),
+                ),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -410,7 +423,7 @@ class _CartLineState extends ConsumerState<_CartLine> {
                       const SizedBox(height: 2),
                       Text(
                         '${unit.singular} ${line.unitPrice.grouped}'
-                        '${divisible ? ' · علبة ${line.salesPrice.grouped}' : ''}',
+                        '${unit == SaleUnit.strip && divisible ? ' · علبة ${line.salesPrice.grouped}' : ''}',
                         style:
                             TextStyle(fontSize: 12, color: palette.muted),
                       ),
@@ -418,15 +431,6 @@ class _CartLineState extends ConsumerState<_CartLine> {
                   ),
                 ),
                 MoneyText(line.lineTotal, size: 17),
-                const SizedBox(width: 4),
-                InkWell(
-                  onTap: widget.onDelete,
-                  borderRadius: BorderRadius.circular(20),
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: Icon(Icons.close, size: 18, color: palette.muted),
-                  ),
-                ),
               ],
             ),
             const SizedBox(height: 10),
@@ -453,9 +457,6 @@ class _CartLineState extends ConsumerState<_CartLine> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.swap_horiz,
-                              size: 14, color: palette.accent),
-                          const SizedBox(width: 4),
                           Text(unit.singular,
                               style: TextStyle(
                                   fontSize: 12,
