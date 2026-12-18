@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import 'features/home/home_screen.dart';
+import 'features/inventory/inventory_screen.dart';
+import 'features/invoices/invoices_screen.dart';
 import 'features/placeholder/placeholder_screen.dart';
 import 'features/receipt/receipt_screen.dart';
 import 'features/purchase/purchase_screen.dart';
@@ -25,22 +27,8 @@ final _router = GoRouter(
       },
     ),
     GoRoute(path: '/purchase', builder: (_, __) => const PurchaseScreen()),
-    GoRoute(
-      path: '/invoices',
-      builder: (_, __) => const PlaceholderScreen(
-        title: 'الفواتير',
-        note: 'فواتير اليوم والأرشيف\nمن نفس البيانات المحفوظة',
-        active: 1,
-      ),
-    ),
-    GoRoute(
-      path: '/inventory',
-      builder: (_, __) => const PlaceholderScreen(
-        title: 'المخازن',
-        note: 'الأصناف والأرصدة والصلاحية\nبتتبني على نفس البيانات المحفوظة',
-        active: 2,
-      ),
-    ),
+    GoRoute(path: '/invoices', builder: (_, __) => const InvoicesScreen()),
+    GoRoute(path: '/inventory', builder: (_, __) => const InventoryScreen()),
     GoRoute(
       path: '/more',
       builder: (_, __) => const PlaceholderScreen(

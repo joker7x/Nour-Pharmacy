@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pharma_core/pharma_core.dart';
 import 'package:pharmacy_app/data/providers.dart';
 import 'package:pharmacy_app/features/home/home_screen.dart';
+import 'package:pharmacy_app/features/inventory/inventory_screen.dart';
+import 'package:pharmacy_app/features/invoices/invoices_screen.dart';
 import 'package:pharmacy_app/features/placeholder/placeholder_screen.dart';
 import 'package:pharmacy_app/features/purchase/purchase_controller.dart';
 import 'package:pharmacy_app/features/purchase/purchase_screen.dart';
@@ -211,30 +213,12 @@ void main() {
     );
   });
 
-  testWidgets('invoices placeholder', (tester) async {
-    await shoot(
-      tester,
-      'invoices',
-      (_) => const PlaceholderScreen(
-        title: 'الفواتير',
-        note: 'فواتير اليوم والأرشيف\nمن نفس البيانات المحفوظة',
-        active: 1,
-      ),
-      null,
-    );
+  testWidgets('invoices list', (tester) async {
+    await shoot(tester, 'invoices', (_) => const InvoicesScreen(), null);
   });
 
-  testWidgets('inventory placeholder', (tester) async {
-    await shoot(
-      tester,
-      'inventory',
-      (_) => const PlaceholderScreen(
-        title: 'المخازن',
-        note: 'الأصناف والأرصدة والصلاحية\nبتتبني على نفس البيانات المحفوظة',
-        active: 2,
-      ),
-      null,
-    );
+  testWidgets('inventory list', (tester) async {
+    await shoot(tester, 'inventory', (_) => const InventoryScreen(), null);
   });
 
   testWidgets('more placeholder', (tester) async {

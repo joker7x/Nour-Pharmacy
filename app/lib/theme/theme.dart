@@ -24,6 +24,8 @@ ThemeData buildTheme(Palette palette) {
   TextStyle t(double size, FontWeight weight, Color color,
           {double tracking = 0}) =>
       TextStyle(
+        fontFamily: 'IBM Plex Sans Arabic',
+        fontFamilyFallback: const ['SF Arabic', 'Noto Sans Arabic', 'Roboto'],
         fontSize: size,
         fontWeight: weight,
         color: color,
