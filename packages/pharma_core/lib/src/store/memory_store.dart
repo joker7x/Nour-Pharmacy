@@ -96,6 +96,17 @@ class MemoryPharmacyStore implements PharmacyStore {
     ..sort((a, b) => b.time.compareTo(a.time));
 
   @override
+  Future<List<PosTicket>> ticketsBetween(String fromDate, String toDate) async =>
+      _tickets.values
+          .where((ticket) =>
+              ticket.date.compareTo(fromDate) >= 0 &&
+              ticket.date.compareTo(toDate) <= 0)
+          .toList()
+        ..sort((a, b) => b.date == a.date
+            ? b.time.compareTo(a.time)
+            : b.date.compareTo(a.date));
+
+  @override
   Future<int> ticketCount({String? date}) async => date == null
       ? _tickets.length
       : _tickets.values.where((ticket) => ticket.date == date).length;
@@ -112,6 +123,16 @@ class MemoryPharmacyStore implements PharmacyStore {
 
   @override
   Future<int> purchaseCount() async => _purchases.length;
+
+  @override
+  Future<List<PurchaseInvoice>> purchasesBetween(
+          String fromDate, String toDate) async =>
+      _purchases.values
+          .where((invoice) =>
+              invoice.invoiceDate.compareTo(fromDate) >= 0 &&
+              invoice.invoiceDate.compareTo(toDate) <= 0)
+          .toList()
+        ..sort((a, b) => b.invoiceDate.compareTo(a.invoiceDate));
 
   @override
   Future<void> recordStockMovements(List<StockMovement> movements) async {

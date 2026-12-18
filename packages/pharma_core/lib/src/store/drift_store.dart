@@ -237,6 +237,26 @@ class DriftPharmacyStore implements PharmacyStore {
     return tickets;
   }
 
+  @override
+  Future<List<PosTicket>> ticketsBetween(
+      String fromDate, String toDate) async {
+    final rows = await (db.select(db.posTickets)
+          ..where((t) =>
+              t.date.isBiggerOrEqualValue(fromDate) &
+              t.date.isSmallerOrEqualValue(toDate))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.date),
+            (t) => OrderingTerm.desc(t.time),
+          ]))
+        .get();
+    final tickets = <PosTicket>[];
+    for (final row in rows) {
+      final ticket = await ticketById(row.id);
+      if (ticket != null) tickets.add(ticket);
+    }
+    return tickets;
+  }
+
   SaleLine _saleLine(Map<String, dynamic> json) {
     Money money(Object? value) => Money(
         (num.parse(value.toString()) * 100).round());
@@ -358,6 +378,23 @@ class DriftPharmacyStore implements PharmacyStore {
     final row =
         await (db.selectOnly(db.purchaseInvoices)..addColumns([count])).getSingle();
     return row.read(count) ?? 0;
+  }
+
+  @override
+  Future<List<PurchaseInvoice>> purchasesBetween(
+      String fromDate, String toDate) async {
+    final rows = await (db.select(db.purchaseInvoices)
+          ..where((t) =>
+              t.date.isBiggerOrEqualValue(fromDate) &
+              t.date.isSmallerOrEqualValue(toDate))
+          ..orderBy([(t) => OrderingTerm.desc(t.date)]))
+        .get();
+    final invoices = <PurchaseInvoice>[];
+    for (final row in rows) {
+      final invoice = await purchaseById(row.id);
+      if (invoice != null) invoices.add(invoice);
+    }
+    return invoices;
   }
 
   // ------------------------------------------------------------------ stock

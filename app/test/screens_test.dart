@@ -188,7 +188,7 @@ void main() {
     );
   });
 
-  testWidgets('purchase invoice with four lines', (tester) async {
+  testWidgets('purchase invoice with three lines', (tester) async {
     await shoot(
       tester,
       'purchase',
@@ -198,17 +198,26 @@ void main() {
         final c = container.read(purchaseControllerProvider.notifier);
         c.setVendor(const Vendor(
           id: 1,
-          name: 'مكتب فارماكان',
+          name: 'ابن سينا للتوزيع',
           minimumOrder: Money(150000),
         ));
+        c.setInvoiceCode('P-218');
         c.addItem(items[0]);
         c.addItem(items[1]);
         c.addItem(items[2]);
-        c.addItem(items[3]);
         c.update(0, (l) => l.copyWith(packs: 10));
-        c.update(1, (l) => l.copyWith(packs: 20, discountPercent: 5));
-        c.update(2, (l) => l.copyWith(packs: 12));
-        c.update(3, (l) => l.copyWith(packs: 30));
+        c.update(
+            1,
+            (l) => l.copyWith(
+                packs: 20,
+                pharmacistPrice: Money.parse('17.50'),
+                expiryDate: '2027-08-31'));
+        c.update(
+            2,
+            (l) => l.copyWith(
+                packs: 12,
+                pharmacistPrice: Money.parse('33.00'),
+                expiryDate: '2027-11-30'));
       },
     );
   });

@@ -25,11 +25,19 @@ abstract class PharmacyStore {
   Future<bool> insertTicketIfAbsent(PosTicket ticket);
   Future<PosTicket?> ticketById(String id);
   Future<List<PosTicket>> ticketsForDate(String date);
+
+  /// Every ticket dated from [fromDate] to [toDate] inclusive, both as
+  /// `yyyy-MM-dd`, newest first. The screens that look back over weeks or
+  /// months read this instead of walking day by day.
+  Future<List<PosTicket>> ticketsBetween(String fromDate, String toDate);
   Future<int> ticketCount({String? date});
 
   Future<bool> insertPurchaseIfAbsent(PurchaseInvoice invoice);
   Future<PurchaseInvoice?> purchaseById(String id);
   Future<int> purchaseCount();
+
+  /// Supplier invoices dated from [fromDate] to [toDate] inclusive.
+  Future<List<PurchaseInvoice>> purchasesBetween(String fromDate, String toDate);
 
   Future<void> recordStockMovements(List<StockMovement> movements);
   Future<void> applyStockDeltas(List<StockDelta> deltas);
