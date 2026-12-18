@@ -653,9 +653,17 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
           return Padding(
             padding: EdgeInsets.fromLTRB(
                 18, 16, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 20),
+            // The two buttons stay pinned at the foot of the sheet; only the
+            // fields above them scroll on a screen too short to hold them.
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(input.item.name,
                     style: TextStyle(
@@ -699,7 +707,11 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     TextButton(
