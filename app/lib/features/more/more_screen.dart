@@ -119,10 +119,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                         icon: Icons.tune,
                         label: 'الإعدادات',
                         value: '',
-                        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text('الإعدادات في التحديث الجاي')),
-                        ),
+                        onTap: () => context.go('/settings'),
                       ),
                     ],
                   ),

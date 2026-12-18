@@ -11,6 +11,7 @@ import 'features/more/dead_screen.dart';
 import 'features/more/expiry_screen.dart';
 import 'features/more/more_screen.dart';
 import 'features/more/reports_screen.dart';
+import 'features/more/settings_screen.dart';
 import 'features/more/shift_screen.dart';
 import 'features/more/shortages_screen.dart';
 import 'features/more/suppliers_screen.dart';
@@ -125,6 +126,13 @@ final _router = GoRouter(
       builder: (_, __) => BackScope(
         back: '/more',
         child: const ReportsScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/settings',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const SettingsScreen(),
       ),
     ),
     GoRoute(
