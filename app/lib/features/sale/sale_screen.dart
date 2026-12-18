@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,10 +23,44 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   final TextEditingController _search = TextEditingController();
   List<Item> _results = const [];
 
+  /// The way back after a delete: a strip of its own above the pay button, so
+  /// nothing ever covers the button he pays with.
+  String? _undoLabel;
+  List<SaleLineDraft>? _undoLines;
+  Timer? _undoTimer;
+
   @override
   void dispose() {
+    _undoTimer?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  void _offerUndo(String label, List<SaleLineDraft> lines) {
+    _undoTimer?.cancel();
+    setState(() {
+      _undoLabel = label;
+      _undoLines = lines;
+    });
+    _undoTimer = Timer(const Duration(seconds: 5), () {
+      if (!mounted) return;
+      setState(() {
+        _undoLabel = null;
+        _undoLines = null;
+      });
+    });
+  }
+
+  void _undo() {
+    final lines = _undoLines;
+    _undoTimer?.cancel();
+    if (lines != null) {
+      ref.read(saleControllerProvider.notifier).setLines(lines);
+    }
+    setState(() {
+      _undoLabel = null;
+      _undoLines = null;
+    });
   }
 
   Future<void> _searchItems(String query) async {
@@ -41,45 +77,16 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   /// a sale, and nothing lost by a wrong tap.
   void _delete(int index) {
     final controller = ref.read(saleControllerProvider.notifier);
-    final line = ref.read(saleControllerProvider).lines[index];
-    final at = index;
+    final before = [...ref.read(saleControllerProvider).lines];
+    final line = before[index];
     controller.removeAt(index);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('اتشال ${line.item.name}'),
-        duration: const Duration(seconds: 5),
-        action: SnackBarAction(
-          label: 'رجّعه',
-          onPressed: () {
-            controller.addItem(line.item,
-                packs: line.packs, units: line.units);
-            // The restored line goes back where it was, as far as the list
-            // still has room for it.
-            final lines = ref.read(saleControllerProvider).lines;
-            if (at < lines.length) {
-              final restored = lines.removeAt(lines.length - 1);
-              lines.insert(at, restored);
-              controller.setLines(lines);
-            }
-          },
-        ),
-      ));
+    _offerUndo('اتشال ${line.item.name}', before);
   }
 
   void _clearAll(SaleController controller) {
-    final lines = [...ref.read(saleControllerProvider).lines];
+    final before = [...ref.read(saleControllerProvider).lines];
     controller.clear();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('اتمسحت ${kItems.of(lines.length)}'),
-        duration: const Duration(seconds: 5),
-        action: SnackBarAction(
-          label: 'رجّعهم',
-          onPressed: () => controller.setLines(lines),
-        ),
-      ));
+    _offerUndo('اتمسحت ${kItems.of(before.length)}', before);
   }
 
   Future<void> _addByBarcode() async {
@@ -233,6 +240,37 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                       ),
                     ),
             ),
+            if (_undoLabel != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: palette.ink,
+                    borderRadius: BorderRadius.circular(Radii.card),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(_undoLabel!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 13, color: Colors.white)),
+                      ),
+                      TextButton(
+                        onPressed: _undo,
+                        child: Text('رجّعه',
+                            style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (!quote.isEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -422,8 +460,8 @@ class _CartLineState extends ConsumerState<_CartLine> {
                               color: palette.ink)),
                       const SizedBox(height: 2),
                       Text(
-                        '${unit.singular} ${line.unitPrice.grouped}'
-                        '${unit == SaleUnit.strip && divisible ? ' · علبة ${line.salesPrice.grouped}' : ''}',
+                        '${unit.singular} '
+                        '${(unit == SaleUnit.pack ? line.salesPrice : line.unitPrice).grouped}',
                         style:
                             TextStyle(fontSize: 12, color: palette.muted),
                       ),
