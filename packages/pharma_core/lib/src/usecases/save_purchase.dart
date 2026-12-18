@@ -23,6 +23,7 @@ class PurchaseLineDraft {
     this.extraDiscountBasisPoints = 0,
     this.tax = Money.zero,
     this.expiryDate,
+    this.discount,
   });
 
   final Item item;
@@ -35,6 +36,9 @@ class PurchaseLineDraft {
   final int extraDiscountBasisPoints;
   final Money tax;
   final String? expiryDate;
+
+  /// The per-line discount: pounds or a percent, off each box or the line.
+  final LineDiscount? discount;
 }
 
 class PurchaseRequest {
@@ -108,6 +112,7 @@ class SavePurchase {
         extraDiscountBasisPoints: draft.extraDiscountBasisPoints,
         tax: draft.tax,
         expiryDate: draft.expiryDate,
+        discount: draft.discount,
       ));
     }
 
@@ -115,6 +120,8 @@ class SavePurchase {
         Money.zero, (Money sum, PurchaseLine line) => sum + line.lineTotal);
     final tax = lines.fold(
         Money.zero, (Money sum, PurchaseLine line) => sum + line.tax);
+    final lineDiscounts = lines.fold(Money.zero,
+        (Money sum, PurchaseLine line) => sum + line.discountAmount);
     final invoice = PurchaseInvoice(
       id: request.invoiceId ?? ids.next(),
       invoiceCode: request.invoiceCode,
@@ -125,7 +132,7 @@ class SavePurchase {
       lines: lines,
       subtotal: subtotal,
       taxTotal: tax,
-      discountTotal: Money.zero,
+      discountTotal: lineDiscounts,
       grandTotal: subtotal,
       status: request.status,
       notes: request.notes,

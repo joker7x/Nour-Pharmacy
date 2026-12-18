@@ -222,21 +222,19 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                   ),
                 ),
               ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              // The chips wrap onto a second line rather than running off the
+              // side of his phone: a long item name must not hide a chip.
+              Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     _itemChip(),
-                    const SizedBox(width: 8),
                     _rangeChip('الكل', 0),
-                    const SizedBox(width: 8),
                     _rangeChip('الشهر ده', 1),
-                    const SizedBox(width: 8),
                     _rangeChip('آخر 3 شهور', 2),
-                    const SizedBox(width: 8),
                     _dateChip('من', _from, () => _pickDate(true)),
-                    const SizedBox(width: 8),
                     _dateChip('إلى', _to, () => _pickDate(false)),
                   ],
                 ),

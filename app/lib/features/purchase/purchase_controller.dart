@@ -13,7 +13,7 @@ class PurchaseLineInput {
     this.bonus = 0,
     this.publicPrice,
     this.pharmacistPrice,
-    this.discountPercent,
+    this.discount,
     this.expiryDate = '',
   });
 
@@ -22,7 +22,8 @@ class PurchaseLineInput {
   final int bonus;
   final Money? publicPrice;
   final Money? pharmacistPrice;
-  final int? discountPercent;
+  /// The line's own discount: pounds or a percent, off each box or the line.
+  final LineDiscount? discount;
   final String expiryDate;
 
   PurchaseLineDraft toDraft() => PurchaseLineDraft(
@@ -31,7 +32,7 @@ class PurchaseLineInput {
         bonus: bonus,
         salesPrice: publicPrice ?? item.salesPrice,
         costPrice: pharmacistPrice ?? item.costPrice,
-        tradeDiscountBasisPoints: (discountPercent ?? 0) * 100,
+        discount: discount,
         expiryDate: expiryDate.isEmpty ? item.expiryDate : expiryDate,
       );
 
@@ -40,7 +41,8 @@ class PurchaseLineInput {
     int? bonus,
     Money? publicPrice,
     Money? pharmacistPrice,
-    int? discountPercent,
+    LineDiscount? discount,
+    bool clearDiscount = false,
     String? expiryDate,
   }) {
     return PurchaseLineInput(
@@ -49,7 +51,7 @@ class PurchaseLineInput {
       bonus: bonus ?? this.bonus,
       publicPrice: publicPrice ?? this.publicPrice,
       pharmacistPrice: pharmacistPrice ?? this.pharmacistPrice,
-      discountPercent: discountPercent ?? this.discountPercent,
+      discount: clearDiscount ? null : (discount ?? this.discount),
       expiryDate: expiryDate ?? this.expiryDate,
     );
   }
@@ -82,13 +84,22 @@ class PurchaseState {
             bonus: line.bonus,
             salesPrice: line.publicPrice,
             costPrice: line.pharmacistPrice,
-            tradeDiscountBasisPoints: (line.discountPercent ?? 0) * 100,
+            discount: line.discount,
             expiryDate: line.expiryDate.isEmpty ? null : line.expiryDate,
           ))
       .toList();
 
   Money get total =>
       priced.fold(Money.zero, (Money sum, PurchaseLine line) => sum + line.lineTotal);
+
+  /// Everything the lines' own discounts took off, the number that shows
+  /// under the total as خصم المورد.
+  Money get discountTotal => priced.fold(
+      Money.zero, (Money sum, PurchaseLine line) => sum + line.discountAmount);
+
+  /// The invoice before the line discounts, so gross − discount = total.
+  Money get grossTotal => priced.fold(
+      Money.zero, (Money sum, PurchaseLine line) => sum + line.grossValue);
 
   Money get publicTotal => priced.fold(
       Money.zero, (Money sum, PurchaseLine line) => sum + line.publicValue);

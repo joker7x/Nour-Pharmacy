@@ -394,13 +394,27 @@ class DriftPharmacyStore implements PharmacyStore {
   PurchaseLine _purchaseLine(Map<String, dynamic> json) {
     Money money(Object? value) => Money(
         (num.parse(value.toString()) * 100).round());
+    final packs = json['packs'] as int;
+    final cost = money(json['costPrice']);
+    final discount = LineDiscount.fromJson(json['discount']);
+    final boxGross = cost.times(packs);
+    final lineTotal = money(json['lineTotal']);
+    final gross = json['gross'] != null
+        ? money(json['gross'])
+        : lineTotal +
+            (discount?.deduction(
+                    gross: lineTotal, boxGross: boxGross, packs: packs) ??
+                Money.zero);
+    final off = discount?.deduction(
+            gross: gross, boxGross: boxGross, packs: packs) ??
+        Money.zero;
     return PurchaseLine(
       id: json['id'] as String,
       itemId: json['itemId'] as int,
       name: json['name'] as String,
       itemCode: json['itemCode'] as String? ?? '',
       parts: json['parts'] as int? ?? 1,
-      packs: json['packs'] as int,
+      packs: packs,
       units: json['units'] as int,
       bonus: json['bonus'] as int,
       salesPrice: money(json['salesPrice']),
@@ -408,8 +422,11 @@ class DriftPharmacyStore implements PharmacyStore {
       tradeDiscountBasisPoints: ((json['tradeDiscount'] as num) * 100).round(),
       extraDiscountBasisPoints: ((json['extraDiscount'] as num) * 100).round(),
       tax: money(json['tax']),
-      lineTotal: money(json['lineTotal']),
+      lineTotal: lineTotal,
       expiryDate: json['expiryDate'] as String? ?? '',
+      discount: discount,
+      discountAmount: off,
+      grossValue: gross,
     );
   }
 

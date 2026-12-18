@@ -6,6 +6,7 @@ import 'package:pharmacy_app/app.dart';
 import 'package:pharmacy_app/data/providers.dart';
 import 'package:pharmacy_app/features/purchase/purchase_archive_screen.dart';
 import 'package:pharmacy_app/features/purchase/purchase_controller.dart';
+import 'package:pharmacy_app/features/purchase/purchase_screen.dart';
 
 /// المشتريات: a supplier invoice counts whole boxes, a supplier he has never
 /// used can be added on the spot, and any saved invoice can be found again by
@@ -56,6 +57,31 @@ Future<ProviderContainer> open(WidgetTester tester,
   ));
   await tester.pumpAndSettle();
   await tester.tap(find.text('المشتريات').last);
+  await tester.pumpAndSettle();
+  return container;
+}
+
+
+/// The invoice page on its own: the router keeps its last page between tests
+/// in this file, so the discount tests do not walk the bottom bar.
+Future<ProviderContainer> openInvoice(WidgetTester tester,
+    {MemoryPharmacyStore? store}) async {
+  tester.view.physicalSize = const Size(392 * 2, 850 * 2);
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  final container = ProviderContainer(
+    overrides: [storeProvider.overrideWithValue(store ?? shop())],
+  );
+  addTearDown(container.dispose);
+  await tester.pumpWidget(UncontrolledProviderScope(
+    container: container,
+    child: const MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: PurchaseScreen(),
+      ),
+    ),
+  ));
   await tester.pumpAndSettle();
   return container;
 }
@@ -255,5 +281,94 @@ void main() {
     expect(find.text('فاتورة #P-219'), findsNothing);
     expect(find.textContaining('10 علب'), findsOneWidget);
     expect(find.textContaining('620.00'), findsWidgets);
+    // A long item name must not push the date chips off his phone: the chips
+    // wrap, and nothing overflows sideways.
+    expect(tester.takeException(), isNull);
+    expect(find.text('من'), findsWidgets);
+    expect(find.text('إلى'), findsWidgets);
+  });
+
+  testWidgets('the filter chips wrap on a narrow phone', (tester) async {
+    final store = shop();
+    await store.insertPurchaseIfAbsent(invoice(
+      id: 'p-old',
+      code: 'P-104',
+      vendor: 'النهدي للتوزيع',
+      vendorId: 2,
+      date: '2026-03-14',
+      total: Money.parse('620.00'),
+    ));
+    tester.view.physicalSize = const Size(320 * 2, 700 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [storeProvider.overrideWithValue(store)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: PurchaseArchiveScreen(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('الصنف'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('أوجمنتين 1 جم').last);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('من'), findsWidgets);
+    expect(find.text('إلى'), findsWidgets);
+  });
+
+  testWidgets('a line discount comes off the line it was typed on',
+      (tester) async {
+    final container = await openInvoice(tester);
+    final items = await container.read(storeProvider).allItems();
+    final controller = container.read(purchaseControllerProvider.notifier);
+    controller.addItem(items.first);
+    controller.update(0, (line) => line.copyWith(packs: 10));
+    await tester.pumpAndSettle();
+
+    final ten = container.read(purchaseControllerProvider);
+    expect(ten.grossTotal, Money.parse('620.00'));
+
+    // Five pounds off each box is fifty pounds off ten boxes, and the line is
+    // the only place it lands.
+    await tester.tap(find.byIcon(Icons.percent).first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, '0'), '5');
+    await tester.pumpAndSettle();
+    expect(find.text('50.00'), findsOneWidget);
+    await tester.tap(find.text('تم'));
+    await tester.pumpAndSettle();
+
+    final state = container.read(purchaseControllerProvider);
+    expect(state.discountTotal, Money.parse('50.00'));
+    expect(state.total, Money.parse('570.00'));
+    expect(state.grossTotal, Money.parse('620.00'));
+  });
+
+  testWidgets('a percent discount off the whole line is exact', (tester) async {
+    final container = await openInvoice(tester);
+    final items = await container.read(storeProvider).allItems();
+    final controller = container.read(purchaseControllerProvider.notifier);
+    controller.addItem(items.first);
+    controller.update(
+        0,
+        (line) => line.copyWith(
+            packs: 10,
+            discount: const LineDiscount(
+                cents: 1000, isPercent: true, perBox: false)));
+    await tester.pumpAndSettle();
+
+    final state = container.read(purchaseControllerProvider);
+    expect(state.discountTotal, Money.parse('62.00'));
+    expect(state.total, Money.parse('558.00'));
   });
 }

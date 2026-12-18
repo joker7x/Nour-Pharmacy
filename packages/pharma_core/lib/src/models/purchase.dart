@@ -2,6 +2,82 @@ import '../money.dart';
 import '../pricing.dart';
 import 'item.dart';
 
+/// The discount on one supplier line, the way he writes it on the invoice:
+/// a number that is either pounds or a percent, taken either off each box or
+/// off the whole line. Per box is the default because that is how the
+/// suppliers' invoices read.
+class LineDiscount {
+  const LineDiscount({
+    required this.cents,
+    this.isPercent = false,
+    this.perBox = true,
+  });
+
+  static const LineDiscount none = LineDiscount(cents: 0);
+
+  /// Piasters when [isPercent] is false, hundredths of a percent when it is
+  /// true, so one integer carries both shapes.
+  final int cents;
+  final bool isPercent;
+  final bool perBox;
+
+  bool get isEmpty => cents == 0;
+  bool get isNotEmpty => cents != 0;
+
+  /// `5.00` for pounds, `7.5` for a percent.
+  String get plain {
+    final text = Money(cents).plain;
+    if (!isPercent) return text;
+    return text.endsWith('.00') ? text.substring(0, text.length - 3) : text;
+  }
+
+  /// What comes off this line: per box multiplies by the boxes bought, per
+  /// line is the number itself. A percent is taken off the box value or the
+  /// whole line, whichever he chose.
+  Money deduction({
+    required Money gross,
+    required Money boxGross,
+    required int packs,
+  }) {
+    if (isEmpty) return Money.zero;
+    if (isPercent) {
+      final base = perBox ? boxGross : gross;
+      return base.percent(cents);
+    }
+    return perBox ? Money(cents * packs) : Money(cents);
+  }
+
+  Map<String, dynamic> toJson() => {
+        'value': cents,
+        'percent': isPercent,
+        'perBox': perBox,
+      };
+
+  static LineDiscount? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final value = (json['value'] as num?)?.round() ?? 0;
+    if (value == 0) return null;
+    return LineDiscount(
+      cents: value,
+      isPercent: json['percent'] == true,
+      perBox: json['perBox'] != false,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is LineDiscount &&
+      other.cents == cents &&
+      other.isPercent == isPercent &&
+      other.perBox == perBox;
+
+  @override
+  int get hashCode => Object.hash(cents, isPercent, perBox);
+
+  @override
+  String toString() => '$plain${isPercent ? '%' : ''}${perBox ? '/box' : '/line'}';
+}
+
 /// One line of a supplier invoice, mirroring the desktop `PurchaseLine`.
 ///
 /// The five fields the pharmacist enters are: boxes, public price,
@@ -23,7 +99,11 @@ class PurchaseLine {
     required this.tax,
     required this.lineTotal,
     required this.expiryDate,
-  });
+    this.discount,
+    Money? discountAmount,
+    Money? grossValue,
+  })  : discountAmount = discountAmount ?? Money.zero,
+        grossValue = grossValue ?? Money.zero;
 
   factory PurchaseLine.price({
     required String id,
@@ -37,6 +117,7 @@ class PurchaseLine {
     int extraDiscountBasisPoints = 0,
     Money tax = Money.zero,
     String? expiryDate,
+    LineDiscount? discount,
   }) {
     if (packs < 0 || units < 0 || bonus < 0) {
       throw ArgumentError('quantity cannot be negative');
@@ -46,12 +127,19 @@ class PurchaseLine {
     }
     final cost = costPrice ?? item.costPrice;
     final public = salesPrice ?? item.salesPrice;
-    final gross = cost.times(packs) +
+    final boxGross = cost.times(packs);
+    final gross = boxGross +
         (item.parts > 1
             ? stripPriceOf(cost, item.parts).times(units)
             : Money.zero);
     final afterTrade = gross - gross.percent(tradeDiscountBasisPoints);
-    final afterExtra = afterTrade - afterTrade.percent(extraDiscountBasisPoints);
+    final line = (discount == null || discount.isEmpty) ? null : discount;
+    final off = line == null
+        ? Money.zero
+        : line.deduction(gross: gross, boxGross: boxGross, packs: packs);
+    final afterLine = afterTrade - off;
+    final afterExtra =
+        afterLine - afterLine.percent(extraDiscountBasisPoints);
     return PurchaseLine(
       id: id,
       itemId: item.id,
@@ -68,6 +156,9 @@ class PurchaseLine {
       tax: tax,
       lineTotal: afterExtra + tax,
       expiryDate: expiryDate ?? item.expiryDate,
+      discount: line,
+      discountAmount: off,
+      grossValue: gross,
     );
   }
 
@@ -86,6 +177,13 @@ class PurchaseLine {
   final Money tax;
   final Money lineTotal;
   final String expiryDate;
+
+  /// The discount he typed on this line, and the exact money it took off.
+  final LineDiscount? discount;
+  final Money discountAmount;
+
+  /// The line before any discount, the number the invoice adds up from.
+  final Money grossValue;
 
   /// Packs that physically arrive, bonus included.
   int get packsReceived => packs + bonus;
@@ -113,6 +211,8 @@ class PurchaseLine {
         'tax': tax.asJson,
         'lineTotal': lineTotal.asJson,
         'expiryDate': expiryDate,
+        'gross': grossValue.asJson,
+        'discount': discount?.toJson(),
       };
 }
 

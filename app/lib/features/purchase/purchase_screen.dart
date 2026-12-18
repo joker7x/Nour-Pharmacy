@@ -117,12 +117,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     final palette = kPalette;
     final state = ref.watch(purchaseControllerProvider);
     final controller = ref.read(purchaseControllerProvider.notifier);
-    final discount = state.lines.fold(Money.zero, (Money sum, line) {
-      final price = line.pharmacistPrice ?? line.item.costPrice;
-      final percent = line.discountPercent ?? 0;
-      return sum +
-          Money(price.piasters * line.packs * percent ~/ 100);
-    });
+    final discount = state.discountTotal;
     final vendorName = state.vendor?.name ?? 'اختار المورد';
     final code = state.invoiceCode.trim().isEmpty
         ? 'جديدة'
@@ -310,7 +305,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                           style:
                               TextStyle(fontSize: 12.5, color: palette.muted)),
                       const Spacer(),
-                      Text(state.total.grouped,
+                      Text(state.grossTotal.grouped,
                           style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -444,7 +439,7 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
       bonus: input.bonus,
       salesPrice: input.publicPrice,
       costPrice: input.pharmacistPrice,
-      tradeDiscountBasisPoints: (input.discountPercent ?? 0) * 100,
+      discount: input.discount,
       expiryDate: input.expiryDate.isEmpty ? null : input.expiryDate,
     );
     final expiry =
@@ -507,10 +502,75 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
                     (current) =>
                         current.copyWith(packs: value < 0 ? 0 : value)),
               ),
+              const SizedBox(width: 10),
+              // The line's own discount, one tap away and never behind the
+              // price sheet: he types it as he reads the supplier's invoice.
+              _discountChip(),
             ],
           ),
         ],
       ),
+    );
+  }
+
+  /// The line's discount, always visible on the count row: a tap opens the
+  /// small sheet, no need to go through the prices first.
+  Widget _discountChip() {
+    final palette = kPalette;
+    final discount = widget.input.discount;
+    final on = discount != null && discount.isNotEmpty;
+    final unit = (discount?.perBox ?? true) ? 'علبة' : 'سطر';
+    final label = !on
+        ? 'خصم'
+        : discount.isPercent
+            ? '${discount.plain}% / $unit'
+            : '${discount.plain} / $unit';
+    return Flexible(
+      child: InkWell(
+        onTap: _openDiscount,
+        borderRadius: BorderRadius.circular(Radii.pill),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          decoration: BoxDecoration(
+            color: on ? palette.tint : palette.surface,
+            borderRadius: BorderRadius.circular(Radii.pill),
+            border: Border.all(color: on ? palette.accent : palette.line),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.percent,
+                  size: 13, color: on ? palette.accent : palette.muted),
+              const SizedBox(width: 3),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: on ? palette.accent : palette.muted),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openDiscount() {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kPalette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (_) =>
+          _LineDiscountSheet(input: widget.input, index: widget.index),
     );
   }
 
@@ -530,8 +590,6 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
         text: (input.publicPrice ?? input.item.salesPrice).plain);
     final cost = TextEditingController(
         text: (input.pharmacistPrice ?? input.item.costPrice).plain);
-    final discount = TextEditingController(
-        text: input.discountPercent == null ? '' : '${input.discountPercent}');
     final expiry = TextEditingController(
         text: input.expiryDate.isEmpty ? input.item.expiryDate : input.expiryDate);
 
@@ -563,13 +621,7 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: _field('خصم المورد %', discount)),
-                const SizedBox(width: 10),
-                Expanded(child: _field('الصلاحية', expiry)),
-              ],
-            ),
+            _field('الصلاحية', expiry),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -586,14 +638,11 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
                   onPressed: () {
                     final publicMoney = Money.tryParse(public.text);
                     final costMoney = Money.tryParse(cost.text);
-                    final percent =
-                        int.tryParse(discount.text.replaceAll('%', '').trim());
                     controller.update(
                       widget.index,
                       (current) => current.copyWith(
                         publicPrice: publicMoney,
                         pharmacistPrice: costMoney,
-                        discountPercent: percent,
                         expiryDate: expiry.text.trim(),
                       ),
                     );
@@ -609,7 +658,6 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
     );
     public.dispose();
     cost.dispose();
-    discount.dispose();
     expiry.dispose();
   }
 
@@ -820,6 +868,218 @@ class _NewVendorSheetState extends ConsumerState<_NewVendorSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The discount on one supplier line, as he reads it off the supplier's
+/// invoice: كل صنف ليه خصم لوحده على علبة معينة أو عدد علب. A number that is
+/// pounds or a percent, taken off each box or off the line, with the money it
+/// takes off shown underneath as he types.
+class _LineDiscountSheet extends ConsumerStatefulWidget {
+  const _LineDiscountSheet({required this.input, required this.index});
+
+  final PurchaseLineInput input;
+  final int index;
+
+  @override
+  ConsumerState<_LineDiscountSheet> createState() => _LineDiscountSheetState();
+}
+
+class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
+  late final TextEditingController _value;
+  late bool _isPercent;
+  late bool _perBox;
+
+  @override
+  void initState() {
+    super.initState();
+    final current = widget.input.discount;
+    _value = TextEditingController(
+        text: current == null || current.isEmpty ? '' : current.plain);
+    _isPercent = current?.isPercent ?? false;
+    _perBox = current?.perBox ?? true;
+    _value.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _value.dispose();
+    super.dispose();
+  }
+
+  int get _packs => widget.input.packs < 1 ? 1 : widget.input.packs;
+
+  /// What he typed, in the shape he chose: piasters for pounds, hundredths of
+  /// a percent for a percent, so 7.5 is 7.5%.
+  LineDiscount? get _typed {
+    final text = _value.text.trim().replaceAll('%', '').replaceAll(',', '');
+    if (text.isEmpty) return null;
+    final amount = Money.tryParse(text);
+    if (amount == null || amount.piasters <= 0) return null;
+    return LineDiscount(
+        cents: amount.piasters, isPercent: _isPercent, perBox: _perBox);
+  }
+
+  PurchaseLine get _line => PurchaseLine.price(
+        id: 'preview-${widget.input.item.id}',
+        item: widget.input.item,
+        packs: _packs,
+        bonus: widget.input.bonus,
+        salesPrice: widget.input.publicPrice,
+        costPrice: widget.input.pharmacistPrice,
+        discount: _typed,
+        expiryDate: widget.input.expiryDate.isEmpty
+            ? null
+            : widget.input.expiryDate,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    final line = _line;
+    final height = MediaQuery.of(context).size.height;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: height * 0.85),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+            18, 14, 18, MediaQuery.of(context).viewInsets.bottom + 16),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(widget.input.item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: palette.ink)),
+              const SizedBox(height: 2),
+              Text('خصم الصنف · ${kBoxes.of(_packs)}',
+                  style: TextStyle(fontSize: 11.5, color: palette.muted)),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('الخصم',
+                            style: TextStyle(
+                                fontSize: 11.5, color: palette.muted)),
+                        const SizedBox(height: 4),
+                        TextField(
+                          controller: _value,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(fontSize: 14, color: palette.ink),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: '0',
+                            suffixText: _isPercent ? '%' : 'ج.م',
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Segmented(
+                    labels: const ['جنيه', '٪'],
+                    value: _isPercent ? 1 : 0,
+                    onChanged: (value) =>
+                        setState(() => _isPercent = value == 1),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Text('الخصم على',
+                      style: TextStyle(fontSize: 12, color: palette.muted)),
+                  const Spacer(),
+                  Segmented(
+                    labels: const ['العلبة', 'السطر'],
+                    value: _perBox ? 0 : 1,
+                    onChanged: (value) => setState(() => _perBox = value == 0),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                decoration: BoxDecoration(
+                  color: palette.tint,
+                  borderRadius: BorderRadius.circular(Radii.field),
+                ),
+                child: Column(
+                  children: [
+                    _row('قبل الخصم', line.grossValue.grouped, palette.muted),
+                    const SizedBox(height: 6),
+                    _row(
+                        'اللي اتخصم',
+                        line.discountAmount.grouped,
+                        line.discountAmount.isZero
+                            ? palette.muted
+                            : palette.accent),
+                    const SizedBox(height: 6),
+                    _row('السطر بعد الخصم', line.lineTotal.grouped, palette.ink,
+                        bold: true),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  TextButton(
+                    onPressed: () {
+                      ref.read(purchaseControllerProvider.notifier).update(
+                          widget.index,
+                          (current) => current.copyWith(clearDiscount: true));
+                      Navigator.of(context).pop();
+                    },
+                    child: Text('مسح الخصم',
+                        style: TextStyle(color: palette.onHot)),
+                  ),
+                  const Spacer(),
+                  FilledButton(
+                    onPressed: () {
+                      final typed = _typed;
+                      ref.read(purchaseControllerProvider.notifier).update(
+                            widget.index,
+                            (current) => typed == null
+                                ? current.copyWith(clearDiscount: true)
+                                : current.copyWith(discount: typed),
+                          );
+                      Navigator.of(context).pop();
+                    },
+                    child: const Text('تم'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(String label, String value, Color color, {bool bold = false}) {
+    return Row(
+      children: [
+        Text(label, style: TextStyle(fontSize: 12, color: kPalette.muted)),
+        const Spacer(),
+        Text(value,
+            style: TextStyle(
+                fontSize: bold ? 14 : 13,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                color: color,
+                fontFeatures: const [FontFeature.tabularFigures()])),
+      ],
     );
   }
 }
