@@ -19,33 +19,121 @@ import 'features/receipt/receipt_screen.dart';
 import 'features/purchase/purchase_screen.dart';
 import 'features/sale/sale_screen.dart';
 import 'theme/theme.dart';
+import 'widgets/back_scope.dart';
 import 'theme/tokens.dart';
 
 final _router = GoRouter(
   initialLocation: '/home',
   routes: [
-    GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
-    GoRoute(path: '/sale', builder: (_, __) => const SaleScreen()),
+    GoRoute(
+      path: '/home',
+      builder: (_, __) => BackScope(
+        back: '/home',
+        child: const HomeScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/sale',
+      builder: (_, __) => BackScope(
+        back: '/home',
+        child: const SaleScreen(),
+      ),
+    ),
     GoRoute(
       path: '/receipt',
       builder: (_, state) {
         final ticket = state.extra;
         if (ticket is! PosTicket) return const HomeScreen();
-        return ReceiptScreen(ticket: ticket);
+        return BackScope(
+          back: '/home',
+          child: ReceiptScreen(ticket: ticket),
+        );
       },
     ),
-    GoRoute(path: '/purchase', builder: (_, __) => const PurchaseScreen()),
-    GoRoute(path: '/invoices', builder: (_, __) => const InvoicesScreen()),
-    GoRoute(path: '/inventory', builder: (_, __) => const InventoryScreen()),
-    GoRoute(path: '/more', builder: (_, __) => const MoreScreen()),
-    GoRoute(path: '/shortages', builder: (_, __) => const ShortagesScreen()),
-    GoRoute(path: '/expiry', builder: (_, __) => const ExpiryScreen()),
-    GoRoute(path: '/dead', builder: (_, __) => const DeadScreen()),
-    GoRoute(path: '/suppliers', builder: (_, __) => const SuppliersScreen()),
-    GoRoute(path: '/customers', builder: (_, __) => const CustomersScreen()),
-    GoRoute(path: '/shift', builder: (_, __) => const ShiftScreen()),
-    GoRoute(path: '/reports', builder: (_, __) => const ReportsScreen()),
-    GoRoute(path: '/barcode', builder: (_, __) => const BarcodeScreen()),
+    GoRoute(
+      path: '/purchase',
+      builder: (_, __) => BackScope(
+        back: '/home',
+        child: const PurchaseScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/invoices',
+      builder: (_, __) => BackScope(
+        back: '/home',
+        child: const InvoicesScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/inventory',
+      builder: (_, __) => BackScope(
+        back: '/home',
+        child: const InventoryScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/more',
+      builder: (_, __) => BackScope(
+        back: '/home',
+        child: const MoreScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/shortages',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const ShortagesScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/expiry',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const ExpiryScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/dead',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const DeadScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/suppliers',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const SuppliersScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/customers',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const CustomersScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/shift',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const ShiftScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/reports',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const ReportsScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/barcode',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const BarcodeScreen(),
+      ),
+    ),
   ],
 );
 
