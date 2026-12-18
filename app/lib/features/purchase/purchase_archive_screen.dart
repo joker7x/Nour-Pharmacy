@@ -361,16 +361,22 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
           border: Border.all(color: on ? palette.accent : palette.line),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.medication_outlined,
                 size: 14, color: on ? palette.accent : palette.muted),
             const SizedBox(width: 4),
-            Text(
-              on ? _item!.name : 'الصنف',
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: on ? palette.accent : palette.muted),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 210),
+              child: Text(
+                on ? _item!.name : 'الصنف',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: on ? palette.accent : palette.muted),
+              ),
             ),
           ],
         ),
@@ -418,6 +424,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
           border: Border.all(color: on ? palette.accent : palette.line),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.event, size: 14, color: on ? palette.accent : palette.muted),
             const SizedBox(width: 4),

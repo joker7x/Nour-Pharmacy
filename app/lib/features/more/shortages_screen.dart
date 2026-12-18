@@ -187,7 +187,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
                       subtitle: note.fromSale
                           ? '${note.time} · نزل من البيع'
                           : '${note.time} · كتبته بيدك',
-                      value: note.time,
+                      value: '',
                       tag: MiniTag(note.fromSale ? 'من البيع' : 'يدوي'),
                     );
                   },

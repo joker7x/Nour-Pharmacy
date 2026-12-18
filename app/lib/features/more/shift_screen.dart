@@ -24,6 +24,7 @@ class _ShiftData {
     required this.opening,
     required this.closed,
     required this.nextNumber,
+    required this.cashier,
   });
 
   final DayTotals totals;
@@ -38,11 +39,16 @@ class _ShiftData {
 
   /// The number the shift of today takes when it closes.
   final int nextNumber;
+
+  /// The cashier of the last shift, offered again so he does not retype it
+  /// every day.
+  final String cashier;
 }
 
 class _ShiftScreenState extends ConsumerState<ShiftScreen> {
   late Future<_ShiftData> _totals;
   final TextEditingController _counted = TextEditingController();
+  final TextEditingController _cashier = TextEditingController();
 
   @override
   void initState() {
@@ -73,6 +79,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
       opening: previous?.counted ?? Money.zero,
       closed: closed,
       nextNumber: previous == null ? 1 : previous.number + 1,
+      cashier: previous?.cashierName ?? '',
     );
   }
 
@@ -169,6 +176,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
 
   @override
   void dispose() {
+    _cashier.dispose();
     _counted.dispose();
     super.dispose();
   }
@@ -228,7 +236,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
       openedAt: today,
       closedAt:
           '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
-      cashierName: '',
+      cashierName: _cashier.text.trim(),
       sales: totals.cash,
       returns: totals.returns,
       expenses: expenses,
@@ -261,10 +269,27 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
         final expenses = data?.expenses ?? const <Expense>[];
         final opening = data?.opening ?? Money.zero;
         final closed = data?.closed;
+        // A closed day shows what it was closed on: its own cashier and its
+        // own counted cash, both read-only.
+        final lastCashier = (closed != null && closed.cashierName.isNotEmpty)
+            ? closed.cashierName
+            : (data?.cashier ?? '');
+        if (_cashier.text.isEmpty && lastCashier.isNotEmpty) {
+          _cashier.text = lastCashier;
+        }
+        if (closed != null && _counted.text.isEmpty) {
+          _counted.text = closed.counted.plain;
+        }
         final expenseTotal = _expenseTotal(expenses);
         // His model: what was in the drawer when the day opened, plus the
-        // day's cash sales, minus what went out with a name on it.
-        final expected = opening + totals.cash - expenseTotal;
+        // day's cash sales, minus what went out with a name on it. Once the
+        // day is closed the shift itself is the record, so the page reads the
+        // figures it was closed on and not a fresh count.
+        final openingShown = closed?.opening ?? opening;
+        final cashShown = closed?.sales ?? totals.cash;
+        final expensesShown = closed?.expenses ?? expenseTotal;
+        final expected = closed?.expected ??
+            opening + totals.cash - expenseTotal;
         final counted = closed?.counted ?? Money.tryParse(_counted.text.trim());
         final difference = counted == null ? Money.zero : counted - expected;
         final shift = closed?.number ?? (data?.nextNumber ?? 1);
@@ -295,7 +320,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                             letterSpacing: -0.8)),
                     const SizedBox(height: 4),
                     Text(
-                      'افتتاحي ${opening.grouped} + مبيعات ${totals.cash.grouped} − مصاريف ${expenseTotal.grouped}',
+                      'افتتاحي ${openingShown.grouped} + مبيعات ${cashShown.grouped} − مصاريف ${expensesShown.grouped}',
                       style: TextStyle(fontSize: 11, color: palette.muted),
                     ),
                   ],
@@ -303,23 +328,23 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
               ),
               ListRow(
                 title: 'رصيد افتتاحي',
-                subtitle: opening.isZero
+                subtitle: openingShown.isZero
                     ? 'مفيش وردية قبل كده · الدرج فاضي'
                     : 'المعدود في وردية أمس',
-                value: opening.grouped,
+                value: openingShown.grouped,
               ),
               ListRow(
                 title: 'مبيعات نقدية',
                 subtitle:
                     '${totals.ticketCount} ${invoicesWord(totals.ticketCount)} · كلها كاش',
-                value: totals.cash.grouped,
+                value: cashShown.grouped,
               ),
               ListRow(
                 title: 'مصاريف',
                 subtitle: expenses.isEmpty
                     ? 'نقدي من الدرج · اضغط لتسجيل مصروف'
                     : '${expenses.length} مصروف من الدرج',
-                value: expenseTotal.grouped,
+                value: expensesShown.grouped,
                 onTap: closed == null ? _addExpense : null,
               ),
               // Every expense of the day, with its name and its amount, under
@@ -330,6 +355,44 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                   subtitle: '${expense.time} · من الدرج',
                   value: expense.amount.grouped,
                 ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text('اسم الكاشير',
+                              style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: palette.ink)),
+                          Text('بيتسجل على الوردية',
+                              style: TextStyle(
+                                  fontSize: 11.5, color: palette.muted)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: 160,
+                      child: TextField(
+                        controller: _cashier,
+                        textAlign: TextAlign.end,
+                        enabled: closed == null,
+                        style: TextStyle(fontSize: 14, color: palette.ink),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          hintText: 'اسم الكاشير',
+                          contentPadding: EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 12),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: Row(
@@ -355,6 +418,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                       child: TextField(
                         controller: _counted,
                         textAlign: TextAlign.end,
+                        enabled: closed == null,
                         keyboardType: TextInputType.number,
                         onChanged: (_) => setState(() {}),
                         style: TextStyle(

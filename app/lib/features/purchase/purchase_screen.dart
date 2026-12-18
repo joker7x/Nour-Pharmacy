@@ -119,9 +119,8 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     final controller = ref.read(purchaseControllerProvider.notifier);
     final discount = state.discountTotal;
     final vendorName = state.vendor?.name ?? 'اختار المورد';
-    final code = state.invoiceCode.trim().isEmpty
-        ? 'جديدة'
-        : state.invoiceCode.trim();
+    final code =
+        state.invoiceCode.trim().isEmpty ? 'جديدة' : state.invoiceCode.trim();
 
     return Scaffold(
       bottomNavigationBar: const AppNavBar(active: 3),
@@ -138,7 +137,8 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                     borderRadius: BorderRadius.circular(8),
                     child: Padding(
                       padding: const EdgeInsets.all(4),
-                      child: Icon(Icons.more_vert, size: 22, color: palette.ink),
+                      child:
+                          Icon(Icons.more_vert, size: 22, color: palette.ink),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -159,8 +159,8 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.end,
-                            style: TextStyle(
-                                fontSize: 12, color: palette.muted)),
+                            style:
+                                TextStyle(fontSize: 12, color: palette.muted)),
                         Text('فاتورة مشتريات',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -183,13 +183,11 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               child: Row(
                 children: [
-                  Expanded(
-                      child: _cell('التاريخ', _shortDate(DateTime.now()))),
+                  Expanded(child: _cell('التاريخ', _shortDate(DateTime.now()))),
                   const SizedBox(width: 12),
                   Expanded(child: _cell('الدفع', 'كاش')),
                   const SizedBox(width: 12),
-                  Expanded(
-                      child: _cell('الأصناف', '${state.lines.length}')),
+                  Expanded(child: _cell('الأصناف', '${state.lines.length}')),
                 ],
               ),
             ),
@@ -278,8 +276,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
               child: state.lines.isEmpty
                   ? Center(
                       child: Text('أضف أصناف للفاتورة',
-                          style:
-                              TextStyle(fontSize: 14, color: palette.muted)),
+                          style: TextStyle(fontSize: 14, color: palette.muted)),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.only(top: 4, bottom: 8),
@@ -425,7 +422,6 @@ class _PurchaseLine extends ConsumerStatefulWidget {
 }
 
 class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
-
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -471,8 +467,7 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
                       onTap: _edit,
                       child: Text(
                         '${kBoxes.of(input.packs)} × ${price.grouped} · صلاحية ${_expiryText(expiry)}',
-                        style:
-                            TextStyle(fontSize: 11.5, color: palette.muted),
+                        style: TextStyle(fontSize: 11.5, color: palette.muted),
                       ),
                     ),
                   ],
@@ -591,7 +586,9 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
     final cost = TextEditingController(
         text: (input.pharmacistPrice ?? input.item.costPrice).plain);
     final expiry = TextEditingController(
-        text: input.expiryDate.isEmpty ? input.item.expiryDate : input.expiryDate);
+        text: input.expiryDate.isEmpty
+            ? input.item.expiryDate
+            : input.expiryDate);
 
     await showModalBottomSheet<void>(
       context: context,
@@ -665,8 +662,7 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(label,
-            style: TextStyle(fontSize: 11.5, color: kPalette.muted)),
+        Text(label, style: TextStyle(fontSize: 11.5, color: kPalette.muted)),
         const SizedBox(height: 4),
         TextField(
           controller: controller,
@@ -680,7 +676,6 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
     );
   }
 }
-
 
 /// The ⋮ sheet: pick the supplier, type the supplier's invoice number, or
 /// clear the lines. Its own widget so the controllers live and die with the
@@ -929,9 +924,8 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
         salesPrice: widget.input.publicPrice,
         costPrice: widget.input.pharmacistPrice,
         discount: _typed,
-        expiryDate: widget.input.expiryDate.isEmpty
-            ? null
-            : widget.input.expiryDate,
+        expiryDate:
+            widget.input.expiryDate.isEmpty ? null : widget.input.expiryDate,
       );
 
   @override
@@ -966,7 +960,7 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text('الخصم',
+                        Text(_isPercent ? 'الخصم %' : 'الخصم ج.م',
                             style: TextStyle(
                                 fontSize: 11.5, color: palette.muted)),
                         const SizedBox(height: 4),
@@ -979,7 +973,6 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
                           decoration: InputDecoration(
                             isDense: true,
                             hintText: '0',
-                            suffixText: _isPercent ? '%' : 'ج.م',
                             contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 12),
                           ),
@@ -1046,18 +1039,24 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
                         style: TextStyle(color: palette.onHot)),
                   ),
                   const Spacer(),
-                  FilledButton(
-                    onPressed: () {
-                      final typed = _typed;
-                      ref.read(purchaseControllerProvider.notifier).update(
-                            widget.index,
-                            (current) => typed == null
-                                ? current.copyWith(clearDiscount: true)
-                                : current.copyWith(discount: typed),
-                          );
-                      Navigator.of(context).pop();
-                    },
-                    child: const Text('تم'),
+                  // A fixed box: the filled-button theme asks for an infinite
+                  // minimum width, which only a tight box tames.
+                  SizedBox(
+                    width: 96,
+                    height: 46,
+                    child: FilledButton(
+                      onPressed: () {
+                        final typed = _typed;
+                        ref.read(purchaseControllerProvider.notifier).update(
+                              widget.index,
+                              (current) => typed == null
+                                  ? current.copyWith(clearDiscount: true)
+                                  : current.copyWith(discount: typed),
+                            );
+                        Navigator.of(context).pop();
+                      },
+                      child: const Text('تم'),
+                    ),
                   ),
                 ],
               ),
