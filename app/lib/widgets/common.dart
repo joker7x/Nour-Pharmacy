@@ -487,3 +487,12 @@ class StatBox extends StatelessWidget {
     );
   }
 }
+
+
+/// Arabic counts for tickets: one فاتورة, two فاتورتين, three to ten فواتير,
+/// and فاتورة again from eleven up.
+String invoicesWord(int count) {
+  if (count == 2) return 'فاتورتين';
+  if (count >= 3 && count <= 10) return 'فواتير';
+  return 'فاتورة';
+}

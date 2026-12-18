@@ -70,7 +70,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('${tickets.length} فاتورة · ${total.grouped}',
+                          Text('${tickets.length} ${invoicesWord(tickets.length)} · ${total.grouped}',
                               style: TextStyle(
                                   fontSize: 12, color: palette.muted)),
                           Text('الفواتير والأرشيف',

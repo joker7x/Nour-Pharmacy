@@ -5,7 +5,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
-import '../../widgets/common.dart' show arabicDate, todayKey;
+import '../../widgets/common.dart' show arabicDate, invoicesWord, todayKey;
 import '../../widgets/sub_page.dart';
 
 /// التقارير والأرباح — page 15. Sales, cost, returns and the profit left
@@ -108,7 +108,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ListRow(
                 title: 'المبيعات',
                 subtitle:
-                    '${totals.ticketCount} فاتورة · متوسط ${totals.average.grouped}',
+                    '${totals.ticketCount} ${invoicesWord(totals.ticketCount)} · متوسط ${totals.average.grouped}',
                 value: totals.net.grouped,
               ),
               ListRow(

@@ -4,7 +4,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
-import '../../widgets/common.dart' show todayKey;
+import '../../widgets/common.dart' show invoicesWord, todayKey;
 import '../../widgets/sub_page.dart';
 
 /// الورديات والخزينة — page 16. What the drawer should hold, what was counted,
@@ -257,7 +257,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
               ),
               ListRow(
                 title: 'مبيعات نقدية',
-                subtitle: '${totals.ticketCount} فاتورة · كلها كاش',
+                subtitle: '${totals.ticketCount} ${invoicesWord(totals.ticketCount)} · كلها كاش',
                 value: totals.gross.grouped,
               ),
               ListRow(

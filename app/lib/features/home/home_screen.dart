@@ -119,7 +119,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       _TodayRow(
                         icon: Icons.schedule,
-                        title: 'أصناف بتنتهي قريب',
+                        title: 'بتنتهي خلال 30 يوم',
                         note: 'خلال 30 يوم',
                         value: '${s?.expiring ?? 0}',
                         alert: (s?.expiring ?? 0) > 0,
@@ -128,7 +128,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       _TodayRow(
                         icon: Icons.payments_outlined,
                         title: 'مبيعات نقدية',
-                        note: 'كل البيع كاش · ${s?.count ?? 0} فاتورة',
+                        note: 'كل البيع كاش · ${s?.count ?? 0} ${invoicesWord(s?.count ?? 0)}',
                         value: (s?.total ?? Money.zero).grouped,
                         onTap: () => context.go('/invoices'),
                       ),
@@ -199,7 +199,7 @@ class _Tiles extends StatelessWidget {
       child: Row(
         children: [
           _tile(palette, 'صافي مبيعات اليوم', (summary?.total ?? Money.zero).grouped,
-              '${summary?.count ?? 0} فاتورة'),
+              '${summary?.count ?? 0} ${invoicesWord(summary?.count ?? 0)}'),
           _tile(palette, 'أصناف بالمخزن', '${summary?.items ?? 0}',
               '${summary?.lowStock ?? 0} ناقص'),
           _tile(palette, 'متوسط الفاتورة',

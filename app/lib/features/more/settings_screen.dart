@@ -11,7 +11,7 @@ import '../../widgets/sub_page.dart';
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-  static const String version = '0.1.5';
+  static const String version = '0.1.6';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
