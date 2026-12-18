@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
+import '../../data/arabic_counts.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
@@ -344,7 +345,7 @@ class _TicketRow extends StatelessWidget {
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                       color: palette.ink)),
-              Text('${ticket.time} · كاش · ${ticket.lines.length} أصناف',
+              Text('${ticket.time} · كاش · ${kItems.of(ticket.lines.length)}',
                   style: TextStyle(fontSize: 10.5, color: palette.muted)),
             ],
           ),

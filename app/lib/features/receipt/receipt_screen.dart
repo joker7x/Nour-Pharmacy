@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 
@@ -14,7 +15,7 @@ class ReceiptScreen extends StatelessWidget {
 
   String _qty(SaleLine line) {
     final parts = <String>[];
-    if (line.packs > 0) parts.add('${line.packs} علبة');
+    if (line.packs > 0) parts.add(kBoxes.of(line.packs));
     if (line.units > 0) parts.add('${line.units} شريط');
     return parts.join(' + ');
   }
@@ -117,7 +118,7 @@ class ReceiptScreen extends StatelessWidget {
                         ),
                       InsetRow(
                         title: 'الإجمالي',
-                        subtitle: '${ticket.lines.length} أصناف',
+                        subtitle: kItems.of(ticket.lines.length),
                         trailing: Text(
                           ticket.subtotal.grouped,
                           style: TextStyle(

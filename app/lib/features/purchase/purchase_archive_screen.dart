@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sub_page.dart';
@@ -136,7 +137,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
             rows.fold(Money.zero, (Money sum, invoice) => sum + invoice.grandTotal);
 
         return SubPage(
-          title: '${rows.length} فاتورة · ${total.grouped}',
+          title: '${kInvoices.of(rows.length)} · ${total.grouped}',
           subtitle: 'فواتير المشتريات',
           back: '/purchase',
           body: Column(
@@ -227,7 +228,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                                       Text(
                                         '${invoice.vendorName} · '
                                         '${_shortDate(invoice.invoiceDate)} · '
-                                        '${invoice.lines.length} أصناف',
+                                        '${kItems.of(invoice.lines.length)}',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(

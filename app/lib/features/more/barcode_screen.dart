@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/sub_page.dart';
@@ -182,7 +183,7 @@ class _BarcodeScreenState extends ConsumerState<BarcodeScreen> {
                   const SizedBox(height: 4),
                   Text(
                     item.parts > 1
-                        ? '${item.name} · ${item.parts} شرائط'
+                        ? '${item.name} · ${kStrips.of(item.parts)}'
                         : item.name,
                     textAlign: TextAlign.center,
                     style: TextStyle(

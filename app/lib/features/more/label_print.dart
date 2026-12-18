@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../../data/arabic_counts.dart';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
@@ -23,7 +24,7 @@ Future<Uint8List> labelPdf({
       marginAll: 1.5 * PdfPageFormat.mm);
   final expiry = _expiry(item.expiryDate);
   final name = item.parts > 1
-      ? '${item.name} · ${item.parts} شرائط'
+      ? '${item.name} · ${kStrips.of(item.parts)}'
       : item.name;
 
   for (var i = 0; i < copies; i++) {

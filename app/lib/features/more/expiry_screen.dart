@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show daysToExpiry;
 import '../../widgets/sub_page.dart';
@@ -62,7 +63,7 @@ class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
                 sum + item.salesPrice.times(item.stockPacks));
 
         return SubPage(
-          title: '${soon.length} أصناف · $packs علبة · ${value.grouped}',
+          title: '${kItems.of(soon.length)} · ${kBoxes.of(packs)} · ${value.grouped}',
           subtitle: 'أصناف بتنتهي قريب',
           actionIcon: Icons.filter_list,
           tabs: [
@@ -85,7 +86,7 @@ class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
                     return ListRow(
                       title: item.name,
                       subtitle:
-                          '${item.stockPacks} علب · ${_shortDate(item.expiryDate)}',
+                          '${kBoxes.of(item.stockPacks)} · ${_shortDate(item.expiryDate)}',
                       value: days < 0 ? 'منتهي' : '$days يوم',
                       tag: MiniTag(days <= 30 ? 'قريب' : 'بعيد',
                           tone: days <= 30 ? TagTone.warm : TagTone.neutral),
@@ -93,7 +94,7 @@ class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
                   },
                 ),
           footer: PageAction(
-            label: 'خصم على القريب · ${soon.length} أصناف',
+            label: 'خصم على القريب · ${kItems.of(soon.length)}',
             icon: Icons.sell_outlined,
             onPressed: soon.isEmpty
                 ? null

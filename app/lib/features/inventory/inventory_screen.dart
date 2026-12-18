@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav.dart';
@@ -92,7 +93,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('${all.length} صنف · قيمة ${value.grouped}',
+                          Text('${kItems.of(all.length)} · قيمة ${value.grouped}',
                               style: TextStyle(
                                   fontSize: 12, color: palette.muted)),
                           Text('المخازن والأدوية',

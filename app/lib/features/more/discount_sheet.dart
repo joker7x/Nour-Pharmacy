@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 
 /// The one write the expiry and dead-stock screens carry: take a percent off
@@ -35,7 +36,7 @@ Future<void> showDiscountSheet(
                     fontWeight: FontWeight.w700,
                     color: kPalette.ink)),
             const SizedBox(height: 4),
-            Text('${items.length} صنف · الخصم على سعر الجمهور',
+            Text('${kItems.of(items.length)} · الخصم على سعر الجمهور',
                 style: TextStyle(fontSize: 12, color: kPalette.muted)),
             const SizedBox(height: 14),
             Wrap(
@@ -102,7 +103,7 @@ Future<void> showDiscountSheet(
                   }
                   if (sheetContext.mounted) Navigator.of(sheetContext).pop();
                 },
-                child: Text('خصم $percent% على ${items.length} صنف'),
+                child: Text('خصم $percent% على ${kItems.of(items.length)}'),
               ),
             ),
           ],

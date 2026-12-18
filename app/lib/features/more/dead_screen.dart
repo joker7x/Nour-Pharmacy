@@ -4,6 +4,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
 import '../../data/shop_stats.dart';
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
 import 'discount_sheet.dart';
@@ -47,7 +48,7 @@ class _DeadScreenState extends ConsumerState<DeadScreen> {
             .fold(Money.zero, (Money sum, row) => sum + _value(row.item));
 
         return SubPage(
-          title: '${stats?.dead ?? 0} صنف · ${total.grouped} واقف',
+          title: '${kItems.of(stats?.dead ?? 0)} · ${total.grouped} واقف',
           subtitle: 'أصناف واقفة',
           actionIcon: Icons.sort,
           tabs: [
@@ -73,14 +74,14 @@ class _DeadScreenState extends ConsumerState<DeadScreen> {
                     return ListRow(
                       title: row.item.name,
                       subtitle:
-                          '$when · ${row.days} يوم · ${row.item.stockPacks} علب',
+                          '$when · ${kDays.of(row.days)} · ${kBoxes.of(row.item.stockPacks)}',
                       value: _value(row.item).grouped,
                       caption: 'واقف',
                     );
                   },
                 ),
           footer: PageAction(
-            label: 'تخفيض على ${rows.length} أصناف',
+            label: 'تخفيض على ${kItems.of(rows.length)}',
             icon: Icons.sell_outlined,
             onPressed: rows.isEmpty
                 ? null

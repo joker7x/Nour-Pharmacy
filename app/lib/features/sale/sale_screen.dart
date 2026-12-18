@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
@@ -82,7 +83,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                             letterSpacing: -0.6,
                           )),
                       Text(
-                        quote.isEmpty ? 'فاتورة جديدة' : '${quote.itemCount} أصناف',
+                        quote.isEmpty ? 'فاتورة جديدة' : kItems.of(quote.itemCount),
                         style: TextStyle(fontSize: 12, color: palette.muted),
                       ),
                     ],
@@ -144,7 +145,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                                   color: palette.ink)),
                           subtitle: Text(
                             '${item.itemCode} · ${item.salesPrice.grouped} · '
-                            '${item.stockPacks} علبة',
+                            '${kBoxes.of(item.stockPacks)}',
                             style:
                                 TextStyle(fontSize: 12, color: palette.muted),
                           ),

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sub_page.dart';
@@ -95,12 +96,12 @@ class _CashScreenState extends ConsumerState<CashScreen> {
 
     return SubPage(
       title: 'الدفع النقدي',
-      subtitle: 'فاتورة · ${quote.itemCount} أصناف',
+      subtitle: 'فاتورة · ${kItems.of(quote.itemCount)}',
       back: '/sale',
       footer: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _totalRow('الإجمالي · ${quote.itemCount} أصناف',
+          _totalRow('الإجمالي · ${kItems.of(quote.itemCount)}',
               quote.subtotal.grouped),
           if (!quote.discount.isZero)
             _totalRow('الخصم', '-${quote.discount.grouped}',

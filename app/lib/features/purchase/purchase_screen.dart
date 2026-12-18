@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
@@ -305,7 +306,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                 children: [
                   Row(
                     children: [
-                      Text('الإجمالي · ${state.lines.length} أصناف',
+                      Text('الإجمالي · ${kItems.of(state.lines.length)}',
                           style:
                               TextStyle(fontSize: 12.5, color: palette.muted)),
                       const Spacer(),
@@ -474,7 +475,7 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
                     GestureDetector(
                       onTap: _edit,
                       child: Text(
-                        '${input.packs} علب × ${price.grouped} · صلاحية ${_expiryText(expiry)}',
+                        '${kBoxes.of(input.packs)} × ${price.grouped} · صلاحية ${_expiryText(expiry)}',
                         style:
                             TextStyle(fontSize: 11.5, color: palette.muted),
                       ),

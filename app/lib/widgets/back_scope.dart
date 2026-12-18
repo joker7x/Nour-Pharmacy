@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/purchase/purchase_controller.dart';
 import '../features/sale/sale_controller.dart';
+import '../data/arabic_counts.dart';
 import '../theme/tokens.dart';
 
 /// One place that decides what the phone's back button does, so no screen can
@@ -62,7 +63,7 @@ class _BackScopeState extends ConsumerState<BackScope> {
       if (cart.isNotEmpty) {
         final leave = await _confirm(
           'في بيع لسه مخلصش',
-          'السلة فيها ${cart.length} صنف. تسيب البيع وتخرج؟',
+          'السلة فيها ${kItems.of(cart.length)}. تسيب البيع وتخرج؟',
           'سيب وخروج',
         );
         if (!leave) return;
@@ -75,7 +76,7 @@ class _BackScopeState extends ConsumerState<BackScope> {
       if (lines.isNotEmpty) {
         final leave = await _confirm(
           'في فاتورة مورد لسه مخلصتش',
-          'الفاتورة فيها ${lines.length} صنف. تسيبها وتخرج؟',
+          'الفاتورة فيها ${kItems.of(lines.length)}. تسيبها وتخرج؟',
           'سيب وخروج',
         );
         if (!leave) return;

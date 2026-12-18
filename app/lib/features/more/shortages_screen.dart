@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
 
@@ -45,7 +46,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
         };
 
         return SubPage(
-          title: '${short.length} صنف تحت حد الطلب',
+          title: '${kItems.of(short.length)} تحت حد الطلب',
           subtitle: 'نواقص الأدوية',
           actionIcon: Icons.local_shipping_outlined,
           onAction: () => context.go('/purchase'),
@@ -70,7 +71,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
                     return ListRow(
                       title: item.name,
                       subtitle:
-                          '${item.stockPacks} علبة · الحد ${item.minStockAlert}',
+                          '${kBoxes.of(item.stockPacks)} · الحد ${item.minStockAlert}',
                       value: '${_deficit(item)}',
                       tag: MiniTag(gone ? 'خلص' : 'ناقص'),
                       onTap: () => context.go('/inventory'),

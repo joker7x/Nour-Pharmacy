@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sub_page.dart';
@@ -57,7 +58,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
     final caption = [
       'حد الطلب ${_item.minStockAlert}',
       if (expiry.isNotEmpty) 'صلاحية $expiry',
-      if (parts > 1) '$parts شرائط للعلبة',
+      if (parts > 1) '${kStrips.of(parts)} للعلبة',
     ].join(' · ');
 
     return SubPage(

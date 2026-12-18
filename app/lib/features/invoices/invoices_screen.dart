@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav.dart';
@@ -132,7 +133,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                                                 fontWeight: FontWeight.w600,
                                                 color: palette.ink)),
                                         Text(
-                                          '${ticket.time} · كاش · ${ticket.lines.length} أصناف',
+                                          '${ticket.time} · كاش · ${kItems.of(ticket.lines.length)}',
                                           style: TextStyle(
                                               fontSize: 10.5,
                                               color: palette.muted),
