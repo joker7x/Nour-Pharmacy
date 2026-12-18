@@ -8,6 +8,7 @@ import 'features/inventory/inventory_screen.dart';
 import 'features/inventory/item_edit_screen.dart';
 import 'features/inventory/item_screen.dart';
 import 'features/more/barcode_screen.dart';
+import 'features/more/printer_screen.dart';
 import 'features/more/customers_screen.dart';
 import 'features/more/dead_screen.dart';
 import 'features/more/expiry_screen.dart';
@@ -176,6 +177,13 @@ final _router = GoRouter(
       builder: (_, __) => BackScope(
         back: '/more',
         child: const SettingsScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/printer',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const PrinterScreen(),
       ),
     ),
     GoRoute(

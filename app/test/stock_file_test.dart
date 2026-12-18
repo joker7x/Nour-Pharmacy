@@ -77,8 +77,10 @@ void main() {
     expect(item.costPrice, Money.parse('45.26'));
     expect(item.stockPacks, 14949);
     expect(item.expiryDate, '2026-12-28');
-    // The list counts boxes and says nothing about what is inside them.
-    expect(item.parts, 1);
+    // «30TAB» in the name is three strips of ten.
+    expect(item.parts, 3);
+    // Every imported row starts on a three-box reorder point.
+    expect(item.minStockAlert, 3);
   });
 
   test('loading twice does not double the shelf', () async {

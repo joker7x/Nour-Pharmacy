@@ -1,5 +1,6 @@
 import 'package:pharma_core/pharma_core.dart';
 
+import 'pack_size.dart';
 import 'stock_file.dart';
 
 /// The shop's own stock list, loaded once into the store: 2,243 rows, his
@@ -24,6 +25,26 @@ Future<void> loadStock(PharmacyStore store) async {
   }
   await store.insertItems(fresh);
   await store.setAppSetting('stock.v4', 'done');
+  await applyStockRules(store);
+}
+
+/// The two rules that came after the first load, applied once to a shelf that
+/// is already in the store: the strips inside each box, read off the name, and
+/// the three-box reorder point. A row he has already given his own limit is
+/// left exactly as he set it.
+Future<void> applyStockRules(PharmacyStore store) async {
+  final settings = await store.appSettings();
+  if (settings['stock.v5'] == 'done') return;
+  final items = await store.allItems();
+  for (final item in items) {
+    if (item.matchState == null) continue;
+    if (item.minStockAlert != 0) continue;
+    await store.upsertItem(item.copyWith(
+      parts: stripsFromName(item.name),
+      minStockAlert: 3,
+    ));
+  }
+  await store.setAppSetting('stock.v5', 'done');
 }
 
 /// The demo shelf for the browser test build and a brand-new install: twenty

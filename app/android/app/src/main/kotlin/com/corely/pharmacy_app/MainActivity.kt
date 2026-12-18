@@ -11,9 +11,43 @@ import java.io.File
 /// sheet, so the receipt picture goes out the same way the PDF does.
 class MainActivity : FlutterActivity() {
     private val channelName = "nour.pharmacy/share"
+    private val usbChannelName = "nour.pharmacy/usb"
+    private var printer: UsbPrinter? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        // The label printer lives on the phone's own USB socket: no other app
+        // in between, and no call here can throw past its own answer.
+        val usb = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, usbChannelName)
+        val usbPrinter = UsbPrinter(this, usb)
+        printer = usbPrinter
+        usbPrinter.start()
+        usb.setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "list" -> usbPrinter.list(result)
+                    "print" -> {
+                        val vendorId = call.argument<Int>("vendorId")
+                        val productId = call.argument<Int>("productId")
+                        val payload = call.argument<ByteArray>("bytes")
+                        if (vendorId == null || productId == null || payload == null) {
+                            result.success(
+                                mapOf(
+                                    "error" to "الطلب ناقص: مفيش جهاز أو مفيش بيانات.",
+                                    "code" to "bad_request",
+                                ),
+                            )
+                        } else {
+                            usbPrinter.print(vendorId, productId, payload, result)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (error: Exception) {
+                result.success(mapOf("error" to error.toString(), "code" to "handler_failed"))
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -34,6 +68,14 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onDestroy() {
+        try {
+            printer?.stop()
+        } catch (_: Exception) {
+        }
+        super.onDestroy()
     }
 
     private fun shareImage(file: File, text: String?) {

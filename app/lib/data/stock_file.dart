@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:pharma_core/pharma_core.dart';
 
+import 'pack_size.dart';
+
 /// The shop's own stock list, bundled with the app: 2,243 rows of
 /// pharmafly-clean-v4, loaded once into the store.
 ///
@@ -25,15 +27,15 @@ Future<List<Item>> loadStockFile() async {
       company: map['company'] as String?,
       category: map['section'] as String,
       matchState: map['state'] as String,
-      // The list counts whole boxes and says nothing about strips inside
-      // them, so nothing is assumed: one part means the box is not divided.
-      parts: 1,
+      // The strips inside the box are read off the name the list carries
+      // («30 قرص» is 3 strips of 10); a name with no count stays a whole box.
+      parts: stripsFromName(map['name'] as String),
       salesPrice: Money.parse(map['price'] as String),
       costPrice: Money.parse(map['cost'] as String),
       stockPacks: map['qty'] as int,
-      // The list has no reorder point, so none is invented: nothing is
-      // flagged as short until he sets a limit on the item himself.
-      minStockAlert: 0,
+      // Three boxes is the reorder point every item starts on, so نواقص
+      // works from the first day; he can change it on any item.
+      minStockAlert: 3,
       expiryDate: (map['expiry'] as String?) ?? '',
     ));
   }

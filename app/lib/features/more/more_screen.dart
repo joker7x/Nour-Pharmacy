@@ -118,6 +118,12 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                         onTap: () => context.go('/reports'),
                       ),
                       _row(
+                        icon: Icons.print,
+                        label: 'الطابعة',
+                        value: '',
+                        onTap: () => context.go('/printer'),
+                      ),
+                      _row(
                         icon: Icons.print_outlined,
                         label: 'طباعة الباركود',
                         value: '',
