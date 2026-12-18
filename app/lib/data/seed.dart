@@ -357,6 +357,34 @@ const List<int> _seedCustomers = [1, 2];
 Future<List<String>> clearSeed(PharmacyStore store) async {
   final kept = <String>[];
 
+  // What his own papers point at. A seed row that one of these references is
+  // his now, whatever it looks like, and it stays.
+  final now = DateTime.now();
+  final to = '${now.year.toString().padLeft(4, '0')}-'
+      '${now.month.toString().padLeft(2, '0')}-'
+      '${now.day.toString().padLeft(2, '0')}';
+  final tickets = await store.ticketsBetween('2000-01-01', to);
+  final invoices = await store.purchasesBetween('2000-01-01', to);
+
+  final usedItems = <int>{};
+  for (final ticket in tickets) {
+    if (_seedTickets.contains(ticket.id)) continue;
+    for (final line in ticket.lines) {
+      usedItems.add(line.itemId);
+    }
+  }
+  for (final invoice in invoices) {
+    if (_seedInvoices.contains(invoice.id)) continue;
+    for (final line in invoice.lines) {
+      usedItems.add(line.itemId);
+    }
+  }
+  final usedVendors = <int>{};
+  for (final invoice in invoices) {
+    if (_seedInvoices.contains(invoice.id)) continue;
+    usedVendors.add(invoice.vendorId);
+  }
+
   final items = await store.allItems();
   final itemIds = <int>[];
   for (final seed in _seedItems) {
@@ -365,6 +393,10 @@ Future<List<String>> clearSeed(PharmacyStore store) async {
       if (item.id == seed.$1) match = item;
     }
     if (match == null) continue;
+    if (usedItems.contains(seed.$1)) {
+      kept.add(match.name);
+      continue;
+    }
     if (match.itemCode == seed.$2 &&
         match.name == seed.$3 &&
         match.costPrice == Money.parse(seed.$4)) {
@@ -382,6 +414,10 @@ Future<List<String>> clearSeed(PharmacyStore store) async {
       if (vendor.id == seed.$1) match = vendor;
     }
     if (match == null) continue;
+    if (usedVendors.contains(seed.$1)) {
+      kept.add(match.name);
+      continue;
+    }
     if (match.name == seed.$2) {
       vendorIds.add(seed.$1);
     } else {

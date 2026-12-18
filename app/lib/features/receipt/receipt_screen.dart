@@ -1,10 +1,15 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
+import 'package:printing/printing.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
+import 'receipt_pdf.dart';
 
 /// The ticket as it is handed over: one figure, then the lines, then the
 /// money walk. Reached straight after a sale is saved, never edited here.
@@ -18,6 +23,38 @@ class ReceiptScreen extends StatelessWidget {
     if (line.packs > 0) parts.add(kBoxes.of(line.packs));
     if (line.units > 0) parts.add('${line.units} شريط');
     return parts.join(' + ');
+  }
+
+  /// The same XP-233B path the labels go through: the ticket as an 80 mm page
+  /// handed to Android's print service.
+  Future<void> _print() async {
+    final bytes = await receiptPdf(ticket);
+    await Printing.layoutPdf(
+      onLayout: (_) async => bytes,
+      name: 'receipt-${ticket.ticketNumber}',
+    );
+  }
+
+  /// WhatsApp takes a picture, not a PDF, so the page is drawn and sent as a
+  /// PNG — the way he already sends receipts from the desktop app.
+  Future<void> _share(BuildContext context) async {
+    final bytes = await receiptPdf(ticket);
+    Uint8List? png;
+    await for (final page in Printing.raster(bytes, dpi: 220)) {
+      png = await page.toPng();
+      break;
+    }
+    if (png == null) return;
+    await Share.shareXFiles(
+      [
+        XFile.fromData(
+          png,
+          mimeType: 'image/png',
+          name: 'receipt-${ticket.ticketNumber}.png',
+        ),
+      ],
+      text: 'فاتورة #${ticket.ticketNumber} · ${ticket.grandTotal.grouped}',
+    );
   }
 
   @override
@@ -184,6 +221,44 @@ class ReceiptScreen extends StatelessWidget {
                         ),
                       ),
                     ],
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _print,
+                      icon: const Icon(Icons.print_outlined, size: 18),
+                      label: const Text('طباعة'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(Sizes.ghostButton),
+                        side: BorderSide(color: palette.line),
+                        foregroundColor: palette.ink,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(Radii.button),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _share(context),
+                      icon: const Icon(Icons.share_outlined, size: 18),
+                      label: const Text('مشاركة'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(Sizes.ghostButton),
+                        side: BorderSide(color: palette.line),
+                        foregroundColor: palette.ink,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(Radii.button),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
