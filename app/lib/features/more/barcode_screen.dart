@@ -6,6 +6,7 @@ import '../../data/providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/sub_page.dart';
+import 'label_print.dart';
 
 /// طباعة الباركود — page 18. One item's label at 40 x 25 mm, the price and the
 /// expiry on it, and how many copies. The printer itself waits for the app to
@@ -256,11 +257,13 @@ class _BarcodeScreenState extends ConsumerState<BarcodeScreen> {
         icon: Icons.print_outlined,
         onPressed: item == null
             ? null
-            : () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                      content: Text(
-                          'الطباعة بتتظبط على الطابعة لما التطبيق يوصلك')),
-                ),
+            : () async {
+                final problem =
+                    await printLabels(item: item, copies: _copies);
+                if (problem == null || !context.mounted) return;
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(problem)));
+              },
       ),
     );
   }
