@@ -1,3 +1,4 @@
+import '../models/expense.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
 import '../models/sale.dart';
@@ -38,6 +39,13 @@ abstract class PharmacyStore {
 
   /// Supplier invoices dated from [fromDate] to [toDate] inclusive.
   Future<List<PurchaseInvoice>> purchasesBetween(String fromDate, String toDate);
+
+  /// Cash taken out of the drawer between two `yyyy-MM-dd` dates.
+  Future<List<Expense>> expensesBetween(String fromDate, String toDate);
+
+  /// Records one payout from the drawer. Returns false when that id is already
+  /// stored, so a retry can never double-count the money.
+  Future<bool> insertExpenseIfAbsent(Expense expense);
 
   Future<void> recordStockMovements(List<StockMovement> movements);
   Future<void> applyStockDeltas(List<StockDelta> deltas);

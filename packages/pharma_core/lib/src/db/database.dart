@@ -19,6 +19,7 @@ part 'database.g.dart';
   PurchaseInvoices,
   Shifts,
   StockMovements,
+  Expenses,
   SyncOutbox,
   SyncMeta,
 ])
@@ -37,12 +38,15 @@ class PharmacyDatabase extends _$PharmacyDatabase {
       PharmacyDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) await m.createTable(expenses);
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');

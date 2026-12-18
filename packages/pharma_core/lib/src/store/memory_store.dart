@@ -1,3 +1,4 @@
+import '../models/expense.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
 import '../models/sale.dart';
@@ -25,6 +26,7 @@ class MemoryPharmacyStore implements PharmacyStore {
   final Map<String, PosTicket> _tickets = {};
   final Map<String, PurchaseInvoice> _purchases = {};
   final Map<String, StockMovement> _movements = {};
+  final Map<String, Expense> _expenses = {};
   final List<SyncOutboxEntry> _outbox = [];
   final Map<String, int> _ticketSequences = {};
   int _outboxSequence = 0;
@@ -133,6 +135,22 @@ class MemoryPharmacyStore implements PharmacyStore {
               invoice.invoiceDate.compareTo(toDate) <= 0)
           .toList()
         ..sort((a, b) => b.invoiceDate.compareTo(a.invoiceDate));
+
+  @override
+  Future<List<Expense>> expensesBetween(String fromDate, String toDate) async =>
+      _expenses.values
+          .where((expense) =>
+              expense.date.compareTo(fromDate) >= 0 &&
+              expense.date.compareTo(toDate) <= 0)
+          .toList()
+        ..sort((a, b) => (a.time).compareTo(b.time));
+
+  @override
+  Future<bool> insertExpenseIfAbsent(Expense expense) async {
+    if (_expenses.containsKey(expense.id)) return false;
+    _expenses[expense.id] = expense;
+    return true;
+  }
 
   @override
   Future<void> recordStockMovements(List<StockMovement> movements) async {

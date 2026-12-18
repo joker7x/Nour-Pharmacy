@@ -3932,7 +3932,7 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
 }
 
 class $StockMovementsTable extends StockMovements
-    with TableInfo<$StockMovementsTable, StockMovementRow> {
+    with TableInfo<$StockMovementsTable, StockMovement> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -3995,7 +3995,7 @@ class $StockMovementsTable extends StockMovements
   String get actualTableName => $name;
   static const String $name = 'stock_movements';
   @override
-  VerificationContext validateIntegrity(Insertable<StockMovementRow> instance,
+  VerificationContext validateIntegrity(Insertable<StockMovement> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -4053,9 +4053,9 @@ class $StockMovementsTable extends StockMovements
         {refType, refId, itemId},
       ];
   @override
-  StockMovementRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+  StockMovement map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return StockMovementRow(
+    return StockMovement(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
       itemId: attachedDatabase.typeMapping
@@ -4081,8 +4081,7 @@ class $StockMovementsTable extends StockMovements
   }
 }
 
-class StockMovementRow extends DataClass
-    implements Insertable<StockMovementRow> {
+class StockMovement extends DataClass implements Insertable<StockMovement> {
   final String id;
   final int itemId;
   final String refType;
@@ -4091,7 +4090,7 @@ class StockMovementRow extends DataClass
   final int unitsDelta;
   final String at;
   final String reason;
-  const StockMovementRow(
+  const StockMovement(
       {required this.id,
       required this.itemId,
       required this.refType,
@@ -4127,10 +4126,10 @@ class StockMovementRow extends DataClass
     );
   }
 
-  factory StockMovementRow.fromJson(Map<String, dynamic> json,
+  factory StockMovement.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return StockMovementRow(
+    return StockMovement(
       id: serializer.fromJson<String>(json['id']),
       itemId: serializer.fromJson<int>(json['itemId']),
       refType: serializer.fromJson<String>(json['refType']),
@@ -4156,7 +4155,7 @@ class StockMovementRow extends DataClass
     };
   }
 
-  StockMovementRow copyWith(
+  StockMovement copyWith(
           {String? id,
           int? itemId,
           String? refType,
@@ -4165,7 +4164,7 @@ class StockMovementRow extends DataClass
           int? unitsDelta,
           String? at,
           String? reason}) =>
-      StockMovementRow(
+      StockMovement(
         id: id ?? this.id,
         itemId: itemId ?? this.itemId,
         refType: refType ?? this.refType,
@@ -4175,8 +4174,8 @@ class StockMovementRow extends DataClass
         at: at ?? this.at,
         reason: reason ?? this.reason,
       );
-  StockMovementRow copyWithCompanion(StockMovementsCompanion data) {
-    return StockMovementRow(
+  StockMovement copyWithCompanion(StockMovementsCompanion data) {
+    return StockMovement(
       id: data.id.present ? data.id.value : this.id,
       itemId: data.itemId.present ? data.itemId.value : this.itemId,
       refType: data.refType.present ? data.refType.value : this.refType,
@@ -4192,7 +4191,7 @@ class StockMovementRow extends DataClass
 
   @override
   String toString() {
-    return (StringBuffer('StockMovementRow(')
+    return (StringBuffer('StockMovement(')
           ..write('id: $id, ')
           ..write('itemId: $itemId, ')
           ..write('refType: $refType, ')
@@ -4211,7 +4210,7 @@ class StockMovementRow extends DataClass
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is StockMovementRow &&
+      (other is StockMovement &&
           other.id == this.id &&
           other.itemId == this.itemId &&
           other.refType == this.refType &&
@@ -4222,7 +4221,7 @@ class StockMovementRow extends DataClass
           other.reason == this.reason);
 }
 
-class StockMovementsCompanion extends UpdateCompanion<StockMovementRow> {
+class StockMovementsCompanion extends UpdateCompanion<StockMovement> {
   final Value<String> id;
   final Value<int> itemId;
   final Value<String> refType;
@@ -4258,7 +4257,7 @@ class StockMovementsCompanion extends UpdateCompanion<StockMovementRow> {
         refType = Value(refType),
         refId = Value(refId),
         at = Value(at);
-  static Insertable<StockMovementRow> custom({
+  static Insertable<StockMovement> custom({
     Expression<String>? id,
     Expression<int>? itemId,
     Expression<String>? refType,
@@ -4349,6 +4348,457 @@ class StockMovementsCompanion extends UpdateCompanion<StockMovementRow> {
           ..write('unitsDelta: $unitsDelta, ')
           ..write('at: $at, ')
           ..write('reason: $reason, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ExpensesTable extends Expenses
+    with TableInfo<$ExpensesTable, StockMovementRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExpensesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<String> date = GeneratedColumn<String>(
+      'date', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _timeMeta = const VerificationMeta('time');
+  @override
+  late final GeneratedColumn<String> time = GeneratedColumn<String>(
+      'time', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('general'));
+  @override
+  late final GeneratedColumnWithTypeConverter<Money, int> amount =
+      GeneratedColumn<int>('amount', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<Money>($ExpensesTable.$converteramount);
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+      'note', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+      'created_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<String> syncedAt = GeneratedColumn<String>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _revMeta = const VerificationMeta('rev');
+  @override
+  late final GeneratedColumn<int> rev = GeneratedColumn<int>(
+      'rev', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, date, time, kind, amount, note, createdAt, syncedAt, rev];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'expenses';
+  @override
+  VerificationContext validateIntegrity(Insertable<StockMovementRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+          _dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
+    }
+    if (data.containsKey('time')) {
+      context.handle(
+          _timeMeta, time.isAcceptableOrUnknown(data['time']!, _timeMeta));
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+          _noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
+    if (data.containsKey('rev')) {
+      context.handle(
+          _revMeta, rev.isAcceptableOrUnknown(data['rev']!, _revMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  StockMovementRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StockMovementRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      date: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}date']),
+      time: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}time']),
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      amount: $ExpensesTable.$converteramount.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}amount'])!),
+      note: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}note']),
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_at']),
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}synced_at']),
+      rev: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}rev'])!,
+    );
+  }
+
+  @override
+  $ExpensesTable createAlias(String alias) {
+    return $ExpensesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Money, int> $converteramount = const MoneyConverter();
+}
+
+class StockMovementRow extends DataClass
+    implements Insertable<StockMovementRow> {
+  final String id;
+  final String? date;
+  final String? time;
+  final String kind;
+  final Money amount;
+  final String? note;
+  final String? createdAt;
+  final String? syncedAt;
+  final int rev;
+  const StockMovementRow(
+      {required this.id,
+      this.date,
+      this.time,
+      required this.kind,
+      required this.amount,
+      this.note,
+      this.createdAt,
+      this.syncedAt,
+      required this.rev});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || date != null) {
+      map['date'] = Variable<String>(date);
+    }
+    if (!nullToAbsent || time != null) {
+      map['time'] = Variable<String>(time);
+    }
+    map['kind'] = Variable<String>(kind);
+    {
+      map['amount'] =
+          Variable<int>($ExpensesTable.$converteramount.toSql(amount));
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<String>(syncedAt);
+    }
+    map['rev'] = Variable<int>(rev);
+    return map;
+  }
+
+  ExpensesCompanion toCompanion(bool nullToAbsent) {
+    return ExpensesCompanion(
+      id: Value(id),
+      date: date == null && nullToAbsent ? const Value.absent() : Value(date),
+      time: time == null && nullToAbsent ? const Value.absent() : Value(time),
+      kind: Value(kind),
+      amount: Value(amount),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
+      rev: Value(rev),
+    );
+  }
+
+  factory StockMovementRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StockMovementRow(
+      id: serializer.fromJson<String>(json['id']),
+      date: serializer.fromJson<String?>(json['date']),
+      time: serializer.fromJson<String?>(json['time']),
+      kind: serializer.fromJson<String>(json['kind']),
+      amount: serializer.fromJson<Money>(json['amount']),
+      note: serializer.fromJson<String?>(json['note']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+      syncedAt: serializer.fromJson<String?>(json['syncedAt']),
+      rev: serializer.fromJson<int>(json['rev']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'date': serializer.toJson<String?>(date),
+      'time': serializer.toJson<String?>(time),
+      'kind': serializer.toJson<String>(kind),
+      'amount': serializer.toJson<Money>(amount),
+      'note': serializer.toJson<String?>(note),
+      'createdAt': serializer.toJson<String?>(createdAt),
+      'syncedAt': serializer.toJson<String?>(syncedAt),
+      'rev': serializer.toJson<int>(rev),
+    };
+  }
+
+  StockMovementRow copyWith(
+          {String? id,
+          Value<String?> date = const Value.absent(),
+          Value<String?> time = const Value.absent(),
+          String? kind,
+          Money? amount,
+          Value<String?> note = const Value.absent(),
+          Value<String?> createdAt = const Value.absent(),
+          Value<String?> syncedAt = const Value.absent(),
+          int? rev}) =>
+      StockMovementRow(
+        id: id ?? this.id,
+        date: date.present ? date.value : this.date,
+        time: time.present ? time.value : this.time,
+        kind: kind ?? this.kind,
+        amount: amount ?? this.amount,
+        note: note.present ? note.value : this.note,
+        createdAt: createdAt.present ? createdAt.value : this.createdAt,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
+        rev: rev ?? this.rev,
+      );
+  StockMovementRow copyWithCompanion(ExpensesCompanion data) {
+    return StockMovementRow(
+      id: data.id.present ? data.id.value : this.id,
+      date: data.date.present ? data.date.value : this.date,
+      time: data.time.present ? data.time.value : this.time,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      note: data.note.present ? data.note.value : this.note,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
+      rev: data.rev.present ? data.rev.value : this.rev,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StockMovementRow(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('time: $time, ')
+          ..write('kind: $kind, ')
+          ..write('amount: $amount, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('rev: $rev')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, date, time, kind, amount, note, createdAt, syncedAt, rev);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StockMovementRow &&
+          other.id == this.id &&
+          other.date == this.date &&
+          other.time == this.time &&
+          other.kind == this.kind &&
+          other.amount == this.amount &&
+          other.note == this.note &&
+          other.createdAt == this.createdAt &&
+          other.syncedAt == this.syncedAt &&
+          other.rev == this.rev);
+}
+
+class ExpensesCompanion extends UpdateCompanion<StockMovementRow> {
+  final Value<String> id;
+  final Value<String?> date;
+  final Value<String?> time;
+  final Value<String> kind;
+  final Value<Money> amount;
+  final Value<String?> note;
+  final Value<String?> createdAt;
+  final Value<String?> syncedAt;
+  final Value<int> rev;
+  final Value<int> rowid;
+  const ExpensesCompanion({
+    this.id = const Value.absent(),
+    this.date = const Value.absent(),
+    this.time = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.rev = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ExpensesCompanion.insert({
+    required String id,
+    this.date = const Value.absent(),
+    this.time = const Value.absent(),
+    this.kind = const Value.absent(),
+    required Money amount,
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.rev = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        amount = Value(amount);
+  static Insertable<StockMovementRow> custom({
+    Expression<String>? id,
+    Expression<String>? date,
+    Expression<String>? time,
+    Expression<String>? kind,
+    Expression<int>? amount,
+    Expression<String>? note,
+    Expression<String>? createdAt,
+    Expression<String>? syncedAt,
+    Expression<int>? rev,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (date != null) 'date': date,
+      if (time != null) 'time': time,
+      if (kind != null) 'kind': kind,
+      if (amount != null) 'amount': amount,
+      if (note != null) 'note': note,
+      if (createdAt != null) 'created_at': createdAt,
+      if (syncedAt != null) 'synced_at': syncedAt,
+      if (rev != null) 'rev': rev,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ExpensesCompanion copyWith(
+      {Value<String>? id,
+      Value<String?>? date,
+      Value<String?>? time,
+      Value<String>? kind,
+      Value<Money>? amount,
+      Value<String?>? note,
+      Value<String?>? createdAt,
+      Value<String?>? syncedAt,
+      Value<int>? rev,
+      Value<int>? rowid}) {
+    return ExpensesCompanion(
+      id: id ?? this.id,
+      date: date ?? this.date,
+      time: time ?? this.time,
+      kind: kind ?? this.kind,
+      amount: amount ?? this.amount,
+      note: note ?? this.note,
+      createdAt: createdAt ?? this.createdAt,
+      syncedAt: syncedAt ?? this.syncedAt,
+      rev: rev ?? this.rev,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<String>(date.value);
+    }
+    if (time.present) {
+      map['time'] = Variable<String>(time.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (amount.present) {
+      map['amount'] =
+          Variable<int>($ExpensesTable.$converteramount.toSql(amount.value));
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<String>(syncedAt.value);
+    }
+    if (rev.present) {
+      map['rev'] = Variable<int>(rev.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpensesCompanion(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('time: $time, ')
+          ..write('kind: $kind, ')
+          ..write('amount: $amount, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('rev: $rev, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5012,6 +5462,7 @@ abstract class _$PharmacyDatabase extends GeneratedDatabase {
       $PurchaseInvoicesTable(this);
   late final $ShiftsTable shifts = $ShiftsTable(this);
   late final $StockMovementsTable stockMovements = $StockMovementsTable(this);
+  late final $ExpensesTable expenses = $ExpensesTable(this);
   late final $SyncOutboxTable syncOutbox = $SyncOutboxTable(this);
   late final $SyncMetaTable syncMeta = $SyncMetaTable(this);
   @override
@@ -5025,6 +5476,7 @@ abstract class _$PharmacyDatabase extends GeneratedDatabase {
         purchaseInvoices,
         shifts,
         stockMovements,
+        expenses,
         syncOutbox,
         syncMeta
       ];
@@ -6923,17 +7375,17 @@ class $$StockMovementsTableAnnotationComposer
 class $$StockMovementsTableTableManager extends RootTableManager<
     _$PharmacyDatabase,
     $StockMovementsTable,
-    StockMovementRow,
+    StockMovement,
     $$StockMovementsTableFilterComposer,
     $$StockMovementsTableOrderingComposer,
     $$StockMovementsTableAnnotationComposer,
     $$StockMovementsTableCreateCompanionBuilder,
     $$StockMovementsTableUpdateCompanionBuilder,
     (
-      StockMovementRow,
-      BaseReferences<_$PharmacyDatabase, $StockMovementsTable, StockMovementRow>
+      StockMovement,
+      BaseReferences<_$PharmacyDatabase, $StockMovementsTable, StockMovement>
     ),
-    StockMovementRow,
+    StockMovement,
     PrefetchHooks Function()> {
   $$StockMovementsTableTableManager(
       _$PharmacyDatabase db, $StockMovementsTable table)
@@ -7000,15 +7452,248 @@ class $$StockMovementsTableTableManager extends RootTableManager<
 typedef $$StockMovementsTableProcessedTableManager = ProcessedTableManager<
     _$PharmacyDatabase,
     $StockMovementsTable,
-    StockMovementRow,
+    StockMovement,
     $$StockMovementsTableFilterComposer,
     $$StockMovementsTableOrderingComposer,
     $$StockMovementsTableAnnotationComposer,
     $$StockMovementsTableCreateCompanionBuilder,
     $$StockMovementsTableUpdateCompanionBuilder,
     (
+      StockMovement,
+      BaseReferences<_$PharmacyDatabase, $StockMovementsTable, StockMovement>
+    ),
+    StockMovement,
+    PrefetchHooks Function()>;
+typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
+  required String id,
+  Value<String?> date,
+  Value<String?> time,
+  Value<String> kind,
+  required Money amount,
+  Value<String?> note,
+  Value<String?> createdAt,
+  Value<String?> syncedAt,
+  Value<int> rev,
+  Value<int> rowid,
+});
+typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
+  Value<String> id,
+  Value<String?> date,
+  Value<String?> time,
+  Value<String> kind,
+  Value<Money> amount,
+  Value<String?> note,
+  Value<String?> createdAt,
+  Value<String?> syncedAt,
+  Value<int> rev,
+  Value<int> rowid,
+});
+
+class $$ExpensesTableFilterComposer
+    extends Composer<_$PharmacyDatabase, $ExpensesTable> {
+  $$ExpensesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get time => $composableBuilder(
+      column: $table.time, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Money, Money, int> get amount =>
+      $composableBuilder(
+          column: $table.amount,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get rev => $composableBuilder(
+      column: $table.rev, builder: (column) => ColumnFilters(column));
+}
+
+class $$ExpensesTableOrderingComposer
+    extends Composer<_$PharmacyDatabase, $ExpensesTable> {
+  $$ExpensesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get time => $composableBuilder(
+      column: $table.time, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get rev => $composableBuilder(
+      column: $table.rev, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ExpensesTableAnnotationComposer
+    extends Composer<_$PharmacyDatabase, $ExpensesTable> {
+  $$ExpensesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get time =>
+      $composableBuilder(column: $table.time, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Money, int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get rev =>
+      $composableBuilder(column: $table.rev, builder: (column) => column);
+}
+
+class $$ExpensesTableTableManager extends RootTableManager<
+    _$PharmacyDatabase,
+    $ExpensesTable,
+    StockMovementRow,
+    $$ExpensesTableFilterComposer,
+    $$ExpensesTableOrderingComposer,
+    $$ExpensesTableAnnotationComposer,
+    $$ExpensesTableCreateCompanionBuilder,
+    $$ExpensesTableUpdateCompanionBuilder,
+    (
       StockMovementRow,
-      BaseReferences<_$PharmacyDatabase, $StockMovementsTable, StockMovementRow>
+      BaseReferences<_$PharmacyDatabase, $ExpensesTable, StockMovementRow>
+    ),
+    StockMovementRow,
+    PrefetchHooks Function()> {
+  $$ExpensesTableTableManager(_$PharmacyDatabase db, $ExpensesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ExpensesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ExpensesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ExpensesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String?> date = const Value.absent(),
+            Value<String?> time = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<Money> amount = const Value.absent(),
+            Value<String?> note = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+            Value<String?> syncedAt = const Value.absent(),
+            Value<int> rev = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ExpensesCompanion(
+            id: id,
+            date: date,
+            time: time,
+            kind: kind,
+            amount: amount,
+            note: note,
+            createdAt: createdAt,
+            syncedAt: syncedAt,
+            rev: rev,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            Value<String?> date = const Value.absent(),
+            Value<String?> time = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            required Money amount,
+            Value<String?> note = const Value.absent(),
+            Value<String?> createdAt = const Value.absent(),
+            Value<String?> syncedAt = const Value.absent(),
+            Value<int> rev = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ExpensesCompanion.insert(
+            id: id,
+            date: date,
+            time: time,
+            kind: kind,
+            amount: amount,
+            note: note,
+            createdAt: createdAt,
+            syncedAt: syncedAt,
+            rev: rev,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ExpensesTableProcessedTableManager = ProcessedTableManager<
+    _$PharmacyDatabase,
+    $ExpensesTable,
+    StockMovementRow,
+    $$ExpensesTableFilterComposer,
+    $$ExpensesTableOrderingComposer,
+    $$ExpensesTableAnnotationComposer,
+    $$ExpensesTableCreateCompanionBuilder,
+    $$ExpensesTableUpdateCompanionBuilder,
+    (
+      StockMovementRow,
+      BaseReferences<_$PharmacyDatabase, $ExpensesTable, StockMovementRow>
     ),
     StockMovementRow,
     PrefetchHooks Function()>;
@@ -7379,6 +8064,8 @@ class $PharmacyDatabaseManager {
       $$ShiftsTableTableManager(_db, _db.shifts);
   $$StockMovementsTableTableManager get stockMovements =>
       $$StockMovementsTableTableManager(_db, _db.stockMovements);
+  $$ExpensesTableTableManager get expenses =>
+      $$ExpensesTableTableManager(_db, _db.expenses);
   $$SyncOutboxTableTableManager get syncOutbox =>
       $$SyncOutboxTableTableManager(_db, _db.syncOutbox);
   $$SyncMetaTableTableManager get syncMeta =>

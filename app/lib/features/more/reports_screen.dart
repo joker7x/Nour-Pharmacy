@@ -17,8 +17,14 @@ class ReportsScreen extends ConsumerStatefulWidget {
   ConsumerState<ReportsScreen> createState() => _ReportsScreenState();
 }
 
+class _Report {
+  const _Report({required this.totals, required this.expenses});
+  final DayTotals totals;
+  final Money expenses;
+}
+
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
-  late Future<DayTotals> _totals;
+  late Future<_Report> _totals;
   int _tab = 0;
 
   @override
@@ -27,7 +33,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     _totals = _load(0);
   }
 
-  Future<DayTotals> _load(int tab) async {
+  Future<_Report> _load(int tab) async {
     final store = ref.read(storeProvider);
     final now = DateTime.now();
     final from = switch (tab) {
@@ -36,17 +42,25 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       _ => now,
     };
     final tickets = await store.ticketsBetween(todayKey(from), todayKey(now));
-    return DayTotals.of(todayKey(now), tickets);
+    final expenses = await store.expensesBetween(todayKey(from), todayKey(now));
+    return _Report(
+      totals: DayTotals.of(todayKey(now), tickets),
+      expenses: expenses.fold(
+          Money.zero, (Money sum, Expense expense) => sum + expense.amount),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
-    return FutureBuilder<DayTotals>(
+    return FutureBuilder<_Report>(
       future: _totals,
       builder: (context, snapshot) {
+        final data = snapshot.data;
         final totals =
-            snapshot.data ?? DayTotals.of(todayKey(DateTime.now()), const []);
+            data?.totals ?? DayTotals.of(todayKey(DateTime.now()), const []);
+        final expenses = data?.expenses ?? Money.zero;
+        final drawer = totals.net - expenses;
         final rate = totals.net.piasters == 0
             ? '0.0%'
             : '${(totals.profit.piasters * 1000 / totals.net.piasters).round() / 10}%';
@@ -110,12 +124,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ListRow(
                 title: 'مصاريف',
                 subtitle: 'نقدي من الدرج',
-                value: '0.00',
+                value: expenses.grouped,
               ),
               ListRow(
                 title: 'صافي الدرج',
-                subtitle: '${totals.net.grouped} − 0.00',
-                value: totals.net.grouped,
+                subtitle: '${totals.net.grouped} − ${expenses.grouped}',
+                value: drawer.grouped,
               ),
               ListRow(
                 title: 'نسبة الربح',
@@ -133,6 +147,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 'المبيعات: ${totals.net.grouped}',
                 'التكلفة: ${totals.cost.grouped}',
                 'المرتجعات: ${totals.returns.grouped}',
+                'المصاريف: ${expenses.grouped}',
                 'الربح: ${totals.profit.grouped}',
                 'الفواتير: ${totals.ticketCount}',
               ].join('\n');

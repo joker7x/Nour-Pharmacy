@@ -20,6 +20,7 @@ class ShopStats {
     required this.ticketCount,
     required this.shiftNumber,
     required this.today,
+    required this.expenses,
   });
 
   final List<Item> items;
@@ -36,6 +37,9 @@ class ShopStats {
   final int shiftNumber;
   final List<PosTicket> today;
 
+  /// Cash taken out of the drawer today.
+  final Money expenses;
+
   static Future<ShopStats> load(PharmacyStore store, {DateTime? now}) async {
     final at = now ?? DateTime.now();
     final items = await store.allItems();
@@ -43,6 +47,10 @@ class ShopStats {
     final from = at.subtract(const Duration(days: 120));
     final tickets = await store.ticketsBetween(todayKey(from), todayKey(at));
     final todayTickets = await store.ticketsForDate(todayKey(at));
+    final todayExpenses =
+        await store.expensesBetween(todayKey(at), todayKey(at));
+    final expenses = todayExpenses.fold(
+        Money.zero, (Money sum, Expense expense) => sum + expense.amount);
     final totals = DayTotals.of(todayKey(at), todayTickets);
 
     final short = items.where((item) => item.isBelowMin).length;
@@ -89,12 +97,13 @@ class ShopStats {
       expiring: expiring,
       dead: dead,
       customers: people.length,
-      drawer: totals.net,
+      drawer: totals.net - expenses,
       profit: totals.profit,
       sales: totals.net,
       ticketCount: totals.ticketCount,
       shiftNumber: shift,
       today: todayTickets,
+      expenses: expenses,
     );
   }
 

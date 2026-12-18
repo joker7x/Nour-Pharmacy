@@ -191,6 +191,23 @@ class Shifts extends Table {
 /// stock; `items.stock_packs` is a cache of it. The unique key is what makes a
 /// replayed sale a no-op.
 @DataClassName('StockMovementRow')
+/// Cash taken out of the drawer during the day. The only spending the counter
+/// records by hand; everything else is a supplier invoice.
+class Expenses extends Table {
+  TextColumn get id => text()();
+  TextColumn get date => text().nullable()();
+  TextColumn get time => text().nullable()();
+  TextColumn get kind => text().withDefault(const Constant('general'))();
+  IntColumn get amount => integer().map(const MoneyConverter())();
+  TextColumn get note => text().nullable()();
+  TextColumn get createdAt => text().named('created_at').nullable()();
+  TextColumn get syncedAt => text().named('synced_at').nullable()();
+  IntColumn get rev => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class StockMovements extends Table {
   TextColumn get id => text()();
   IntColumn get itemId => integer().named('item_id')();

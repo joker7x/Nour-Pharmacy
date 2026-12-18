@@ -17,8 +17,14 @@ class ShiftScreen extends ConsumerStatefulWidget {
   ConsumerState<ShiftScreen> createState() => _ShiftScreenState();
 }
 
+class _ShiftData {
+  const _ShiftData({required this.totals, required this.expenses});
+  final DayTotals totals;
+  final List<Expense> expenses;
+}
+
 class _ShiftScreenState extends ConsumerState<ShiftScreen> {
-  late Future<DayTotals> _totals;
+  late Future<_ShiftData> _totals;
   final TextEditingController _counted = TextEditingController();
 
   @override
@@ -27,11 +33,103 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     _totals = _load();
   }
 
-  Future<DayTotals> _load() async {
+  Future<_ShiftData> _load() async {
     final store = ref.read(storeProvider);
     final today = todayKey(DateTime.now());
     final tickets = await store.ticketsForDate(today);
-    return DayTotals.of(today, tickets);
+    final expenses = await store.expensesBetween(today, today);
+    return _ShiftData(totals: DayTotals.of(today, tickets), expenses: expenses);
+  }
+
+  Money _expenseTotal(List<Expense> expenses) => expenses.fold(
+      Money.zero, (Money sum, Expense expense) => sum + expense.amount);
+
+  /// Cash out of the drawer. The shift report subtracts it, so the drawer can
+  /// never be read off the tickets alone.
+  Future<void> _addExpense() async {
+    final amount = TextEditingController();
+    final note = TextEditingController();
+    var kind = 'general';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kPalette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+              18, 16, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('مصروف من الدرج',
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: kPalette.ink)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final entry in const [
+                    ('general', 'مصاريف'),
+                    ('bills', 'فواتير'),
+                    ('transport', 'مواصلات'),
+                    ('cleaning', 'نظافة'),
+                    ('maintenance', 'صيانة'),
+                  ])
+                    ChoiceChip(
+                      label: Text(entry.$2),
+                      selected: kind == entry.$1,
+                      onSelected: (_) => setSheetState(() => kind = entry.$1),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amount,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'المبلغ'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: note,
+                decoration: const InputDecoration(labelText: 'ملاحظة'),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 50,
+                child: FilledButton(
+                  onPressed: () async {
+                    final money = Money.tryParse(amount.text.trim());
+                    if (money == null || money.isZero) return;
+                    final now = DateTime.now();
+                    final store = ref.read(storeProvider);
+                    await store.insertExpenseIfAbsent(Expense(
+                      id: 'exp-${now.microsecondsSinceEpoch}',
+                      date: todayKey(now),
+                      time:
+                          '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+                      amount: money,
+                      kind: kind,
+                      note: note.text.trim().isEmpty ? null : note.text.trim(),
+                    ));
+                    if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                    if (mounted) setState(() => _totals = _load());
+                  },
+                  child: const Text('حفظ المصروف'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    amount.dispose();
+    note.dispose();
   }
 
   @override
@@ -43,12 +141,15 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
-    return FutureBuilder<DayTotals>(
+    return FutureBuilder<_ShiftData>(
       future: _totals,
       builder: (context, snapshot) {
-        final totals = snapshot.data ??
-            DayTotals.of(todayKey(DateTime.now()), const []);
-        final expected = totals.net;
+        final data = snapshot.data;
+        final totals =
+            data?.totals ?? DayTotals.of(todayKey(DateTime.now()), const []);
+        final expenses = data?.expenses ?? const <Expense>[];
+        final expenseTotal = _expenseTotal(expenses);
+        final expected = totals.net - expenseTotal;
         final counted = Money.tryParse(_counted.text.trim());
         final difference = counted == null ? Money.zero : counted - expected;
         final shift = totals.ticketCount == 0 ? 1 : 1;
@@ -79,7 +180,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                             letterSpacing: -0.8)),
                     const SizedBox(height: 4),
                     Text(
-                      'مبيعات نقدية ${totals.gross.grouped} − مرتجعات ${totals.returns.grouped}',
+                      'مبيعات نقدية ${totals.net.grouped} − مصاريف ${expenseTotal.grouped}',
                       style: TextStyle(fontSize: 11, color: palette.muted),
                     ),
                   ],
@@ -97,8 +198,11 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
               ),
               ListRow(
                 title: 'مصاريف',
-                subtitle: 'نقدي من الدرج',
-                value: '0.00',
+                subtitle: expenses.isEmpty
+                    ? 'نقدي من الدرج · اضغط لتسجيل مصروف'
+                    : '${expenses.length} مصروف من الدرج',
+                value: expenseTotal.grouped,
+                onTap: _addExpense,
               ),
               ListRow(
                 title: 'مشتريات كاش',

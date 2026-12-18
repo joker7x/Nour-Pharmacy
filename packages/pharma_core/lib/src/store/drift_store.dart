@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
-import '../db/database.dart';
+import '../db/database.dart' hide StockMovement;
+import '../models/expense.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
 import '../models/sale.dart';
@@ -398,6 +399,46 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   // ------------------------------------------------------------------ stock
+
+  @override
+  Future<List<Expense>> expensesBetween(
+      String fromDate, String toDate) async {
+    final rows = await (db.select(db.expenses)
+          ..where((e) =>
+              e.date.isBiggerOrEqualValue(fromDate) &
+              e.date.isSmallerOrEqualValue(toDate))
+          ..orderBy([(e) => OrderingTerm.asc(e.time)]))
+        .get();
+    return rows
+        .map((row) => Expense(
+              id: row.id,
+              date: row.date ?? '',
+              time: row.time ?? '',
+              kind: row.kind,
+              amount: row.amount,
+              note: row.note,
+              rev: row.rev,
+            ))
+        .toList();
+  }
+
+  @override
+  Future<bool> insertExpenseIfAbsent(Expense expense) async {
+    final existing = await (db.select(db.expenses)
+          ..where((e) => e.id.equals(expense.id)))
+        .getSingleOrNull();
+    if (existing != null) return false;
+    await db.into(db.expenses).insert(ExpensesCompanion.insert(
+          id: expense.id,
+          date: Value(expense.date),
+          time: Value(expense.time),
+          kind: Value(expense.kind),
+          amount: expense.amount,
+          note: Value(expense.note),
+          createdAt: Value(DateTime.now().toIso8601String()),
+        ));
+    return true;
+  }
 
   @override
   Future<void> recordStockMovements(List<StockMovement> movements) async {
