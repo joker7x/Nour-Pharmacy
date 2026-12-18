@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pharma_core/pharma_core.dart';
+import 'package:pharmacy_app/data/providers.dart';
+import 'package:pharmacy_app/features/more/reports_screen.dart';
+import 'package:pharmacy_app/widgets/common.dart' show todayKey;
+
+/// التقارير: the same figures over the period he picks — a day, a week, two
+/// weeks or a month.
+
+Item get shelfItem => Item(
+      id: 1,
+      itemCode: '100001',
+      name: 'أوجمنتين 1 جم',
+      parts: 10,
+      salesPrice: Money.parse('87.50'),
+      costPrice: Money.parse('62.00'),
+      stockPacks: 20,
+      expiryDate: '2027-09-30',
+    );
+
+PosTicket ticket(String id, int daysBack, String total) {
+  final when = DateTime.now().subtract(Duration(days: daysBack));
+  final date = todayKey(when);
+  final item = shelfItem;
+  return PosTicket(
+    id: id,
+    ticketNumber: id,
+    type: 'cash',
+    date: date,
+    time: '10:00',
+    createdAt: date,
+    shiftId: 1,
+    cashierName: 'محمد',
+    lines: [
+      SaleLine(
+        id: '$id-l1',
+        itemId: item.id,
+        name: item.name,
+        itemCode: item.itemCode,
+        parts: item.parts,
+        packs: 1,
+        units: 0,
+        salesPrice: Money.parse(total),
+        unitPrice: Money.parse(total),
+        discountBasisPoints: 0,
+        subtotal: Money.parse(total),
+        discount: Money.zero,
+        lineTotal: Money.parse(total),
+        expiryDate: item.expiryDate,
+        costPrice: item.costPrice,
+      ),
+    ],
+    subtotal: Money.parse(total),
+    discount: Money.zero,
+    grandTotal: Money.parse(total),
+    paidAmount: Money.parse(total),
+    changeAmount: Money.zero,
+    paymentMethod: 'cash',
+    status: 'completed',
+  );
+}
+
+Future<void> open(WidgetTester tester, MemoryPharmacyStore store) async {
+  tester.view.physicalSize = const Size(392 * 2, 850 * 2);
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  final container = ProviderContainer(
+    overrides: [storeProvider.overrideWithValue(store)],
+  );
+  addTearDown(container.dispose);
+  await tester.pumpWidget(UncontrolledProviderScope(
+    container: container,
+    child: const MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: ReportsScreen(),
+      ),
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('each period counts only its own days', (tester) async {
+    final store = MemoryPharmacyStore(items: [shelfItem]);
+    await store.insertTicketIfAbsent(ticket('t-today', 0, '87.50'));
+    await store.insertTicketIfAbsent(ticket('t-3', 3, '50.00'));
+    await store.insertTicketIfAbsent(ticket('t-10', 10, '40.00'));
+    await store.insertTicketIfAbsent(ticket('t-40', 40, '30.00'));
+
+    await open(tester, store);
+
+    // Today is the one ticket from today.
+    expect(find.text('87.50'), findsWidgets);
+    expect(find.text('137.50'), findsNothing);
+
+    // Two weeks takes today, the ticket three days back and the one ten days
+    // back, and leaves the forty-day-old ticket out.
+    await tester.tap(find.text('أسبوعين'));
+    await tester.pumpAndSettle();
+    expect(find.text('177.50'), findsWidgets);
+
+    // A month still does not reach forty days back.
+    await tester.tap(find.text('الشهر'));
+    await tester.pumpAndSettle();
+    expect(find.text('177.50'), findsWidgets);
+    expect(find.text('207.50'), findsNothing);
+  });
+}

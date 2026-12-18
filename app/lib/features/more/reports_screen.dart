@@ -5,11 +5,12 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
-import '../../widgets/common.dart' show arabicDate, invoicesWord, todayKey;
+import '../../widgets/common.dart' show invoicesWord, todayKey;
 import '../../widgets/sub_page.dart';
 
 /// التقارير والأرباح — page 15. Sales, cost, returns and the profit left
-/// between them, for today, the week or the month.
+/// between them, over the period he picks: a day, a week, two weeks or a
+/// month. The same figures, counted over the days of that period.
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
 
@@ -27,20 +28,44 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   late Future<_Report> _totals;
   int _tab = 0;
 
+  /// اليوم، الأسبوع، أسبوعين، الشهر: each one reaches back its own number of
+  /// days, today included.
+  static const List<String> _periods = [
+    'اليوم',
+    'الأسبوع',
+    'أسبوعين',
+    'الشهر',
+  ];
+
+  static const List<int> _days = [1, 7, 14, 30];
+
   @override
   void initState() {
     super.initState();
     _totals = _load(0);
   }
 
+  DateTime get _from {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return today.subtract(Duration(days: _days[_tab] - 1));
+  }
+
+  String get _range {
+    final from = _from;
+    final now = DateTime.now();
+    final to = DateTime(now.year, now.month, now.day);
+    String two(int value) => value.toString().padLeft(2, '0');
+    if (_days[_tab] == 1) return '${two(to.day)}/${two(to.month)}/${to.year}';
+    return 'من ${two(from.day)}/${two(from.month)} إلى '
+        '${two(to.day)}/${two(to.month)}';
+  }
+
   Future<_Report> _load(int tab) async {
     final store = ref.read(storeProvider);
     final now = DateTime.now();
-    final from = switch (tab) {
-      1 => now.subtract(const Duration(days: 6)),
-      2 => now.subtract(const Duration(days: 29)),
-      _ => now,
-    };
+    final today = DateTime(now.year, now.month, now.day);
+    final from = today.subtract(Duration(days: _days[tab] - 1));
     final tickets = await store.ticketsBetween(todayKey(from), todayKey(now));
     final expenses = await store.expensesBetween(todayKey(from), todayKey(now));
     return _Report(
@@ -66,10 +91,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             : '${(totals.profit.piasters * 1000 / totals.net.piasters).round() / 10}%';
 
         return SubPage(
-          title: '${arabicDate(DateTime.now())} · تقارير',
-          subtitle: 'التقارير والأرباح',
+          title: '${_periods[_tab]} · تقارير',
+          subtitle: '$_range · التقارير والأرباح',
           actionIcon: Icons.calendar_today_outlined,
-          tabs: const ['اليوم', 'الأسبوع', 'الشهر'],
+          tabs: _periods,
           tab: _tab,
           onTab: (value) {
             setState(() {
@@ -143,7 +168,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             icon: Icons.insights,
             onPressed: () async {
               final text = [
-                'تقرير ${arabicDate(DateTime.now())}',
+                'تقرير ${_periods[_tab]} · $_range',
                 'المبيعات: ${totals.net.grouped}',
                 'التكلفة: ${totals.cost.grouped}',
                 'المرتجعات: ${totals.returns.grouped}',
