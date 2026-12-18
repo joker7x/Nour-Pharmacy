@@ -33,7 +33,7 @@ ThemeData buildTheme(Palette palette) {
 
   return base.copyWith(
     textTheme: base.textTheme.copyWith(
-      displayLarge: t(40, FontWeight.w700, palette.ink, tracking: -1.4),
+      displayLarge: t(40, FontWeight.w700, palette.ink, tracking: -1.7),
       headlineMedium: t(28, FontWeight.w700, palette.ink, tracking: -0.8),
       titleLarge: t(22, FontWeight.w600, palette.ink, tracking: -0.4),
       titleMedium: t(17, FontWeight.w600, palette.ink, tracking: -0.2),

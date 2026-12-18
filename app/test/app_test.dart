@@ -44,7 +44,7 @@ MemoryPharmacyStore freshStore() => MemoryPharmacyStore(
     );
 
 void main() {
-  testWidgets('home renders the day summary and the sale button',
+  testWidgets('home renders the day summary, the today block and the bar',
       (tester) async {
     final store = freshStore();
     await tester.pumpWidget(ProviderScope(
@@ -55,7 +55,8 @@ void main() {
 
     expect(find.text('صافي مبيعات اليوم'), findsOneWidget);
     expect(find.text('بيع جديد'), findsOneWidget);
-    expect(find.text('فاتورة مورد'), findsOneWidget);
+    expect(find.text('النهاردة'), findsOneWidget);
+    expect(find.text('نقطة البيع'), findsOneWidget);
   });
 
   test('the sale controller prices the cart and saves it once', () async {

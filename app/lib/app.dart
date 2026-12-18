@@ -26,26 +26,26 @@ final _router = GoRouter(
     ),
     GoRoute(path: '/purchase', builder: (_, __) => const PurchaseScreen()),
     GoRoute(
-      path: '/inventory',
+      path: '/invoices',
       builder: (_, __) => const PlaceholderScreen(
-        title: 'المخزون',
-        note: 'قائمة الأصناف والأرصدة والصلاحية\nبتتبني على نفس البيانات المحفوظة',
-        active: 2,
+        title: 'الفواتير',
+        note: 'فواتير اليوم والأرشيف\nمن نفس البيانات المحفوظة',
+        active: 1,
       ),
     ),
     GoRoute(
-      path: '/customers',
+      path: '/inventory',
       builder: (_, __) => const PlaceholderScreen(
-        title: 'العملاء',
-        note: 'العملاء والآجل والتحصيل\nبيتبنوا بعد البيع والمورد',
-        active: 3,
+        title: 'المخازن',
+        note: 'الأصناف والأرصدة والصلاحية\nبتتبني على نفس البيانات المحفوظة',
+        active: 2,
       ),
     ),
     GoRoute(
       path: '/more',
       builder: (_, __) => const PlaceholderScreen(
         title: 'المزيد',
-        note: 'التقارير وتقفيل اليوم والإعدادات\nمكانهم هنا',
+        note: 'نواقص الأدوية والصلاحية والأصناف الواقفة\nالموردون والعملاء والورديات والتقارير والباركود',
         active: 4,
       ),
     ),

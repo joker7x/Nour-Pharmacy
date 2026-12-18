@@ -15,6 +15,7 @@ class _DaySummary {
     required this.tickets,
     required this.lowStock,
     required this.expiring,
+    required this.items,
   });
 
   final Money total;
@@ -22,6 +23,7 @@ class _DaySummary {
   final List<PosTicket> tickets;
   final int lowStock;
   final int expiring;
+  final int items;
 
   Money get average => count == 0 ? Money.zero : Money(total.piasters ~/ count);
 }
@@ -54,9 +56,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       count: tickets.length,
       tickets: tickets,
       lowStock: items.where((item) => item.isBelowMin).length,
-      expiring: items
-          .where((item) => daysToExpiry(item.expiryDate, now) <= 30)
-          .length,
+      expiring:
+          items.where((item) => daysToExpiry(item.expiryDate, now) <= 30).length,
+      items: items.length,
     );
   }
 
@@ -71,19 +73,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: FutureBuilder<_DaySummary>(
           future: _summary,
           builder: (context, snapshot) {
-            final summary = snapshot.data;
+            final s = snapshot.data;
             return Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   child: Row(
                     children: [
-                      Icon(Icons.notifications_none, color: palette.ink),
+                      Icon(Icons.notifications_none,
+                          size: 22, color: palette.ink),
                       const Spacer(),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('صيدلية النور',
+                          Text('صيدلية النور · وردية #1',
                               style: TextStyle(
                                   fontSize: 12, color: palette.muted)),
                           Text(
@@ -100,152 +103,72 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ],
                   ),
                 ),
+                _Tiles(summary: s),
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+                    padding: EdgeInsets.zero,
                     children: [
-                      Panel(
-                        tonal: true,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: Text('صافي مبيعات اليوم',
-                                  style: TextStyle(
-                                      fontSize: 12, color: palette.muted)),
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                MoneyText(summary?.total ?? Money.zero,
-                                    size: 38, weight: FontWeight.w700),
-                              ],
-                            ),
-                            const Divider(height: 20),
-                            Row(
-                              children: [
-                                _split('فواتير', '${summary?.count ?? 0}'),
-                                _split('متوسط الفاتورة',
-                                    (summary?.average ?? Money.zero).grouped),
-                                _split('مرتجعات', Money.zero.grouped),
-                              ],
-                            ),
-                          ],
-                        ),
+                      SectionTitle('النهاردة', trailing: const SizedBox.shrink()),
+                      _TodayRow(
+                        icon: Icons.error_outline,
+                        title: 'نواقص محتاجة طلب',
+                        note: 'تحت حد الطلب',
+                        value: '${s?.lowStock ?? 0}',
+                        alert: (s?.lowStock ?? 0) > 0,
+                        onTap: () => context.go('/more'),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: AlertTile(
-                              label: 'نواقص',
-                              value: '${summary?.lowStock ?? 0}',
-                              hint: 'تحت حد الطلب',
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: AlertTile(
-                              label: 'صلاحية قريبة',
-                              value: '${summary?.expiring ?? 0}',
-                              hint: 'خلال 30 يوم',
-                              hot: true,
-                            ),
-                          ),
-                        ],
+                      _TodayRow(
+                        icon: Icons.schedule,
+                        title: 'أصناف بتنتهي قريب',
+                        note: 'خلال 30 يوم',
+                        value: '${s?.expiring ?? 0}',
+                        alert: (s?.expiring ?? 0) > 0,
+                        onTap: () => context.go('/more'),
                       ),
-                      const SizedBox(height: 14),
+                      _TodayRow(
+                        icon: Icons.payments_outlined,
+                        title: 'مبيعات نقدية',
+                        note: 'كل البيع كاش · ${s?.count ?? 0} فاتورة',
+                        value: (s?.total ?? Money.zero).grouped,
+                        onTap: () => context.go('/invoices'),
+                      ),
+                      _TodayRow(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'متوسط الفاتورة',
+                        note: 'اليوم',
+                        value: (s?.average ?? Money.zero).grouped,
+                        onTap: () => context.go('/invoices'),
+                        last: true,
+                      ),
                       SectionTitle('آخر الفواتير',
                           trailing: Text('اليوم',
                               style: TextStyle(
-                                  fontSize: 12, color: palette.muted))),
-                      Panel(
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          children: [
-                            if ((summary?.tickets ?? const []).isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.all(18),
-                                child: Text('مفيش فواتير النهاردة',
-                                    style: TextStyle(
-                                        fontSize: 13, color: palette.muted)),
-                              ),
-                            for (final ticket
-                                in (summary?.tickets ?? const <PosTicket>[])
-                                    .take(5))
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 12),
-                                decoration: BoxDecoration(
-                                  border: Border(
-                                    bottom: BorderSide(
-                                      color: ticket ==
-                                              (summary?.tickets ?? const [])
-                                                  .take(5)
-                                                  .last
-                                          ? Colors.transparent
-                                          : palette.line,
-                                    ),
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    MoneyText(ticket.grandTotal, size: 15),
-                                    const Spacer(),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.end,
-                                      children: [
-                                        Text('فاتورة #${ticket.ticketNumber}',
-                                            style: TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
-                                                color: palette.ink)),
-                                        Text(
-                                          '${ticket.time} · ${ticket.lines.length} أصناف',
-                                          style: TextStyle(
-                                              fontSize: 11,
-                                              color: palette.muted),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
+                                  fontSize: 12, color: palette.accent))),
+                      if ((s?.tickets ?? const []).isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
+                          child: Text('مفيش فواتير النهاردة',
+                              style:
+                                  TextStyle(fontSize: 13, color: palette.muted)),
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      FilledButton(
-                        onPressed: () async {
-                          await context.push('/sale');
-                          _reload();
-                        },
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.shopping_cart_outlined, size: 18),
-                            SizedBox(width: 8),
-                            Text('بيع جديد'),
-                          ],
+                      for (final ticket in (s?.tickets ?? const <PosTicket>[]).take(5))
+                        _TicketRow(ticket: ticket),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+                        child: FilledButton(
+                          onPressed: () async {
+                            await context.push('/sale');
+                            _reload();
+                          },
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.shopping_cart_outlined, size: 18),
+                              SizedBox(width: 8),
+                              Text('بيع جديد'),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton(
-                        onPressed: () async {
-                          await context.push('/purchase');
-                          _reload();
-                        },
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                          side: BorderSide(color: palette.line),
-                          foregroundColor: palette.ink,
-                        ),
-                        child: const Text('فاتورة مورد'),
                       ),
                     ],
                   ),
@@ -257,19 +180,174 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
     );
   }
+}
 
-  Widget _split(String label, String value) {
-    return Expanded(
-      child: Column(
+class _Tiles extends StatelessWidget {
+  const _Tiles({this.summary});
+
+  final _DaySummary? summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.symmetric(
+          horizontal: BorderSide(color: palette.line),
+        ),
+      ),
+      child: Row(
         children: [
-          Text(label,
-              style: TextStyle(fontSize: 11, color: kPalette.muted)),
-          const SizedBox(height: 2),
-          Text(value,
-              style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: kPalette.ink)),
+          _tile(palette, 'صافي مبيعات اليوم', (summary?.total ?? Money.zero).grouped,
+              '${summary?.count ?? 0} فاتورة'),
+          _tile(palette, 'أصناف بالمخزن', '${summary?.items ?? 0}',
+              '${summary?.lowStock ?? 0} ناقص'),
+          _tile(palette, 'متوسط الفاتورة',
+              (summary?.average ?? Money.zero).grouped, 'اليوم'),
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(Palette palette, String label, String value, String hint) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          border: Border(
+            right: BorderSide(color: palette.line),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: palette.muted)),
+            const SizedBox(height: 2),
+            Text(value,
+                maxLines: 1,
+                style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    color: palette.ink,
+                    letterSpacing: -0.8)),
+            Text(hint,
+                maxLines: 1,
+                style: TextStyle(fontSize: 9.5, color: palette.muted)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TodayRow extends StatelessWidget {
+  const _TodayRow({
+    required this.icon,
+    required this.title,
+    required this.note,
+    required this.value,
+    required this.onTap,
+    this.alert = false,
+    this.last = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String note;
+  final String value;
+  final VoidCallback onTap;
+  final bool alert;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: last ? Colors.transparent : palette.line),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: palette.tint,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, size: 16, color: palette.ink),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(title,
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink)),
+                  Text(note,
+                      style: TextStyle(fontSize: 10.5, color: palette.muted)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(value,
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: alert ? palette.danger : palette.ink,
+                    letterSpacing: -0.4)),
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_left, size: 18, color: palette.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TicketRow extends StatelessWidget {
+  const _TicketRow({required this.ticket});
+
+  final PosTicket ticket;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: palette.line)),
+      ),
+      child: Row(
+        children: [
+          MoneyText(ticket.grandTotal, size: 15),
+          const Spacer(),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('فاتورة #${ticket.ticketNumber}',
+                  style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: palette.ink)),
+              Text('${ticket.time} · كاش · ${ticket.lines.length} أصناف',
+                  style: TextStyle(fontSize: 10.5, color: palette.muted)),
+            ],
+          ),
         ],
       ),
     );

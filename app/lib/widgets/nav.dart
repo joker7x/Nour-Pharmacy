@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../theme/tokens.dart';
 
-/// The one bar of five, the same on every tab screen: home, sale, inventory,
-/// customers, more. Reports lives inside more, not in the bar.
+/// The one bar of five, Corely's order, the same on every tab screen:
+/// sale, invoices, inventory, purchase, more. Everything else lives in more.
 class NavDest {
   const NavDest(this.route, this.label, this.icon, this.activeIcon);
   final String route;
@@ -14,13 +14,14 @@ class NavDest {
 }
 
 const List<NavDest> kNavDests = [
-  NavDest('/home', 'الرئيسية', Icons.home_outlined, Icons.home_rounded),
-  NavDest('/sale', 'البيع', Icons.shopping_cart_outlined,
+  NavDest('/home', 'نقطة البيع', Icons.shopping_cart_outlined,
       Icons.shopping_cart_rounded),
-  NavDest('/inventory', 'المخزون', Icons.inventory_2_outlined,
+  NavDest('/invoices', 'الفواتير', Icons.receipt_long_outlined,
+      Icons.receipt_long_rounded),
+  NavDest('/inventory', 'المخازن', Icons.inventory_2_outlined,
       Icons.inventory_2_rounded),
-  NavDest('/customers', 'العملاء', Icons.person_outline_rounded,
-      Icons.person_rounded),
+  NavDest('/purchase', 'المشتريات', Icons.local_shipping_outlined,
+      Icons.local_shipping_rounded),
   NavDest('/more', 'المزيد', Icons.more_horiz_rounded, Icons.more_horiz_rounded),
 ];
 

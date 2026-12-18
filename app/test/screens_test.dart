@@ -211,27 +211,27 @@ void main() {
     );
   });
 
-  testWidgets('inventory placeholder', (tester) async {
+  testWidgets('invoices placeholder', (tester) async {
     await shoot(
       tester,
-      'inventory',
+      'invoices',
       (_) => const PlaceholderScreen(
-        title: 'المخزون',
-        note: 'قائمة الأصناف والأرصدة والصلاحية\nبتتبني على نفس البيانات المحفوظة',
-        active: 2,
+        title: 'الفواتير',
+        note: 'فواتير اليوم والأرشيف\nمن نفس البيانات المحفوظة',
+        active: 1,
       ),
       null,
     );
   });
 
-  testWidgets('customers placeholder', (tester) async {
+  testWidgets('inventory placeholder', (tester) async {
     await shoot(
       tester,
-      'customers',
+      'inventory',
       (_) => const PlaceholderScreen(
-        title: 'العملاء',
-        note: 'العملاء والآجل والتحصيل\nبيتبنوا بعد البيع والمورد',
-        active: 3,
+        title: 'المخازن',
+        note: 'الأصناف والأرصدة والصلاحية\nبتتبني على نفس البيانات المحفوظة',
+        active: 2,
       ),
       null,
     );
@@ -243,7 +243,7 @@ void main() {
       'more',
       (_) => const PlaceholderScreen(
         title: 'المزيد',
-        note: 'التقارير وتقفيل اليوم والإعدادات\nمكانهم هنا',
+        note: 'نواقص الأدوية والصلاحية والأصناف الواقفة\nالموردون والعملاء والورديات والتقارير والباركود',
         active: 4,
       ),
       null,
