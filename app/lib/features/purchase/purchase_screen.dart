@@ -1000,7 +1000,7 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
         packs: _packs,
         bonus: widget.input.bonus,
         salesPrice: widget.input.publicPrice,
-        costPrice: widget.input.pharmacistPrice,
+        costPrice: widget.input.publicPrice ?? widget.input.item.salesPrice,
         discount: _typed,
         expiryDate:
             widget.input.expiryDate.isEmpty ? null : widget.input.expiryDate,
@@ -1108,6 +1108,13 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
                     const SizedBox(height: 6),
                     _row('إجمالي السطر', line.lineTotal.grouped, palette.ink,
                         bold: true),
+                    const SizedBox(height: 6),
+                    // The sum he does in his head, spelled out.
+                    Text(
+                      'إجمالي السطر = $_packs × ${Money(line.lineTotal.piasters ~/ _packs).grouped}',
+                      textAlign: TextAlign.end,
+                      style: TextStyle(fontSize: 10.5, color: palette.muted),
+                    ),
                   ],
                 ),
               ),

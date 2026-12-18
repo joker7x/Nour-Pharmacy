@@ -31,7 +31,9 @@ class PurchaseLineInput {
         packs: packs,
         bonus: bonus,
         salesPrice: publicPrice ?? item.salesPrice,
-        costPrice: pharmacistPrice ?? item.costPrice,
+        // The line's money is built on سعر الجمهور: سعر الصيدلي is that price
+        // less the line's percent, and is never a separate input.
+        costPrice: publicPrice ?? item.salesPrice,
         discount: discount,
         expiryDate: expiryDate.isEmpty ? item.expiryDate : expiryDate,
       );

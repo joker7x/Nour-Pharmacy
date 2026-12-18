@@ -386,16 +386,10 @@ void main() {
         c.update(0, (l) => l.copyWith(packs: 10));
         c.update(
             1,
-            (l) => l.copyWith(
-                packs: 20,
-                pharmacistPrice: Money.parse('17.50'),
-                expiryDate: '2027-08-31'));
+            (l) => l.copyWith(packs: 20, expiryDate: '2027-08-31'));
         c.update(
             2,
-            (l) => l.copyWith(
-                packs: 12,
-                pharmacistPrice: Money.parse('33.00'),
-                expiryDate: '2027-11-30'));
+            (l) => l.copyWith(packs: 12, expiryDate: '2027-11-30'));
       },
     );
   });

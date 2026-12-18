@@ -134,10 +134,19 @@ class PurchaseLine {
             : Money.zero);
     final afterTrade = gross - gross.percent(tradeDiscountBasisPoints);
     final line = (discount == null || discount.isEmpty) ? null : discount;
-    final off = line == null
-        ? Money.zero
-        : line.deduction(gross: gross, boxGross: boxGross, packs: packs);
-    final afterLine = afterTrade - off;
+    // A percent off each box is rounded on the box itself, and the line is
+    // that price times the boxes: the two numbers he reads on the line have to
+    // multiply out to the line total, because he checks them in his head.
+    final boxAfter = (line != null && line.isPercent && line.perBox && units == 0)
+        ? (cost - cost.percent(line.cents)).clampZero()
+        : null;
+    final off = boxAfter != null
+        ? (boxGross - boxAfter.times(packs)).clampZero()
+        : line == null
+            ? Money.zero
+            : line.deduction(gross: gross, boxGross: boxGross, packs: packs);
+    final afterLine =
+        boxAfter != null ? boxAfter.times(packs) : afterTrade - off;
     final afterExtra =
         afterLine - afterLine.percent(extraDiscountBasisPoints);
     return PurchaseLine(

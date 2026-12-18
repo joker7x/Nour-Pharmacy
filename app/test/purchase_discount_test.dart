@@ -55,6 +55,17 @@ void main() {
     expect(ten.lineTotal, Money.parse('750.00'));
   });
 
+  test('every line multiplies out: boxes × box price = line total', () {
+    for (final percent in [0, 5, 17, 25, 34, 40]) {
+      for (final packs in [1, 3, 10, 20]) {
+        final line = lineFor('87.50', percent, packs: packs);
+        final box = Money(line.lineTotal.piasters ~/ packs);
+        expect(box.times(packs), line.lineTotal,
+            reason: '$percent% over $packs boxes');
+      }
+    }
+  });
+
   test('a percent off the whole line is still available', () {
     final line = PurchaseLine.price(
       id: 'l',
