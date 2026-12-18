@@ -68,13 +68,15 @@ class _DeadScreenState extends ConsumerState<DeadScreen> {
                   itemBuilder: (context, index) {
                     final row = rows[index];
                     final last = row.lastSale;
+                    // A sentinel day count tells him nothing: an item that
+                    // never sold says so in words, and the rest say how long.
                     final when = last == null
-                        ? 'متباعش'
-                        : 'آخر بيع ${last.day.toString().padLeft(2, '0')}/${last.month.toString().padLeft(2, '0')}';
+                        ? 'متباعش خالص'
+                        : 'آخر بيع ${last.day.toString().padLeft(2, '0')}/${last.month.toString().padLeft(2, '0')} · ${kDays.of(row.days)}';
                     return ListRow(
                       title: row.item.name,
                       subtitle:
-                          '$when · ${kDays.of(row.days)} · ${kBoxes.of(row.item.stockPacks)}',
+                          '$when · ${kBoxes.of(row.item.stockPacks)}',
                       value: _value(row.item).grouped,
                       caption: 'واقف',
                     );

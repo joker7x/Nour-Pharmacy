@@ -9,7 +9,7 @@ import '../../widgets/barcode_sheet.dart';
 import '../../widgets/sub_page.dart';
 import 'label_print.dart';
 
-/// طباعة الباركود — page 18. One item's label at 40 x 25 mm, the price and the
+/// طباعة الباركود — page 18. One item's label at 38 x 25 mm, the price and the
 /// expiry on it, and how many copies. The printer itself waits for the app to
 /// land on his phone.
 class BarcodeScreen extends ConsumerStatefulWidget {
@@ -243,7 +243,7 @@ class _BarcodeScreenState extends ConsumerState<BarcodeScreen> {
             ListRow(
               title: 'مقاس الطباعة',
               subtitle: 'طابعة الباركود الحرارية',
-              value: '\u200E40 × 25',
+              value: '\u200E38 × 25',
             ),
             ListRow(
               title: 'السعر على الملصق',

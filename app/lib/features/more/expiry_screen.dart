@@ -88,7 +88,10 @@ class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
                       subtitle:
                           '${kBoxes.of(item.stockPacks)} · ${_shortDate(item.expiryDate)}',
                       value: days < 0 ? 'منتهي' : '$days يوم',
-                      tag: MiniTag(days <= 30 ? 'قريب' : 'بعيد',
+                      // The page and the tab already say the window: anything
+                      // listed inside it is near, so the badge never says
+                      // «بعيد» on a page headed «بتتنهي قريب».
+                      tag: MiniTag('قريب',
                           tone: days <= 30 ? TagTone.warm : TagTone.neutral),
                     );
                   },

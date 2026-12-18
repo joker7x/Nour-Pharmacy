@@ -7,7 +7,8 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:pharma_core/pharma_core.dart';
 import 'package:printing/printing.dart';
 
-/// The label itself: 40 x 25 mm, the pharmacy at the top, the item name, the
+/// The label itself: 38 x 25 mm, the size his printer takes and the desktop
+/// app prints on, the pharmacy at the top, the item name, the
 /// barcode of its own code and the public price. Drawn once and handed to
 /// Android's own print service, which is what reaches the XP-233B.
 Future<Uint8List> labelPdf({
@@ -20,7 +21,7 @@ Future<Uint8List> labelPdf({
   final regular = arabic ?? await _load('IBMPlexSansArabic-Regular.ttf');
   final bold = arabicBold ?? await _load('IBMPlexSansArabic-Bold.ttf');
   final doc = pw.Document();
-  final page = PdfPageFormat(40 * PdfPageFormat.mm, 25 * PdfPageFormat.mm,
+  final page = PdfPageFormat(38 * PdfPageFormat.mm, 25 * PdfPageFormat.mm,
       marginAll: 1.5 * PdfPageFormat.mm);
   final expiry = _expiry(item.expiryDate);
   final name = item.parts > 1
