@@ -10,7 +10,15 @@ import 'package:pharmacy_app/data/providers.dart';
 import 'package:pharmacy_app/features/home/home_screen.dart';
 import 'package:pharmacy_app/features/inventory/inventory_screen.dart';
 import 'package:pharmacy_app/features/invoices/invoices_screen.dart';
-import 'package:pharmacy_app/features/placeholder/placeholder_screen.dart';
+import 'package:pharmacy_app/features/more/barcode_screen.dart';
+import 'package:pharmacy_app/features/more/customers_screen.dart';
+import 'package:pharmacy_app/features/more/dead_screen.dart';
+import 'package:pharmacy_app/features/more/expiry_screen.dart';
+import 'package:pharmacy_app/features/more/more_screen.dart';
+import 'package:pharmacy_app/features/more/reports_screen.dart';
+import 'package:pharmacy_app/features/more/shift_screen.dart';
+import 'package:pharmacy_app/features/more/shortages_screen.dart';
+import 'package:pharmacy_app/features/more/suppliers_screen.dart';
 import 'package:pharmacy_app/features/purchase/purchase_controller.dart';
 import 'package:pharmacy_app/features/purchase/purchase_screen.dart';
 import 'package:pharmacy_app/features/receipt/receipt_screen.dart';
@@ -114,6 +122,78 @@ Widget frame(Widget child, ProviderContainer container) {
       ),
     ),
   );
+}
+
+
+/// A day of trading in the store, so the screens that read history show
+/// something: two tickets today with named customers, one older ticket that
+/// leaves two items sitting on the shelf.
+Future<void> seedHistory(ProviderContainer container) async {
+  final store = container.read(storeProvider) as MemoryPharmacyStore;
+  final items = await store.allItems();
+  final now = DateTime.now();
+  String key(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  PosTicket ticket({
+    required String id,
+    required String time,
+    required DateTime date,
+    required List<SaleLine> lines,
+    String? name,
+    String? phone,
+  }) {
+    final subtotal = lines.fold(
+        Money.zero, (Money sum, SaleLine line) => sum + line.lineTotal);
+    return PosTicket(
+      id: id,
+      ticketNumber: id,
+      type: 'cash',
+      date: key(date),
+      time: time,
+      createdAt: key(date),
+      shiftId: 1,
+      cashierName: 'محمد',
+      lines: lines,
+      subtotal: subtotal,
+      discount: Money.zero,
+      grandTotal: subtotal,
+      paidAmount: subtotal,
+      changeAmount: Money.zero,
+      paymentMethod: 'cash',
+      status: 'completed',
+      customerName: name,
+      customerPhone: phone,
+    );
+  }
+
+  await store.insertTicketIfAbsent(ticket(
+    id: '1',
+    time: '14:01',
+    date: now,
+    name: 'أحمد سعيد',
+    phone: '0100 123 4567',
+    lines: [
+      SaleLine.price(id: '1a', item: items[0], packs: 2),
+      SaleLine.price(id: '1b', item: items[3], packs: 1),
+    ],
+  ));
+  await store.insertTicketIfAbsent(ticket(
+    id: '2',
+    time: '16:20',
+    date: now,
+    name: 'منى فتحي',
+    phone: '0111 884 2019',
+    lines: [SaleLine.price(id: '2a', item: items[3], packs: 3)],
+  ));
+  await store.insertTicketIfAbsent(ticket(
+    id: '3',
+    time: '11:05',
+    date: now.subtract(const Duration(days: 100)),
+    name: 'كريم عبد الله',
+    phone: '0122 771 5540',
+    lines: [SaleLine.price(id: '3a', item: items[0], packs: 1)],
+  ));
 }
 
 void main() {
@@ -230,16 +310,44 @@ void main() {
     await shoot(tester, 'inventory', (_) => const InventoryScreen(), null);
   });
 
-  testWidgets('more placeholder', (tester) async {
-    await shoot(
-      tester,
-      'more',
-      (_) => const PlaceholderScreen(
-        title: 'المزيد',
-        note: 'نواقص الأدوية والصلاحية والأصناف الواقفة\nالموردون والعملاء والورديات والتقارير والباركود',
-        active: 4,
-      ),
-      null,
-    );
+  testWidgets('more menu', (tester) async {
+    await shoot(tester, 'more', (_) => const MoreScreen(),
+        (container) => seedHistory(container));
+  });
+
+  testWidgets('shortages', (tester) async {
+    await shoot(tester, 'shortages', (_) => const ShortagesScreen(), null);
+  });
+
+  testWidgets('expiry', (tester) async {
+    await shoot(tester, 'expiry', (_) => const ExpiryScreen(), null);
+  });
+
+  testWidgets('dead stock', (tester) async {
+    await shoot(tester, 'dead', (_) => const DeadScreen(),
+        (container) => seedHistory(container));
+  });
+
+  testWidgets('suppliers', (tester) async {
+    await shoot(tester, 'suppliers', (_) => const SuppliersScreen(), null);
+  });
+
+  testWidgets('customers', (tester) async {
+    await shoot(tester, 'customers', (_) => const CustomersScreen(),
+        (container) => seedHistory(container));
+  });
+
+  testWidgets('reports', (tester) async {
+    await shoot(tester, 'reports', (_) => const ReportsScreen(),
+        (container) => seedHistory(container));
+  });
+
+  testWidgets('shift', (tester) async {
+    await shoot(tester, 'shift', (_) => const ShiftScreen(),
+        (container) => seedHistory(container));
+  });
+
+  testWidgets('barcode label', (tester) async {
+    await shoot(tester, 'barcode', (_) => const BarcodeScreen(), null);
   });
 }

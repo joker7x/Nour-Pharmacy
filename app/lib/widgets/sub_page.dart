@@ -146,8 +146,8 @@ class SubPage extends StatelessWidget {
 
 /// One line of a second-level list: what it is on the right, the number that
 /// matters on the left, and a small caption under the number.
-class DataRow extends StatelessWidget {
-  const DataRow({
+class ListRow extends StatelessWidget {
+  const ListRow({
     super.key,
     required this.title,
     required this.subtitle,

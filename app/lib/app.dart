@@ -5,8 +5,16 @@ import 'package:pharma_core/pharma_core.dart';
 
 import 'features/home/home_screen.dart';
 import 'features/inventory/inventory_screen.dart';
+import 'features/more/barcode_screen.dart';
+import 'features/more/customers_screen.dart';
+import 'features/more/dead_screen.dart';
+import 'features/more/expiry_screen.dart';
+import 'features/more/more_screen.dart';
+import 'features/more/reports_screen.dart';
+import 'features/more/shift_screen.dart';
+import 'features/more/shortages_screen.dart';
+import 'features/more/suppliers_screen.dart';
 import 'features/invoices/invoices_screen.dart';
-import 'features/placeholder/placeholder_screen.dart';
 import 'features/receipt/receipt_screen.dart';
 import 'features/purchase/purchase_screen.dart';
 import 'features/sale/sale_screen.dart';
@@ -29,14 +37,15 @@ final _router = GoRouter(
     GoRoute(path: '/purchase', builder: (_, __) => const PurchaseScreen()),
     GoRoute(path: '/invoices', builder: (_, __) => const InvoicesScreen()),
     GoRoute(path: '/inventory', builder: (_, __) => const InventoryScreen()),
-    GoRoute(
-      path: '/more',
-      builder: (_, __) => const PlaceholderScreen(
-        title: 'المزيد',
-        note: 'نواقص الأدوية والصلاحية والأصناف الواقفة\nالموردون والعملاء والورديات والتقارير والباركود',
-        active: 4,
-      ),
-    ),
+    GoRoute(path: '/more', builder: (_, __) => const MoreScreen()),
+    GoRoute(path: '/shortages', builder: (_, __) => const ShortagesScreen()),
+    GoRoute(path: '/expiry', builder: (_, __) => const ExpiryScreen()),
+    GoRoute(path: '/dead', builder: (_, __) => const DeadScreen()),
+    GoRoute(path: '/suppliers', builder: (_, __) => const SuppliersScreen()),
+    GoRoute(path: '/customers', builder: (_, __) => const CustomersScreen()),
+    GoRoute(path: '/shift', builder: (_, __) => const ShiftScreen()),
+    GoRoute(path: '/reports', builder: (_, __) => const ReportsScreen()),
+    GoRoute(path: '/barcode', builder: (_, __) => const BarcodeScreen()),
   ],
 );
 
