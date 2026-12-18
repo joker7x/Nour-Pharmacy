@@ -130,9 +130,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   Future<void> _pickRange() async {
     final picked = await pickShopRange(context, from: _from, to: _to);
     if (picked == null || !mounted) return;
+    if (picked.from == null || picked.to == null) return;
     setState(() {
-      _from = picked.start;
-      _to = picked.end;
+      _from = picked.from;
+      _to = picked.to;
       _totals = _load(_tab);
     });
   }

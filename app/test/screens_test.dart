@@ -103,6 +103,19 @@ Future<void> loadFonts() async {
     loader.addFont(Future.value(ByteData.view(bytes.buffer)));
   }
   await loader.load();
+
+  // The icon font that ships with the SDK: without it every icon draws as an
+  // empty box and the shot proves nothing about the screen.
+  final root = Platform.environment['FLUTTER_ROOT'] ??
+      '/downloads/toolchain/flutter';
+  final icons = File('$root/bin/cache/artifacts/material_fonts/'
+      'MaterialIcons-Regular.otf');
+  if (icons.existsSync()) {
+    final iconLoader = FontLoader('MaterialIcons');
+    iconLoader.addFont(
+        Future.value(ByteData.view(icons.readAsBytesSync().buffer)));
+    await iconLoader.load();
+  }
 }
 
 Widget frame(Widget child, ProviderContainer container) {

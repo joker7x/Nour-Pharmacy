@@ -19,11 +19,21 @@ class MoreScreen extends ConsumerStatefulWidget {
 }
 
 class _MoreScreenState extends ConsumerState<MoreScreen> {
+  Future<void> _loadShopName() async {
+    final values = await ref.read(storeProvider).appSettings();
+    if (!mounted) return;
+    setState(() => _shop = values['shop_name'] ?? 'صيدلية النور');
+  }
+
   late Future<ShopStats> _stats;
+
+  /// The shop's own name, the one he typed in الإعدادات.
+  String _shop = 'صيدلية النور';
 
   @override
   void initState() {
     super.initState();
+    _loadShopName();
     _stats = ShopStats.load(ref.read(storeProvider));
   }
 
@@ -47,7 +57,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('صيدلية النور · وردية #${stats?.shiftNumber ?? 1}',
+                          Text('$_shop · وردية #${stats?.shiftNumber ?? 1}',
                               style: TextStyle(
                                   fontSize: 12, color: palette.muted)),
                           Text('المزيد',

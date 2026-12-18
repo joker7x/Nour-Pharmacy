@@ -253,7 +253,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                       ),
                       InsetRow(
                         title: 'المدفوع',
-                        subtitle: ticket.paymentMethod,
+                        subtitle: 'كاش',
                         trailing: Text(
                           ticket.paidAmount.grouped,
                           style: TextStyle(
@@ -306,7 +306,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                     child: OutlinedButton.icon(
                       onPressed: _share,
                       icon: const Icon(Icons.share_outlined, size: 18),
-                      label: const Text('صورة'),
+                      label: const Text('مشاركة'),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(Sizes.ghostButton),
                         side: BorderSide(color: palette.line),

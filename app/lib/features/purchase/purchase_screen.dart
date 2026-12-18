@@ -166,7 +166,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text('فاتورة مورد #$code · $vendorName',
+                        Text('فاتورة مورد رقم $code · $vendorName',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.end,

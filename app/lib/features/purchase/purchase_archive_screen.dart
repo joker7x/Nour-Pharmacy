@@ -161,12 +161,24 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
   /// once the labels grow. The chip carries the range it holds and opens the
   /// range picker.
   Future<void> _pickRange() async {
-    final picked = await pickShopRange(context, from: _from, to: _to);
+    final picked = await pickShopRange(
+      context,
+      from: _from,
+      to: _to,
+      preset: _from == null && _to == null ? _range : null,
+      presets: const ['الكل', 'الشهر ده', 'آخر 3 شهور'],
+    );
     if (picked == null || !mounted) return;
     setState(() {
-      _from = picked.start;
-      _to = picked.end;
-      _range = 0;
+      if (picked.preset != null) {
+        _range = picked.preset!;
+        _from = null;
+        _to = null;
+      } else {
+        _range = 0;
+        _from = picked.from;
+        _to = picked.to;
+      }
       _all = _load();
     });
   }
@@ -175,13 +187,19 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
     String two(int value) => value.toString().padLeft(2, '0');
     final from = _from;
     final to = _to;
-    if (from == null || to == null) return 'المدة';
-    return '${two(from.day)}/${two(from.month)} — ${two(to.day)}/${two(to.month)}';
+    if (from != null && to != null) {
+      return '${two(from.day)}/${two(from.month)} — ${two(to.day)}/${two(to.month)}';
+    }
+    return switch (_range) {
+      1 => 'الشهر ده',
+      2 => 'آخر 3 شهور',
+      _ => 'المدة',
+    };
   }
 
   Widget _rangeChipPick() {
     final palette = kPalette;
-    final on = _from != null && _to != null;
+    final on = (_from != null && _to != null) || _range != 0;
     return InkWell(
       onTap: _pickRange,
       borderRadius: BorderRadius.circular(Radii.pill),
@@ -266,9 +284,6 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                   runSpacing: 8,
                   children: [
                     _itemChip(),
-                    _rangeChip('الكل', 0),
-                    _rangeChip('الشهر ده', 1),
-                    _rangeChip('آخر 3 شهور', 2),
                     _rangeChipPick(),
                   ],
                 ),
@@ -538,7 +553,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                 size: 14, color: on ? palette.accent : palette.muted),
             const SizedBox(width: 4),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 210),
+              constraints: const BoxConstraints(maxWidth: 150),
               child: Text(
                 on ? _item!.name : 'الصنف',
                 maxLines: 1,
@@ -555,31 +570,6 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
     );
   }
 
-  Widget _rangeChip(String label, int value) {
-    final palette = kPalette;
-    final on = _range == value;
-    return InkWell(
-      onTap: () => setState(() {
-        _range = value;
-        _from = null;
-        _to = null;
-      }),
-      borderRadius: BorderRadius.circular(Radii.pill),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: on ? palette.tint : palette.surface,
-          borderRadius: BorderRadius.circular(Radii.pill),
-          border: Border.all(color: on ? palette.accent : palette.line),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: on ? palette.accent : palette.muted)),
-      ),
-    );
-  }
 
 
   /// `15/12` for the row, the year only when it is not this one.

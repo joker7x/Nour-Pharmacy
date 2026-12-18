@@ -2,26 +2,50 @@ import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
 
-/// Picks the two ends of a period in one small sheet: من and إلى, each one a
-/// single date picker. Flutter's own range picker overflows a 392 wide phone
-/// in Arabic, and a sideways-scrolling bar is worse than a sheet, so the
-/// shop's own two dates are asked for here.
-Future<DateTimeRange?> pickShopRange(
+/// A period: either one of the named presets, or two dates he picked.
+class ShopRange {
+  const ShopRange.preset(this.preset)
+      : from = null,
+        to = null;
+
+  const ShopRange.dates(this.from, this.to) : preset = null;
+
+  /// 0 الكل، 1 الشهر ده، 2 آخر 3 شهور.
+  final int? preset;
+  final DateTime? from;
+  final DateTime? to;
+}
+
+/// Picks the period in one small sheet: the presets he uses, or من and إلى,
+/// each one a single date picker. Flutter's own range picker overflows a 392
+/// wide phone in Arabic, and a chip row that wraps or scrolls sideways reads
+/// as a broken bar, so one chip carries the whole period and this sheet asks
+/// for it.
+Future<ShopRange?> pickShopRange(
   BuildContext context, {
   DateTime? from,
   DateTime? to,
+  List<String>? presets,
+  int? preset,
 }) {
-  return showDialog<DateTimeRange>(
+  return showDialog<ShopRange>(
     context: context,
-    builder: (dialogContext) => _RangeSheet(from: from, to: to),
+    builder: (dialogContext) => _RangeSheet(
+      from: from,
+      to: to,
+      presets: presets,
+      preset: preset,
+    ),
   );
 }
 
 class _RangeSheet extends StatefulWidget {
-  const _RangeSheet({this.from, this.to});
+  const _RangeSheet({this.from, this.to, this.presets, this.preset});
 
   final DateTime? from;
   final DateTime? to;
+  final List<String>? presets;
+  final int? preset;
 
   @override
   State<_RangeSheet> createState() => _RangeSheetState();
@@ -77,6 +101,18 @@ class _RangeSheetState extends State<_RangeSheet> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (widget.presets != null) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              children: [
+                for (var i = 0; i < widget.presets!.length; i++)
+                  _presetChip(widget.presets![i], i),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
           _row('من', _label(_from, 'اختار البداية'), () => _pick(true)),
           const SizedBox(height: 6),
           _row('إلى', _label(_to, 'اختار النهاية'), () => _pick(false)),
@@ -90,9 +126,8 @@ class _RangeSheetState extends State<_RangeSheet> {
         ),
         TextButton(
           onPressed: ready
-              ? () => Navigator.of(context).pop(
-                    DateTimeRange(start: _from!, end: _to!),
-                  )
+              ? () => Navigator.of(context)
+                  .pop(ShopRange.dates(_from!, _to!))
               : null,
           child: Text('تم',
               style: TextStyle(
@@ -100,6 +135,28 @@ class _RangeSheetState extends State<_RangeSheet> {
                   color: ready ? palette.accent : palette.muted)),
         ),
       ],
+    );
+  }
+
+  Widget _presetChip(String label, int value) {
+    final palette = kPalette;
+    final on = widget.preset == value && _from == null && _to == null;
+    return InkWell(
+      onTap: () => Navigator.of(context).pop(ShopRange.preset(value)),
+      borderRadius: BorderRadius.circular(Radii.pill),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: on ? palette.tint : palette.surface,
+          borderRadius: BorderRadius.circular(Radii.pill),
+          border: Border.all(color: on ? palette.accent : palette.line),
+        ),
+        child: Text(label,
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: on ? palette.accent : palette.muted)),
+      ),
     );
   }
 

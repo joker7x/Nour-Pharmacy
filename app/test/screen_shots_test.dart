@@ -12,6 +12,7 @@ import 'package:pharmacy_app/features/more/shift_screen.dart';
 import 'package:pharmacy_app/features/more/shortages_screen.dart';
 import 'package:pharmacy_app/features/purchase/purchase_archive_screen.dart';
 import 'package:pharmacy_app/features/purchase/purchase_controller.dart';
+import 'package:pharmacy_app/features/receipt/receipt_screen.dart';
 import 'package:pharmacy_app/features/sale/sale_controller.dart';
 import 'package:pharmacy_app/features/sale/sale_screen.dart';
 import 'package:pharmacy_app/features/purchase/purchase_screen.dart';
@@ -124,6 +125,21 @@ void main() {
       matchesGoldenFile('screens/$name.png'),
     );
   }
+
+  testWidgets('receipt with print, share and picture', (tester) async {
+    final store = designStore();
+    late PosTicket ticket;
+    await mount(tester, const SizedBox(), store: store, prepare: (container) async {
+      final items = await container.read(storeProvider).allItems();
+      final c = container.read(saleControllerProvider.notifier);
+      c.addItem(items[0], packs: 2);
+      c.addItem(items[1]);
+      final saved = await c.save(shiftId: 1, cashier: 'محمد');
+      ticket = saved!;
+    });
+    await mount(tester, ReceiptScreen(ticket: ticket), store: store);
+    await shot(tester, 'new-receipt');
+  });
 
   testWidgets('purchase archive with an item picked', (tester) async {
     final store = designStore();

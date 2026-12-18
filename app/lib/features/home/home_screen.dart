@@ -40,10 +40,20 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   late Future<_DaySummary> _summary;
 
+  /// The shop's own name, the one he typed in الإعدادات.
+  String _shop = 'صيدلية النور';
+
   @override
   void initState() {
     super.initState();
     _summary = _load();
+    _loadShopName();
+  }
+
+  Future<void> _loadShopName() async {
+    final values = await ref.read(storeProvider).appSettings();
+    if (!mounted) return;
+    setState(() => _shop = values['shop_name'] ?? 'صيدلية النور');
   }
 
   Future<_DaySummary> _load() async {
@@ -86,13 +96,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   child: Row(
                     children: [
-                      Icon(Icons.notifications_none,
-                          size: 22, color: palette.ink),
                       const Spacer(),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('صيدلية النور · وردية #1',
+                          Text('$_shop · وردية #1',
                               style: TextStyle(
                                   fontSize: 12, color: palette.muted)),
                           Text(
