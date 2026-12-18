@@ -541,12 +541,11 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
     final palette = kPalette;
     final discount = widget.input.discount;
     final on = discount != null && discount.isNotEmpty;
-    final unit = (discount?.perBox ?? true) ? 'علبة' : 'سطر';
     final label = !on
         ? 'خصم'
         : discount.isPercent
-            ? '${discount.plain}% / $unit'
-            : '${discount.plain} / $unit';
+            ? 'خصم ${discount.plain}%'
+            : 'خصم ${discount.plain}';
     return Flexible(
       child: InkWell(
         onTap: _openDiscount,
@@ -961,7 +960,6 @@ class _LineDiscountSheet extends ConsumerStatefulWidget {
 class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
   late final TextEditingController _value;
   late bool _isPercent;
-  late bool _perBox;
 
   @override
   void initState() {
@@ -971,7 +969,6 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
         text: current == null || current.isEmpty ? '' : current.plain);
     // A percent is the default: that is how the suppliers' invoices read.
     _isPercent = current?.isPercent ?? true;
-    _perBox = current?.perBox ?? true;
     _value.addListener(() => setState(() {}));
   }
 
@@ -990,8 +987,9 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
     if (text.isEmpty) return null;
     final amount = Money.tryParse(text);
     if (amount == null || amount.piasters <= 0) return null;
-    return LineDiscount(
-        cents: amount.piasters, isPercent: _isPercent, perBox: _perBox);
+    // Always on the box. A stored per-line discount still loads and still
+    // counts; the screen just no longer offers it.
+    return LineDiscount(cents: amount.piasters, isPercent: _isPercent);
   }
 
   PurchaseLine get _line => PurchaseLine.price(
@@ -1068,18 +1066,11 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
                 ],
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Text('الخصم على',
-                      style: TextStyle(fontSize: 12, color: palette.muted)),
-                  const Spacer(),
-                  Segmented(
-                    labels: const ['العلبة', 'السطر'],
-                    value: _perBox ? 0 : 1,
-                    onChanged: (value) => setState(() => _perBox = value == 0),
-                  ),
-                ],
-              ),
+              // The discount is always on the box: that is how every one of his
+              // invoices reads. A lump sum on the whole invoice lives in the
+              // footer, not on a line.
+              Text('الخصم على العلبة',
+                  style: TextStyle(fontSize: 11.5, color: palette.muted)),
               const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),

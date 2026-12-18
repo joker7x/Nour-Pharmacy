@@ -66,7 +66,7 @@ void main() {
     }
   });
 
-  test('a percent off the whole line is still available', () {
+  test('a per-line discount saved by an older build still counts', () {
     final line = PurchaseLine.price(
       id: 'l',
       item: item('100.00'),
