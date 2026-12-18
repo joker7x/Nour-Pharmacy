@@ -25,7 +25,7 @@ Future<Uint8List> labelPdf({
       marginAll: 1.5 * PdfPageFormat.mm);
   final expiry = _expiry(item.expiryDate);
   final name = item.parts > 1
-      ? '${item.name} · ${kStrips.of(item.parts)}'
+      ? '${item.name} · ${partsInBox(item.parts, form: item.form)}'
       : item.name;
 
   for (var i = 0; i < copies; i++) {

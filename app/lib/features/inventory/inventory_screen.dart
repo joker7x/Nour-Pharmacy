@@ -5,6 +5,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
+import '../../data/stock_value.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav.dart';
@@ -119,11 +120,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     item.stockPacks > 0 &&
                     daysToExpiry(item.expiryDate, now) <= 90)
                 .length;
-            final value = all.fold(
-                Money.zero,
-                (Money sum, Item item) =>
-                    sum + item.salesPrice.times(item.stockPacks));
             final rows = _view(all);
+            // The figures follow the rows on screen, so they always tie to
+            // what he is looking at.
+            final value = stockValue(rows);
+            final cost = stockValue(rows, atCost: true);
             final sections = <String>[];
             for (final name in kSectionOrder) {
               if (all.any((item) => item.category == name)) sections.add(name);
@@ -156,10 +157,12 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(
-                              '${kItems.of(all.length)} · قيمة ${value.grouped}',
+                          Text('${kItems.of(rows.length)} · بيع ${value.grouped}',
                               style: TextStyle(
-                                  fontSize: 12, color: palette.muted)),
+                                  fontSize: 11.5, color: palette.muted)),
+                          Text('تكلفة ${cost.grouped}',
+                              style: TextStyle(
+                                  fontSize: 11.5, color: palette.muted)),
                           Text('مخزون الصيدلية',
                               style: TextStyle(
                                   fontSize: 20,

@@ -98,7 +98,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
     final caption = [
       'حد الطلب ${_item.minStockAlert}',
       if (expiry.isNotEmpty) 'صلاحية $expiry',
-      if (parts > 1) '${kStrips.of(parts)} للعلبة',
+      if (parts > 1) partsInBox(parts, form: _item.form),
     ].join(' · ');
 
     return SubPage(

@@ -47,3 +47,19 @@ const Counted kSuppliers = Counted(one: 'مورد', two: 'موردين', many: '
 const Counted kCustomers = Counted(one: 'عميل', two: 'عميلين', many: 'عملاء');
 const Counted kDays = Counted(one: 'يوم', two: 'يومين', many: 'أيام');
 const Counted kStrips = Counted(one: 'شريط', two: 'شريطين', many: 'شرائط');
+
+/// What is inside one box, in his words: «العلبة شريطين», «العلبة 3 شرائط»,
+/// «العلبة 6 أمبولات». The number leads, the unit follows it, the unit is
+/// plural from three to ten and singular otherwise.
+String partsInBox(int parts, {String? form}) {
+  final fluid = form != null &&
+      const ['Injection', 'Ampoule', 'Vial', 'Drops', 'Eye drops']
+          .contains(form);
+  final one = fluid ? 'أمبولة' : 'شريط';
+  final two = fluid ? 'أمبولتين' : 'شريطين';
+  final many = fluid ? 'أمبولات' : 'شرائط';
+  if (parts <= 1) return 'العلبة $one';
+  if (parts == 2) return 'العلبة $two';
+  if (parts <= 10) return 'العلبة $parts $many';
+  return 'العلبة $parts $one';
+}

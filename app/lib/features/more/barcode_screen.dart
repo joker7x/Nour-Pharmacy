@@ -193,7 +193,7 @@ class _BarcodeScreenState extends ConsumerState<BarcodeScreen> {
                   const SizedBox(height: 4),
                   Text(
                     item.parts > 1
-                        ? '${item.name} · ${kStrips.of(item.parts)}'
+                        ? '${item.name} · ${partsInBox(item.parts, form: item.form)}'
                         : item.name,
                     textAlign: TextAlign.center,
                     style: TextStyle(
