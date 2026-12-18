@@ -1,75 +1,179 @@
 import 'package:pharma_core/pharma_core.dart';
 
-/// Puts the demo shelf in an empty database so the app has something to sell.
-/// Runs only when the database has no items, never over real data.
+/// The demo shelf for the browser test build and a brand-new install: twenty
+/// items from the shop's own list, five suppliers, and a day of tickets so
+/// every screen has something real to show. It only runs on an empty store,
+/// never over real data.
 Future<void> seedIfEmpty(PharmacyStore store) async {
   final existing = await store.allItems();
   if (existing.isNotEmpty) return;
 
-  final shelf = <Item>[
-    Item(
-      id: 1,
-      itemCode: '100001',
-      name: 'أوجمنتين 1 جم',
-      commercialName: 'Augmentin 1g',
-      category: 'مضاد حيوي',
-      parts: 10,
-      salesPrice: Money.parse('87.50'),
-      costPrice: Money.parse('62.00'),
-      stockPacks: 12,
-      minStockAlert: 5,
-      expiryDate: '2027-09-30',
-    ),
-    Item(
-      id: 2,
-      itemCode: '100002',
-      name: 'كتافلام 50 مجم',
-      commercialName: 'Cataflam 50mg',
-      category: 'مسكن',
-      parts: 10,
-      salesPrice: Money.parse('24.00'),
-      costPrice: Money.parse('17.40'),
-      stockPacks: 20,
-      minStockAlert: 8,
-      expiryDate: '2027-03-31',
-    ),
-    Item(
-      id: 3,
-      itemCode: '100003',
-      name: 'فولتارين إيمولجيل',
-      commercialName: 'Voltaren Emulgel',
-      category: 'موضعي',
-      parts: 10,
-      salesPrice: Money.parse('46.00'),
-      costPrice: Money.parse('34.00'),
-      stockPacks: 8,
-      minStockAlert: 4,
-      expiryDate: '2027-02-28',
-    ),
-    Item(
-      id: 4,
-      itemCode: '100004',
-      name: 'سيتال 500 مجم',
-      commercialName: 'Cetal 500mg',
-      category: 'مسكن',
-      parts: 10,
-      salesPrice: Money.parse('12.50'),
-      costPrice: Money.parse('8.50'),
-      stockPacks: 30,
-      minStockAlert: 10,
-      expiryDate: '2027-01-31',
-    ),
+  // name, cost, public, packs on shelf, order limit, expiry
+  const rows = <(String, String, String, int, int, String)>[
+    ('أوجمنتين 1 جم', '62.00', '87.50', 24, 10, '2027-09-30'),
+    ('كتافلام 50 مجم', '17.50', '24.00', 18, 20, '2027-03-31'),
+    ('فولتارين إيمولجيل', '33.00', '46.00', 9, 10, '2027-02-28'),
+    ('سيتال 500 مجم', '8.50', '12.50', 31, 26, '2026-12-31'),
+    ('زوركال 10 مجم', '14.00', '19.50', 0, 6, '2027-06-30'),
+    ('أموكسيسيلين 500 مجم', '21.00', '29.00', 5, 15, '2027-03-05'),
+    ('كونجستال', '11.00', '16.00', 4, 12, '2027-01-15'),
+    ('بروفين 400 مجم', '9.00', '13.50', 2, 8, '2027-01-28'),
+    ('أوميبرازول 20 مجم', '18.00', '25.00', 3, 10, '2027-05-31'),
+    ('كلاريتين 10 مجم', '12.00', '17.50', 7, 15, '2027-04-30'),
+    ('نيوروتون 800', '95.00', '120.00', 6, 4, '2027-08-31'),
+    ('أوميجا 3', '48.00', '65.00', 10, 5, '2027-07-31'),
+    ('فيتامين د 5000', '42.00', '60.00', 8, 5, '2027-10-31'),
+    ('شراب حديد', '55.00', '85.00', 5, 4, '2027-02-10'),
+    ('لوسيون كالاميل', '30.00', '45.00', 9, 5, '2027-11-30'),
+    ('بيتادين مرهم', '20.00', '30.00', 12, 6, '2027-12-31'),
+    ('بنادول اكسترا', '15.00', '22.00', 40, 20, '2028-01-31'),
+    ('ديكلوفيناك جل', '26.00', '38.00', 11, 8, '2027-09-30'),
+    ('فيتامين سي فوار', '19.00', '28.00', 22, 12, '2027-05-31'),
+    ('مضاد حيوي شراب', '24.00', '34.00', 3, 10, '2027-01-05'),
   ];
-  for (final item in shelf) {
-    await store.upsertItem(item);
+
+  var id = 1;
+  for (final row in rows) {
+    await store.upsertItem(Item(
+      id: id,
+      itemCode: '1000${id.toString().padLeft(2, '0')}',
+      name: row.$1,
+      parts: 10,
+      salesPrice: Money.parse(row.$3),
+      costPrice: Money.parse(row.$2),
+      stockPacks: row.$4,
+      minStockAlert: row.$5,
+      expiryDate: row.$6,
+    ));
+    id++;
   }
 
-  await store.upsertVendor(const Vendor(
-    id: 1,
-    name: 'مكتب فارماكان',
-    shortname: 'فارماكان',
-    telephone: '01000000000',
-    minimumOrder: Money(150000),
-    paymentTermsDays: 30,
-  ));
+  const suppliers = <(String, String)>[
+    ('ابن سينا للتوزيع', '0223456789'),
+    ('النهدي للتوزيع', '0227654321'),
+    ('المتحدة للأدوية', '0233445566'),
+    ('فارما أوفرسيز', '0234556677'),
+    ('الشفاء', '0222334455'),
+  ];
+  var vendorId = 1;
+  for (final supplier in suppliers) {
+    await store.upsertVendor(Vendor(
+      id: vendorId,
+      name: supplier.$1,
+      shortname: supplier.$1.split(' ').first,
+      telephone: supplier.$2,
+      minimumOrder: const Money(150000),
+      paymentTermsDays: 30,
+    ));
+    vendorId++;
+  }
+
+  final items = await store.allItems();
+  final now = DateTime.now();
+  String day(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+  Future<void> sell({
+    required String id,
+    required String time,
+    required DateTime date,
+    required List<(int, int)> lines,
+    String? name,
+    String? phone,
+  }) async {
+    final priced = <SaleLine>[];
+    for (final line in lines) {
+      priced.add(SaleLine.price(
+        id: '$id-${line.$1}',
+        item: items.firstWhere((item) => item.id == line.$1),
+        packs: line.$2,
+      ));
+    }
+    final subtotal = priced.fold(
+        Money.zero, (Money sum, SaleLine line) => sum + line.lineTotal);
+    await store.insertTicketIfAbsent(PosTicket(
+      id: id,
+      ticketNumber: id,
+      type: 'cash',
+      date: day(date),
+      time: time,
+      createdAt: day(date),
+      shiftId: 1,
+      cashierName: 'محمد',
+      lines: priced,
+      subtotal: subtotal,
+      discount: Money.zero,
+      grandTotal: subtotal,
+      paidAmount: subtotal,
+      changeAmount: Money.zero,
+      paymentMethod: 'cash',
+      status: 'completed',
+      customerName: name,
+      customerPhone: phone,
+    ));
+  }
+
+  await sell(
+    id: 's1',
+    time: '09:12',
+    date: now,
+    name: 'أحمد سعيد',
+    phone: '0100 123 4567',
+    lines: [(1, 2), (4, 1)],
+  );
+  await sell(
+    id: 's2',
+    time: '10:40',
+    date: now,
+    name: 'منى فتحي',
+    phone: '0111 884 2019',
+    lines: [(17, 3), (3, 1)],
+  );
+  await sell(
+    id: 's3',
+    time: '11:25',
+    date: now,
+    name: 'أحمد سعيد',
+    phone: '0100 123 4567',
+    lines: [(18, 2)],
+  );
+  await sell(
+    id: 's4',
+    time: '13:05',
+    date: now,
+    name: 'كريم عبد الله',
+    phone: '0122 771 5540',
+    lines: [(2, 2), (10, 1)],
+  );
+  await sell(
+    id: 's5',
+    time: '14:20',
+    date: now,
+    name: 'سارة حسن',
+    phone: '0106 339 8120',
+    lines: [(19, 1), (16, 2)],
+  );
+  await sell(
+    id: 's6',
+    time: '16:02',
+    date: now,
+    lines: [(5, 1), (9, 1)],
+  );
+  // Older tickets, so الأصناف الواقفة and العملاء have history.
+  await sell(
+    id: 's7',
+    time: '12:10',
+    date: now.subtract(const Duration(days: 100)),
+    name: 'كريم عبد الله',
+    phone: '0122 771 5540',
+    lines: [(1, 1), (4, 2)],
+  );
+  await sell(
+    id: 's8',
+    time: '17:45',
+    date: now.subtract(const Duration(days: 95)),
+    name: 'نهى سمير',
+    phone: '0109 552 6671',
+    lines: [(17, 2)],
+  );
 }
