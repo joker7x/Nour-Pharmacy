@@ -113,6 +113,23 @@ Future<void> seedIfEmpty(PharmacyStore store) async {
     ));
   }
 
+  // Two of the counter's regulars saved by hand, so العملاء shows a record a
+  // ticket did not have to create.
+  await store.upsertCustomer(Customer(
+    id: 1,
+    name: 'أحمد سعيد',
+    phone: '0100 123 4567',
+    note: 'بياخد الدوا الشهري',
+    createdAt: day(now.subtract(const Duration(days: 140))),
+  ));
+  await store.upsertCustomer(Customer(
+    id: 2,
+    name: 'منى فتحي',
+    phone: '0111 884 2019',
+    note: 'حساسية من البنسلين',
+    createdAt: day(now.subtract(const Duration(days: 90))),
+  ));
+
   await sell(
     id: 's1',
     time: '09:12',

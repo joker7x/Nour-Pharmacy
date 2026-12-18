@@ -196,6 +196,22 @@ Future<void> seedHistory(ProviderContainer container) async {
     phone: '0122 771 5540',
     lines: [SaleLine.price(id: '3a', item: items[0], packs: 1)],
   ));
+  // Two regulars saved by hand, so العملاء shows a record a ticket did not
+  // have to create.
+  await store.upsertCustomer(Customer(
+    id: 1,
+    name: 'أحمد سعيد',
+    phone: '0100 123 4567',
+    note: 'بياخد الدوا الشهري',
+    createdAt: key(now.subtract(const Duration(days: 140))),
+  ));
+  await store.upsertCustomer(Customer(
+    id: 2,
+    name: 'منى فتحي',
+    phone: '0111 884 2019',
+    note: 'حساسية من البنسلين',
+    createdAt: key(now.subtract(const Duration(days: 60))),
+  ));
 }
 
 void main() {

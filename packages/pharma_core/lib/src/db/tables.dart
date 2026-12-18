@@ -275,3 +275,19 @@ class SyncMeta extends Table {
   @override
   Set<Column> get primaryKey => {key};
 }
+
+
+/// `customers` — the people who buy here, saved once so a name can be picked
+/// instead of retyped. No balances: the counter is cash only.
+@DataClassName('CustomerRow')
+class Customers extends Table {
+  IntColumn get id => integer()();
+  TextColumn get name => text()();
+  TextColumn get phone => text().withDefault(const Constant(''))();
+  TextColumn get note => text().nullable()();
+  TextColumn get createdAt => text().named('created_at').withDefault(const Constant(''))();
+  IntColumn get rev => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

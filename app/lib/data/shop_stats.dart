@@ -14,6 +14,7 @@ class ShopStats {
     required this.expiring,
     required this.dead,
     required this.customers,
+    required this.savedCustomers,
     required this.drawer,
     required this.profit,
     required this.sales,
@@ -30,6 +31,7 @@ class ShopStats {
   final int expiring;
   final int dead;
   final int customers;
+  final List<Customer> savedCustomers;
   final Money drawer;
   final Money profit;
   final Money sales;
@@ -44,6 +46,7 @@ class ShopStats {
     final at = now ?? DateTime.now();
     final items = await store.allItems();
     final vendors = await store.vendors();
+    final saved = await store.customers();
     final from = at.subtract(const Duration(days: 120));
     final tickets = await store.ticketsBetween(todayKey(from), todayKey(at));
     final todayTickets = await store.ticketsForDate(todayKey(at));
@@ -77,13 +80,7 @@ class ShopStats {
       return seen == null || at.difference(seen).inDays >= 90;
     }).length;
 
-    final people = <String>{};
-    for (final ticket in tickets) {
-      final phone = ticket.customerPhone?.trim() ?? '';
-      final name = ticket.customerName?.trim() ?? '';
-      if (phone.isNotEmpty) people.add(phone);
-      if (phone.isEmpty && name.isNotEmpty) people.add(name);
-    }
+    final people = mergeCustomers(tickets, saved);
 
     final shift = todayTickets.fold(1, (int max, PosTicket t) {
       return t.shiftId > max ? t.shiftId : max;
@@ -97,6 +94,7 @@ class ShopStats {
       expiring: expiring,
       dead: dead,
       customers: people.length,
+      savedCustomers: saved,
       drawer: totals.net - expenses,
       profit: totals.profit,
       sales: totals.net,
@@ -131,20 +129,32 @@ class ShopStats {
     return rows;
   }
 
-  /// Every customer the counter has a ticket for, with what they spent.
-  List<({String name, String phone, Money total, DateTime? last, int visits})>
-      customerRows() {
-    final byKey = <String, ({String name, String phone, Money total, DateTime? last, int visits})>{};
+  /// The people who buy here: every customer with a ticket in the window,
+  /// merged with the ones saved by hand so a name is picked, not retyped. A
+  /// saved record wins on the name and phone it carries; a person only known
+  /// from tickets still shows, with their id left null until they are saved.
+  List<CustomerRowView> customerRows() => mergeCustomers(tickets, savedCustomers);
+
+  /// Same merge, without building a ShopStats first, so the count in the
+  /// header and the rows under it can never disagree.
+  static List<CustomerRowView> mergeCustomers(
+      List<PosTicket> tickets, List<Customer> saved) {
+    String keyOf(String phone, String name) {
+      final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+      return digits.isNotEmpty ? 'p:$digits' : 'n:${name.trim()}';
+    }
+
+    final byKey = <String, CustomerRowView>{};
     for (final ticket in tickets) {
       if (ticket.status != 'completed') continue;
       final phone = ticket.customerPhone?.trim() ?? '';
       final name = ticket.customerName?.trim() ?? '';
       if (phone.isEmpty && name.isEmpty) continue;
-      final key = phone.isNotEmpty ? phone : name;
+      final key = keyOf(phone, name);
       final when = DateTime.tryParse(ticket.date);
       final row = byKey[key];
       if (row == null) {
-        byKey[key] = (
+        byKey[key] = CustomerRowView(
           name: name.isEmpty ? phone : name,
           phone: phone,
           total: ticket.grandTotal,
@@ -152,19 +162,63 @@ class ShopStats {
           visits: 1,
         );
       } else {
-        byKey[key] = (
+        final newer = row.last == null || (when != null && when.isAfter(row.last!));
+        byKey[key] = CustomerRowView(
+          id: row.id,
           name: row.name,
           phone: row.phone,
+          note: row.note,
           total: row.total + ticket.grandTotal,
-          last: (row.last == null || (when != null && when.isAfter(row.last!)))
-              ? when
-              : row.last,
+          last: newer ? when : row.last,
           visits: row.visits + 1,
         );
       }
     }
+    for (final customer in saved) {
+      final key = keyOf(customer.phone, customer.name);
+      final row = byKey[key];
+      byKey[key] = CustomerRowView(
+        id: customer.id,
+        name: customer.name,
+        phone: customer.phone.isEmpty ? (row?.phone ?? '') : customer.phone,
+        note: customer.note,
+        total: row?.total ?? Money.zero,
+        last: row?.last,
+        visits: row?.visits ?? 0,
+      );
+    }
     final rows = byKey.values.toList()
-      ..sort((a, b) => b.total.piasters.compareTo(a.total.piasters));
+      ..sort((a, b) {
+        final byTotal = b.total.piasters.compareTo(a.total.piasters);
+        if (byTotal != 0) return byTotal;
+        return a.name.compareTo(b.name);
+      });
     return rows;
   }
+}
+
+/// One person in العملاء: the saved record when there is one, carrying what
+/// the counter sold them. No balance: the counter is cash only.
+class CustomerRowView {
+  const CustomerRowView({
+    this.id,
+    required this.name,
+    this.phone = '',
+    this.note,
+    required this.total,
+    this.last,
+    this.visits = 0,
+  });
+
+  /// The saved customer's id, or null when the person is only known from
+  /// tickets and has not been saved yet.
+  final int? id;
+  final String name;
+  final String phone;
+  final String? note;
+  final Money total;
+  final DateTime? last;
+  final int visits;
+
+  bool get saved => id != null;
 }

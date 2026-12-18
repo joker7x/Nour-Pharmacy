@@ -1,3 +1,4 @@
+import '../models/customer.dart';
 import '../models/expense.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
@@ -24,6 +25,7 @@ class MemoryPharmacyStore implements PharmacyStore {
 
   final Map<int, Item> _items = {};
   final Map<int, Vendor> _vendors = {};
+  final Map<int, Customer> _customers = {};
   final Map<String, PosTicket> _tickets = {};
   final Map<String, PurchaseInvoice> _purchases = {};
   final Map<String, StockMovement> _movements = {};
@@ -64,6 +66,17 @@ class MemoryPharmacyStore implements PharmacyStore {
   Future<void> upsertItem(Item item) async {
     _items[item.id] = item;
   }
+
+  @override
+  Future<List<Customer>> customers() async => _customers.values.toList();
+
+  @override
+  Future<void> upsertCustomer(Customer customer) async {
+    _customers[customer.id] = customer;
+  }
+
+  @override
+  Future<Customer?> customerById(int id) async => _customers[id];
 
   @override
   Future<Vendor?> vendorById(int id) async => _vendors[id];

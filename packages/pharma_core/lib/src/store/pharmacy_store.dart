@@ -1,3 +1,4 @@
+import '../models/customer.dart';
 import '../models/expense.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
@@ -18,6 +19,10 @@ abstract class PharmacyStore {
   Future<List<Item>> searchItems(String query, {int limit = 20});
   Future<List<Item>> allItems();
   Future<void> upsertItem(Item item);
+
+  Future<List<Customer>> customers();
+  Future<void> upsertCustomer(Customer customer);
+  Future<Customer?> customerById(int id);
 
   Future<Vendor?> vendorById(int id);
   Future<List<Vendor>> vendors();

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../db/database.dart' hide StockMovement;
+import '../models/customer.dart';
 import '../models/expense.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
@@ -128,6 +129,44 @@ class DriftPharmacyStore implements PharmacyStore {
   Future<void> upsertItem(Item item) async {
     await db.into(db.items).insertOnConflictUpdate(_itemRow(item));
   }
+
+  // -------------------------------------------------------------- customers
+
+  @override
+  Future<List<Customer>> customers() async {
+    final rows = await (db.select(db.customers)
+          ..orderBy([(t) => OrderingTerm.asc(t.name)]))
+        .get();
+    return rows.map(_customer).toList();
+  }
+
+  @override
+  Future<void> upsertCustomer(Customer customer) async {
+    await db.into(db.customers).insertOnConflictUpdate(CustomersCompanion.insert(
+          id: Value(customer.id),
+          name: customer.name,
+          phone: Value(customer.phone),
+          note: Value(customer.note),
+          createdAt: Value(customer.createdAt),
+          rev: Value(customer.rev),
+        ));
+  }
+
+  @override
+  Future<Customer?> customerById(int id) async {
+    final row = await (db.select(db.customers)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    return row == null ? null : _customer(row);
+  }
+
+  Customer _customer(CustomerRow row) => Customer(
+        id: row.id,
+        name: row.name,
+        phone: row.phone,
+        note: row.note,
+        createdAt: row.createdAt,
+        rev: row.rev,
+      );
 
   // ---------------------------------------------------------------- vendors
 

@@ -5,6 +5,7 @@
 library;
 
 export 'src/ids.dart';
+export 'src/models/customer.dart';
 export 'src/models/expense.dart';
 export 'src/models/item.dart';
 export 'src/models/purchase.dart';

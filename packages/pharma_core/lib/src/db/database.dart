@@ -22,6 +22,7 @@ part 'database.g.dart';
   Expenses,
   SyncOutbox,
   SyncMeta,
+  Customers,
 ])
 class PharmacyDatabase extends _$PharmacyDatabase {
   PharmacyDatabase(super.e);
@@ -38,7 +39,7 @@ class PharmacyDatabase extends _$PharmacyDatabase {
       PharmacyDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -47,6 +48,7 @@ class PharmacyDatabase extends _$PharmacyDatabase {
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) await m.createTable(expenses);
+          if (from < 4) await m.createTable(customers);
           if (from < 3) {
             await m.addColumn(shifts, shifts.date);
             await m.addColumn(shifts, shifts.totalReturns);
