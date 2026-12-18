@@ -347,7 +347,8 @@ void main() {
 
     // Five pounds off each box is fifty pounds off ten boxes, and the line is
     // the only place it lands.
-    await tester.tap(find.byIcon(Icons.percent).first);
+    // The chip reads «خصم» alone; tapping the word opens the sheet.
+    await tester.tap(find.text('خصم').first);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, '0'), '5');
     await tester.pumpAndSettle();

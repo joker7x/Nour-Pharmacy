@@ -229,7 +229,8 @@ void main() {
         c.update(0, (line) => line.copyWith(packs: 10));
       },
     );
-    await tester.tap(find.byIcon(Icons.percent).first);
+    // The chip carries the word alone now, no percent glyph.
+    await tester.tap(find.text('خصم').first);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, '0'), '5');
     await tester.pumpAndSettle();

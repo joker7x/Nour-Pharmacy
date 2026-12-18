@@ -548,9 +548,7 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.percent,
-                  size: 13, color: on ? palette.accent : palette.muted),
-              const SizedBox(width: 3),
+              // No percent glyph here: the chip reads «خصم» and nothing else.
               Flexible(
                 child: Text(
                   label,
