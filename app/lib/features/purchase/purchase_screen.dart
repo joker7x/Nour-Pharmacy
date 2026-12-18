@@ -1025,40 +1025,39 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  TextButton(
-                    onPressed: () {
-                      ref.read(purchaseControllerProvider.notifier).update(
+              const SizedBox(height: 10),
+              // The quiet way out first, then the full-width action at the
+              // bottom of the sheet, the way every other sheet in the app
+              // closes.
+              Center(
+                child: TextButton(
+                  onPressed: () {
+                    ref.read(purchaseControllerProvider.notifier).update(
+                        widget.index,
+                        (current) => current.copyWith(clearDiscount: true));
+                    Navigator.of(context).pop();
+                  },
+                  child: Text('مسح الخصم',
+                      style: TextStyle(color: palette.onHot)),
+                ),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: FilledButton(
+                  onPressed: () {
+                    final typed = _typed;
+                    ref.read(purchaseControllerProvider.notifier).update(
                           widget.index,
-                          (current) => current.copyWith(clearDiscount: true));
-                      Navigator.of(context).pop();
-                    },
-                    child: Text('مسح الخصم',
-                        style: TextStyle(color: palette.onHot)),
-                  ),
-                  const Spacer(),
-                  // A fixed box: the filled-button theme asks for an infinite
-                  // minimum width, which only a tight box tames.
-                  SizedBox(
-                    width: 96,
-                    height: 46,
-                    child: FilledButton(
-                      onPressed: () {
-                        final typed = _typed;
-                        ref.read(purchaseControllerProvider.notifier).update(
-                              widget.index,
-                              (current) => typed == null
-                                  ? current.copyWith(clearDiscount: true)
-                                  : current.copyWith(discount: typed),
-                            );
-                        Navigator.of(context).pop();
-                      },
-                      child: const Text('تم'),
-                    ),
-                  ),
-                ],
+                          (current) => typed == null
+                              ? current.copyWith(clearDiscount: true)
+                              : current.copyWith(discount: typed),
+                        );
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text('تم'),
+                ),
               ),
             ],
           ),

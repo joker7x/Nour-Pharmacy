@@ -200,6 +200,21 @@ void main() {
         paymentMethod: 'cash',
         status: 'completed',
       ));
+      // The same expenses the shift shot carries, so the two screens agree.
+      await store.insertExpenseIfAbsent(Expense(
+        id: 'e1',
+        date: todayKey(DateTime.now()),
+        time: '12:00',
+        amount: Money.parse('1500.00'),
+        kind: 'طلبية',
+      ));
+      await store.insertExpenseIfAbsent(Expense(
+        id: 'e2',
+        date: todayKey(DateTime.now()),
+        time: '13:00',
+        amount: Money.parse('1800.00'),
+        kind: 'إيجار',
+      ));
       await mount(tester, const ReportsScreen(), store: store);
       if (period != 'اليوم') {
         await tester.tap(find.text(period));

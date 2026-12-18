@@ -108,4 +108,32 @@ void main() {
     expect(find.text('177.50'), findsWidgets);
     expect(find.text('207.50'), findsNothing);
   });
+
+  testWidgets('the expenses he types into the shift reach the report',
+      (tester) async {
+    final store = MemoryPharmacyStore(items: [shelfItem]);
+    await store.insertTicketIfAbsent(ticket('t-today', 0, '573.50'));
+    final today = todayKey(DateTime.now());
+    await store.insertExpenseIfAbsent(Expense(
+      id: 'e1',
+      date: today,
+      time: '12:00',
+      amount: Money.parse('1500.00'),
+      kind: 'طلبية',
+    ));
+    await store.insertExpenseIfAbsent(Expense(
+      id: 'e2',
+      date: today,
+      time: '13:00',
+      amount: Money.parse('1800.00'),
+      kind: 'إيجار',
+    ));
+
+    await open(tester, store);
+
+    // مصاريف is the sum of the day's shift expenses, and the drawer is the
+    // sales minus them: the two screens cannot disagree about the same day.
+    expect(find.text('3,300.00'), findsWidgets);
+    expect(find.text('-2,726.50'), findsWidgets);
+  });
 }

@@ -46,6 +46,10 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
 
   String get _dayKey => todayKey(_day);
 
+  /// The date under the day's name, written the way he writes it: 18/12.
+  String get _dayShort =>
+      '${_day.day.toString().padLeft(2, '0')}/${_day.month.toString().padLeft(2, '0')}';
+
   Future<List<ShortageNote>> _loadNotes() =>
       ref.read(storeProvider).shortageNotesBetween(_dayKey, _dayKey);
 
@@ -146,7 +150,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                             color: palette.ink)),
-                    Text(_dayKey,
+                    Text(_dayShort,
                         textDirection: TextDirection.ltr,
                         style:
                             TextStyle(fontSize: 11, color: palette.muted)),

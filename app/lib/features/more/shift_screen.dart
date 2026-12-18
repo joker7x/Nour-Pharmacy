@@ -278,7 +278,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
           _cashier.text = lastCashier;
         }
         if (closed != null && _counted.text.isEmpty) {
-          _counted.text = closed.counted.plain;
+          _counted.text = closed.counted.grouped;
         }
         final expenseTotal = _expenseTotal(expenses);
         // His model: what was in the drawer when the day opened, plus the
@@ -439,7 +439,8 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
               ListRow(
                 title: 'الفرق',
                 subtitle: 'المعدود − المتوقع',
-                value: difference.grouped,
+                // Before he counts, the difference is unknown, not zero.
+                value: counted == null ? '—' : difference.grouped,
               ),
             ],
           ),
