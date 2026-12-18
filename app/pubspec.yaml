@@ -1,7 +1,7 @@
 name: pharmacy_app
 description: Pharmacy counter app - sales, stock and supplier invoices.
 publish_to: none
-version: 0.3.0+17
+version: 0.3.1+18
 environment:
   sdk: ^3.6.0
 
@@ -21,8 +21,6 @@ dependencies:
     path: ../packages/pharma_core
   printing: ^5.15.1
   pdf: ^3.13.1
-  share_plus: ^13.3.1
-
 dev_dependencies:
   flutter_test:
     sdk: flutter

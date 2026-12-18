@@ -1,10 +1,7 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 import 'package:printing/printing.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
@@ -35,25 +32,13 @@ class ReceiptScreen extends StatelessWidget {
     );
   }
 
-  /// WhatsApp takes a picture, not a PDF, so the page is drawn and sent as a
-  /// PNG — the way he already sends receipts from the desktop app.
+  /// Sends the receipt through Android's own share sheet: the same page that
+  /// goes to the printer, so what he sends is what he hands over.
   Future<void> _share(BuildContext context) async {
     final bytes = await receiptPdf(ticket);
-    Uint8List? png;
-    await for (final page in Printing.raster(bytes, dpi: 220)) {
-      png = await page.toPng();
-      break;
-    }
-    if (png == null) return;
-    await Share.shareXFiles(
-      [
-        XFile.fromData(
-          png,
-          mimeType: 'image/png',
-          name: 'receipt-${ticket.ticketNumber}.png',
-        ),
-      ],
-      text: 'فاتورة #${ticket.ticketNumber} · ${ticket.grandTotal.grouped}',
+    await Printing.sharePdf(
+      bytes: bytes,
+      filename: 'receipt-${ticket.ticketNumber}.pdf',
     );
   }
 
