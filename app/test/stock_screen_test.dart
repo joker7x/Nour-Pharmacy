@@ -9,6 +9,7 @@ import 'package:pharma_core/pharma_core.dart';
 import 'package:pharmacy_app/data/providers.dart';
 import 'package:pharmacy_app/data/seed.dart';
 import 'package:pharmacy_app/features/inventory/inventory_screen.dart';
+import 'package:pharmacy_app/features/inventory/item_screen.dart';
 import 'package:pharmacy_app/theme/theme.dart';
 import 'package:pharmacy_app/theme/tokens.dart';
 
@@ -101,12 +102,29 @@ void main() {
     await shot(tester, 'stock-section');
   });
 
+  testWidgets('one item opened: parts, boxes and loose units', (tester) async {
+    final container = await mount(tester);
+    final items = await container.read(storeProvider).allItems();
+    final abimol =
+        items.firstWhere((item) => item.name.contains('ABIMOL 500MG 20TAB'));
+    await tester.pumpWidget(frame(ItemScreen(item: abimol), container));
+    await tester.pumpAndSettle();
+    await shot(tester, 'stock-item');
+  });
+
+  testWidgets('the whole catalog, behind الكل', (tester) async {
+    await mount(tester);
+    await tester.tap(find.text('فيه رصيد'));
+    await tester.pumpAndSettle();
+    await shot(tester, 'stock-all');
+  });
+
   testWidgets('filtered to a state', (tester) async {
     await mount(tester);
     await tester.tap(find.text('الحالة'));
     await tester.pumpAndSettle();
     await shot(tester, 'stock-state-sheet');
-    await tester.tap(find.text('راجع الجرعة').last);
+    await tester.tap(find.text('راجع عدد العلبة').last);
     await tester.pumpAndSettle();
     await shot(tester, 'stock-state');
   });

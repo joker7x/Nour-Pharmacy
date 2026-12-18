@@ -183,9 +183,10 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
             child: Row(
               children: [
                 _price('سعر الجمهور', _item.salesPrice.grouped),
-                _price('سعر الصيدلي', _item.costPrice.grouped),
-                _price('سعر الشريط',
-                    stripPriceOf(_item.salesPrice, parts).grouped),
+                // A cost of 0 in his catalog is unknown, not free, so it is
+                // not printed as a price.
+                _price('سعر الصيدلي',
+                    _item.costPrice.isZero ? 'مش معروف' : _item.costPrice.grouped),
               ],
             ),
           ),

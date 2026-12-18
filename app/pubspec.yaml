@@ -1,7 +1,7 @@
 name: pharmacy_app
 description: Pharmacy counter app - sales, stock and supplier invoices.
 publish_to: none
-version: 0.4.3+30
+version: 0.5.0+31
 environment:
   sdk: ^3.6.0
 
@@ -29,8 +29,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    # The shop's own stock list, 2,243 rows, loaded once on first run.
-    - assets/stock_v4.json
+    # His whole catalog, 14,183 rows, loaded once on first run.
+    - assets/catalog_v5.json
   fonts:
     - family: IBM Plex Sans Arabic
       fonts:

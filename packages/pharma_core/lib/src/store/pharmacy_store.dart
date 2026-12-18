@@ -25,6 +25,10 @@ abstract class PharmacyStore {
   /// one transaction beats 2,243 of them.
   Future<void> insertItems(List<Item> items);
 
+  /// Writes rows over the ones already saved under the same id, for a catalog
+  /// that supersedes what is on the shelf.
+  Future<void> replaceItems(List<Item> items);
+
   /// The shortages notebook, one page per day: every note written on a date
   /// in the range, oldest first.
   Future<List<ShortageNote>> shortageNotesBetween(String from, String to);

@@ -1,50 +1,30 @@
 import 'package:pharma_core/pharma_core.dart';
 
-import 'pack_size.dart';
 import 'stock_file.dart';
 
-/// The shop's own stock list, loaded once into the store: 2,243 rows, his
-/// prices, his quantities, his expiries. A row already in the store under the
-/// same item code is left alone, so a price he corrected by hand stays
-/// corrected; everything else goes in exactly as the file has it.
+/// His whole catalog, loaded once into the store: 14,183 items with their
+/// parts, their barcodes, their stock as boxes plus loose units, and his own
+/// reorder point. A row already in the store under the same item code is
+/// written over by the catalog, because the catalog is the reference; a row
+/// the catalog does not know is left alone.
 Future<void> loadStock(PharmacyStore store) async {
   final settings = await store.appSettings();
-  if (settings['stock.v4'] == 'done') return;
+  if (settings['stock.v6'] == 'done') return;
 
   final rows = await loadStockFile();
   final existing = await store.allItems();
-  final codes = {for (final item in existing) item.itemCode};
-  var nextId =
-      existing.fold<int>(0, (int top, Item item) => item.id > top ? item.id : top) +
-          1;
+  final byCode = {for (final item in existing) item.itemCode: item};
+  var nextId = existing.fold<int>(
+          0, (int top, Item item) => item.id > top ? item.id : top) +
+      1;
 
-  final fresh = <Item>[];
+  final writes = <Item>[];
   for (final row in rows) {
-    if (codes.contains(row.itemCode)) continue;
-    fresh.add(row.copyWith(id: nextId++));
+    final match = byCode[row.itemCode];
+    writes.add(row.copyWith(id: match?.id ?? nextId++));
   }
-  await store.insertItems(fresh);
-  await store.setAppSetting('stock.v4', 'done');
-  await applyStockRules(store);
-}
-
-/// The two rules that came after the first load, applied once to a shelf that
-/// is already in the store: the strips inside each box, read off the name, and
-/// the three-box reorder point. A row he has already given his own limit is
-/// left exactly as he set it.
-Future<void> applyStockRules(PharmacyStore store) async {
-  final settings = await store.appSettings();
-  if (settings['stock.v5'] == 'done') return;
-  final items = await store.allItems();
-  for (final item in items) {
-    if (item.matchState == null) continue;
-    if (item.minStockAlert != 0) continue;
-    await store.upsertItem(item.copyWith(
-      parts: stripsFromName(item.name),
-      minStockAlert: 3,
-    ));
-  }
-  await store.setAppSetting('stock.v5', 'done');
+  await store.replaceItems(writes);
+  await store.setAppSetting('stock.v6', 'done');
 }
 
 /// The demo shelf for the browser test build and a brand-new install: twenty

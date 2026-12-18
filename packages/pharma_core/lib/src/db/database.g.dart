@@ -101,6 +101,17 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
   late final GeneratedColumn<String> barcode = GeneratedColumn<String>(
       'barcode', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _barcodesMeta =
+      const VerificationMeta('barcodes');
+  @override
+  late final GeneratedColumn<String> barcodes = GeneratedColumn<String>(
+      'barcodes', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _nameArMeta = const VerificationMeta('nameAr');
+  @override
+  late final GeneratedColumn<String> nameAr = GeneratedColumn<String>(
+      'name_ar', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _englishNameMeta =
       const VerificationMeta('englishName');
   @override
@@ -169,6 +180,8 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
         shelfLocation,
         activeSubstance,
         barcode,
+        barcodes,
+        nameAr,
         englishName,
         company,
         matchState,
@@ -257,6 +270,14 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
       context.handle(_barcodeMeta,
           barcode.isAcceptableOrUnknown(data['barcode']!, _barcodeMeta));
     }
+    if (data.containsKey('barcodes')) {
+      context.handle(_barcodesMeta,
+          barcodes.isAcceptableOrUnknown(data['barcodes']!, _barcodesMeta));
+    }
+    if (data.containsKey('name_ar')) {
+      context.handle(_nameArMeta,
+          nameAr.isAcceptableOrUnknown(data['name_ar']!, _nameArMeta));
+    }
     if (data.containsKey('english_name')) {
       context.handle(
           _englishNameMeta,
@@ -334,6 +355,10 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
           DriftSqlType.string, data['${effectivePrefix}active_substance']),
       barcode: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}barcode']),
+      barcodes: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}barcodes']),
+      nameAr: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name_ar']),
       englishName: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}english_name']),
       company: attachedDatabase.typeMapping
@@ -382,6 +407,13 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
   /// The barcode on the box. Null when the item has none, which is a real
   /// state and not a missing value to be filled in.
   final String? barcode;
+
+  /// Every barcode on the box, semicolon separated: the catalog carries up to
+  /// eight for one item and every one of them has to scan to it.
+  final String? barcodes;
+
+  /// The Arabic name, when the catalog has one.
+  final String? nameAr;
   final String? englishName;
   final String? company;
 
@@ -408,6 +440,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       this.shelfLocation,
       this.activeSubstance,
       this.barcode,
+      this.barcodes,
+      this.nameAr,
       this.englishName,
       this.company,
       this.matchState,
@@ -451,6 +485,12 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     }
     if (!nullToAbsent || barcode != null) {
       map['barcode'] = Variable<String>(barcode);
+    }
+    if (!nullToAbsent || barcodes != null) {
+      map['barcodes'] = Variable<String>(barcodes);
+    }
+    if (!nullToAbsent || nameAr != null) {
+      map['name_ar'] = Variable<String>(nameAr);
     }
     if (!nullToAbsent || englishName != null) {
       map['english_name'] = Variable<String>(englishName);
@@ -504,6 +544,11 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       barcode: barcode == null && nullToAbsent
           ? const Value.absent()
           : Value(barcode),
+      barcodes: barcodes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(barcodes),
+      nameAr:
+          nameAr == null && nullToAbsent ? const Value.absent() : Value(nameAr),
       englishName: englishName == null && nullToAbsent
           ? const Value.absent()
           : Value(englishName),
@@ -544,6 +589,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       shelfLocation: serializer.fromJson<String?>(json['shelfLocation']),
       activeSubstance: serializer.fromJson<String?>(json['activeSubstance']),
       barcode: serializer.fromJson<String?>(json['barcode']),
+      barcodes: serializer.fromJson<String?>(json['barcodes']),
+      nameAr: serializer.fromJson<String?>(json['nameAr']),
       englishName: serializer.fromJson<String?>(json['englishName']),
       company: serializer.fromJson<String?>(json['company']),
       matchState: serializer.fromJson<String?>(json['matchState']),
@@ -573,6 +620,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       'shelfLocation': serializer.toJson<String?>(shelfLocation),
       'activeSubstance': serializer.toJson<String?>(activeSubstance),
       'barcode': serializer.toJson<String?>(barcode),
+      'barcodes': serializer.toJson<String?>(barcodes),
+      'nameAr': serializer.toJson<String?>(nameAr),
       'englishName': serializer.toJson<String?>(englishName),
       'company': serializer.toJson<String?>(company),
       'matchState': serializer.toJson<String?>(matchState),
@@ -600,6 +649,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           Value<String?> shelfLocation = const Value.absent(),
           Value<String?> activeSubstance = const Value.absent(),
           Value<String?> barcode = const Value.absent(),
+          Value<String?> barcodes = const Value.absent(),
+          Value<String?> nameAr = const Value.absent(),
           Value<String?> englishName = const Value.absent(),
           Value<String?> company = const Value.absent(),
           Value<String?> matchState = const Value.absent(),
@@ -628,6 +679,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
             ? activeSubstance.value
             : this.activeSubstance,
         barcode: barcode.present ? barcode.value : this.barcode,
+        barcodes: barcodes.present ? barcodes.value : this.barcodes,
+        nameAr: nameAr.present ? nameAr.value : this.nameAr,
         englishName: englishName.present ? englishName.value : this.englishName,
         company: company.present ? company.value : this.company,
         matchState: matchState.present ? matchState.value : this.matchState,
@@ -666,6 +719,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           ? data.activeSubstance.value
           : this.activeSubstance,
       barcode: data.barcode.present ? data.barcode.value : this.barcode,
+      barcodes: data.barcodes.present ? data.barcodes.value : this.barcodes,
+      nameAr: data.nameAr.present ? data.nameAr.value : this.nameAr,
       englishName:
           data.englishName.present ? data.englishName.value : this.englishName,
       company: data.company.present ? data.company.value : this.company,
@@ -697,6 +752,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           ..write('shelfLocation: $shelfLocation, ')
           ..write('activeSubstance: $activeSubstance, ')
           ..write('barcode: $barcode, ')
+          ..write('barcodes: $barcodes, ')
+          ..write('nameAr: $nameAr, ')
           ..write('englishName: $englishName, ')
           ..write('company: $company, ')
           ..write('matchState: $matchState, ')
@@ -726,6 +783,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
         shelfLocation,
         activeSubstance,
         barcode,
+        barcodes,
+        nameAr,
         englishName,
         company,
         matchState,
@@ -754,6 +813,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           other.shelfLocation == this.shelfLocation &&
           other.activeSubstance == this.activeSubstance &&
           other.barcode == this.barcode &&
+          other.barcodes == this.barcodes &&
+          other.nameAr == this.nameAr &&
           other.englishName == this.englishName &&
           other.company == this.company &&
           other.matchState == this.matchState &&
@@ -780,6 +841,8 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
   final Value<String?> shelfLocation;
   final Value<String?> activeSubstance;
   final Value<String?> barcode;
+  final Value<String?> barcodes;
+  final Value<String?> nameAr;
   final Value<String?> englishName;
   final Value<String?> company;
   final Value<String?> matchState;
@@ -804,6 +867,8 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.shelfLocation = const Value.absent(),
     this.activeSubstance = const Value.absent(),
     this.barcode = const Value.absent(),
+    this.barcodes = const Value.absent(),
+    this.nameAr = const Value.absent(),
     this.englishName = const Value.absent(),
     this.company = const Value.absent(),
     this.matchState = const Value.absent(),
@@ -829,6 +894,8 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.shelfLocation = const Value.absent(),
     this.activeSubstance = const Value.absent(),
     this.barcode = const Value.absent(),
+    this.barcodes = const Value.absent(),
+    this.nameAr = const Value.absent(),
     this.englishName = const Value.absent(),
     this.company = const Value.absent(),
     this.matchState = const Value.absent(),
@@ -857,6 +924,8 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Expression<String>? shelfLocation,
     Expression<String>? activeSubstance,
     Expression<String>? barcode,
+    Expression<String>? barcodes,
+    Expression<String>? nameAr,
     Expression<String>? englishName,
     Expression<String>? company,
     Expression<String>? matchState,
@@ -882,6 +951,8 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       if (shelfLocation != null) 'shelf_location': shelfLocation,
       if (activeSubstance != null) 'active_substance': activeSubstance,
       if (barcode != null) 'barcode': barcode,
+      if (barcodes != null) 'barcodes': barcodes,
+      if (nameAr != null) 'name_ar': nameAr,
       if (englishName != null) 'english_name': englishName,
       if (company != null) 'company': company,
       if (matchState != null) 'match_state': matchState,
@@ -909,6 +980,8 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       Value<String?>? shelfLocation,
       Value<String?>? activeSubstance,
       Value<String?>? barcode,
+      Value<String?>? barcodes,
+      Value<String?>? nameAr,
       Value<String?>? englishName,
       Value<String?>? company,
       Value<String?>? matchState,
@@ -933,6 +1006,8 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       shelfLocation: shelfLocation ?? this.shelfLocation,
       activeSubstance: activeSubstance ?? this.activeSubstance,
       barcode: barcode ?? this.barcode,
+      barcodes: barcodes ?? this.barcodes,
+      nameAr: nameAr ?? this.nameAr,
       englishName: englishName ?? this.englishName,
       company: company ?? this.company,
       matchState: matchState ?? this.matchState,
@@ -994,6 +1069,12 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     if (barcode.present) {
       map['barcode'] = Variable<String>(barcode.value);
     }
+    if (barcodes.present) {
+      map['barcodes'] = Variable<String>(barcodes.value);
+    }
+    if (nameAr.present) {
+      map['name_ar'] = Variable<String>(nameAr.value);
+    }
     if (englishName.present) {
       map['english_name'] = Variable<String>(englishName.value);
     }
@@ -1039,6 +1120,8 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
           ..write('shelfLocation: $shelfLocation, ')
           ..write('activeSubstance: $activeSubstance, ')
           ..write('barcode: $barcode, ')
+          ..write('barcodes: $barcodes, ')
+          ..write('nameAr: $nameAr, ')
           ..write('englishName: $englishName, ')
           ..write('company: $company, ')
           ..write('matchState: $matchState, ')
@@ -6808,6 +6891,8 @@ typedef $$ItemsTableCreateCompanionBuilder = ItemsCompanion Function({
   Value<String?> shelfLocation,
   Value<String?> activeSubstance,
   Value<String?> barcode,
+  Value<String?> barcodes,
+  Value<String?> nameAr,
   Value<String?> englishName,
   Value<String?> company,
   Value<String?> matchState,
@@ -6833,6 +6918,8 @@ typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<String?> shelfLocation,
   Value<String?> activeSubstance,
   Value<String?> barcode,
+  Value<String?> barcodes,
+  Value<String?> nameAr,
   Value<String?> englishName,
   Value<String?> company,
   Value<String?> matchState,
@@ -6902,6 +6989,12 @@ class $$ItemsTableFilterComposer
 
   ColumnFilters<String> get barcode => $composableBuilder(
       column: $table.barcode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get barcodes => $composableBuilder(
+      column: $table.barcodes, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get nameAr => $composableBuilder(
+      column: $table.nameAr, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get englishName => $composableBuilder(
       column: $table.englishName, builder: (column) => ColumnFilters(column));
@@ -6986,6 +7079,12 @@ class $$ItemsTableOrderingComposer
   ColumnOrderings<String> get barcode => $composableBuilder(
       column: $table.barcode, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get barcodes => $composableBuilder(
+      column: $table.barcodes, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get nameAr => $composableBuilder(
+      column: $table.nameAr, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get englishName => $composableBuilder(
       column: $table.englishName, builder: (column) => ColumnOrderings(column));
 
@@ -7066,6 +7165,12 @@ class $$ItemsTableAnnotationComposer
   GeneratedColumn<String> get barcode =>
       $composableBuilder(column: $table.barcode, builder: (column) => column);
 
+  GeneratedColumn<String> get barcodes =>
+      $composableBuilder(column: $table.barcodes, builder: (column) => column);
+
+  GeneratedColumn<String> get nameAr =>
+      $composableBuilder(column: $table.nameAr, builder: (column) => column);
+
   GeneratedColumn<String> get englishName => $composableBuilder(
       column: $table.englishName, builder: (column) => column);
 
@@ -7129,6 +7234,8 @@ class $$ItemsTableTableManager extends RootTableManager<
             Value<String?> shelfLocation = const Value.absent(),
             Value<String?> activeSubstance = const Value.absent(),
             Value<String?> barcode = const Value.absent(),
+            Value<String?> barcodes = const Value.absent(),
+            Value<String?> nameAr = const Value.absent(),
             Value<String?> englishName = const Value.absent(),
             Value<String?> company = const Value.absent(),
             Value<String?> matchState = const Value.absent(),
@@ -7154,6 +7261,8 @@ class $$ItemsTableTableManager extends RootTableManager<
             shelfLocation: shelfLocation,
             activeSubstance: activeSubstance,
             barcode: barcode,
+            barcodes: barcodes,
+            nameAr: nameAr,
             englishName: englishName,
             company: company,
             matchState: matchState,
@@ -7179,6 +7288,8 @@ class $$ItemsTableTableManager extends RootTableManager<
             Value<String?> shelfLocation = const Value.absent(),
             Value<String?> activeSubstance = const Value.absent(),
             Value<String?> barcode = const Value.absent(),
+            Value<String?> barcodes = const Value.absent(),
+            Value<String?> nameAr = const Value.absent(),
             Value<String?> englishName = const Value.absent(),
             Value<String?> company = const Value.absent(),
             Value<String?> matchState = const Value.absent(),
@@ -7204,6 +7315,8 @@ class $$ItemsTableTableManager extends RootTableManager<
             shelfLocation: shelfLocation,
             activeSubstance: activeSubstance,
             barcode: barcode,
+            barcodes: barcodes,
+            nameAr: nameAr,
             englishName: englishName,
             company: company,
             matchState: matchState,

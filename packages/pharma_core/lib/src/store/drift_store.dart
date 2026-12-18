@@ -31,7 +31,11 @@ class DriftPharmacyStore implements PharmacyStore {
         name: row.name,
         commercialName: row.commercialName,
         activeSubstance: row.activeSubstance,
-        barcode: row.barcode,
+        barcodes: (row.barcodes ?? row.barcode ?? '')
+            .split(';')
+            .where((code) => code.isNotEmpty)
+            .toList(),
+        nameAr: row.nameAr,
         englishName: row.englishName,
         company: row.company,
         matchState: row.matchState,
@@ -57,6 +61,9 @@ class DriftPharmacyStore implements PharmacyStore {
         commercialName: Value(item.commercialName),
         activeSubstance: Value(item.activeSubstance),
         barcode: Value(item.barcode),
+        barcodes:
+            Value(item.barcodes.isEmpty ? null : item.barcodes.join(';')),
+        nameAr: Value(item.nameAr),
         englishName: Value(item.englishName),
         company: Value(item.company),
         matchState: Value(item.matchState),
@@ -119,10 +126,18 @@ class DriftPharmacyStore implements PharmacyStore {
     // A scan is either the item code or the barcode on the box; the shop's
     // list has both, and some rows have only one of them.
     final row = await (db.select(db.items)
-          ..where((t) => t.itemCode.equals(code) | t.barcode.equals(code))
-          ..limit(1))
-        .getSingleOrNull();
-    return row == null ? null : _item(row);
+          ..where((t) =>
+              t.itemCode.equals(code) |
+              t.barcode.equals(code) |
+              t.barcodes.like('%$code%'))
+          ..limit(4))
+        .get();
+    for (final candidate in row) {
+      final item = _item(candidate);
+      // An exact match only: the LIKE above is just the index into the rows.
+      if (item.barcodes.contains(code)) return item;
+    }
+    return row.isEmpty ? null : _item(row.first);
   }
 
   @override
@@ -132,7 +147,7 @@ class DriftPharmacyStore implements PharmacyStore {
           ..where((t) =>
               t.name.like(needle) |
               t.itemCode.like(needle) |
-              t.barcode.like(needle))
+              t.barcodes.like(needle))
           ..orderBy([(t) => OrderingTerm(expression: t.name)])
           ..limit(limit))
         .get();
@@ -154,6 +169,15 @@ class DriftPharmacyStore implements PharmacyStore {
     await db.batch((batch) {
       batch.insertAll(db.items, items.map(_itemRow).toList(),
           mode: InsertMode.insertOrIgnore);
+    });
+  }
+
+  @override
+  Future<void> replaceItems(List<Item> items) async {
+    if (items.isEmpty) return;
+    await db.batch((batch) {
+      batch.insertAll(db.items, items.map(_itemRow).toList(),
+          mode: InsertMode.insertOrReplace);
     });
   }
 

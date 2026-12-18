@@ -42,6 +42,13 @@ class Items extends Table {
   /// state and not a missing value to be filled in.
   TextColumn get barcode => text().nullable()();
 
+  /// Every barcode on the box, semicolon separated: the catalog carries up to
+  /// eight for one item and every one of them has to scan to it.
+  TextColumn get barcodes => text().nullable()();
+
+  /// The Arabic name, when the catalog has one.
+  TextColumn get nameAr => text().named('name_ar').nullable()();
+
   TextColumn get englishName => text().named('english_name').nullable()();
   TextColumn get company => text().nullable()();
 

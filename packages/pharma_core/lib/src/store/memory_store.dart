@@ -44,7 +44,7 @@ class MemoryPharmacyStore implements PharmacyStore {
   @override
   Future<Item?> itemByCode(String code) async {
     for (final item in _items.values) {
-      if (item.itemCode == code || item.barcode == code) return item;
+      if (item.itemCode == code || item.barcodes.contains(code)) return item;
     }
     return null;
   }
@@ -57,7 +57,7 @@ class MemoryPharmacyStore implements PharmacyStore {
             needle.isEmpty ||
             item.name.toLowerCase().contains(needle) ||
             item.itemCode.contains(needle) ||
-            (item.barcode?.contains(needle) ?? false))
+            item.barcodes.any((code) => code.contains(needle)))
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
     return matches.take(limit).toList();
@@ -75,6 +75,13 @@ class MemoryPharmacyStore implements PharmacyStore {
   Future<void> insertItems(List<Item> items) async {
     for (final item in items) {
       _items.putIfAbsent(item.id, () => item);
+    }
+  }
+
+  @override
+  Future<void> replaceItems(List<Item> items) async {
+    for (final item in items) {
+      _items[item.id] = item;
     }
   }
 

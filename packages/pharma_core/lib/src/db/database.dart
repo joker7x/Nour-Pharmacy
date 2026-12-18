@@ -41,7 +41,7 @@ class PharmacyDatabase extends _$PharmacyDatabase {
       PharmacyDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -61,6 +61,10 @@ class PharmacyDatabase extends _$PharmacyDatabase {
             await m.addColumn(items, items.englishName);
             await m.addColumn(items, items.company);
             await m.addColumn(items, items.matchState);
+          }
+          if (from < 8) {
+            await m.addColumn(items, items.barcodes);
+            await m.addColumn(items, items.nameAr);
           }
           if (from < 3) {
             await m.addColumn(shifts, shifts.date);

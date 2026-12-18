@@ -8,43 +8,34 @@ import 'package:pharmacy_app/data/stock_file.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the whole list loads, and the sections add up to it', () async {
+  test('the whole catalog loads, and the sections add up to it', () async {
     final items = await loadStockFile();
-    expect(items.length, 2243);
+    expect(items.length, 14183);
 
     final sections = <String, int>{};
     for (final item in items) {
       sections[item.category!] = (sections[item.category!] ?? 0) + 1;
     }
-    expect(sections['أدوية'], 2169);
-    expect(sections['مستحضرات وعناية'], 63);
-    expect(sections['مستلزمات وأجهزة'], 10);
-    expect(sections['أغذية وألبان'], 1);
-    expect(sections.values.fold<int>(0, (a, b) => a + b), 2243);
+    expect(sections['أدوية'], 9711);
+    expect(sections['مستحضرات وعناية'], 4187);
+    expect(sections['مستلزمات وأجهزة'], 238);
+    expect(sections['أغذية وألبان'], 47);
+    expect(sections.values.fold<int>(0, (a, b) => a + b), 14183);
   });
 
-  test('every row keeps the state the list gave it', () async {
+  test('the one flag the catalog carries is kept, not smoothed over', () async {
     final items = await loadStockFile();
-    final states = <String, int>{};
-    for (final item in items) {
-      states[item.matchState!] = (states[item.matchState!] ?? 0) + 1;
-    }
-    expect(states['باركود'], 1193);
-    expect(states['اسم'], 318);
-    expect(states['مش متطابق'], 411);
-    expect(states['راجع الاسم'], 116);
-    expect(states['راجع الجرعة'], 140);
-    expect(states['راجع الباركود'], 44);
-    expect(states['راجع عدد العلبة'], 21);
-    expect(states.values.fold<int>(0, (a, b) => a + b), 2243);
+    final flagged = items.where((item) => item.matchState != null).toList();
+    expect(flagged.length, 472);
+    expect(flagged.every((item) => item.matchState == 'راجع عدد العلبة'), isTrue);
   });
 
   test('nothing is invented where the file is empty', () async {
     final items = await loadStockFile();
 
     // No barcode is a state, not a gap to be filled with the item code.
-    final noBarcode = items.where((item) => item.barcode == null).toList();
-    expect(noBarcode.length, 255);
+    final noBarcode = items.where((item) => item.barcodes.isEmpty).toList();
+    expect(noBarcode.length, 6199);
     for (final item in noBarcode) {
       expect(item.itemCode.isNotEmpty, isTrue);
       expect(item.barcode, isNull);
@@ -52,42 +43,49 @@ void main() {
 
     // No expiry means no expiry: no sentinel date, no 9999.
     final noExpiry = items.where((item) => item.expiryDate.isEmpty).toList();
-    expect(noExpiry.length, 233);
+    expect(noExpiry.length, 11568);
     for (final item in items) {
       expect(item.expiryDate.contains('9999'), isFalse);
       expect(item.expiryDate.contains('1900'), isFalse);
     }
 
-    // A price is the file's price, never a default. One row in his list has
-    // no cost at all, and it stays that way rather than being filled in.
-    expect(items.every((item) => item.salesPrice.piasters > 0), isTrue);
+    // A cost of 0 is unknown, not free: it stays 0 and the app does not work
+    // profit out from it.
     final noCost = items.where((item) => item.costPrice.piasters == 0).toList();
-    expect(noCost.length, 1);
-    expect(noCost.single.itemCode, 'I23864');
+    expect(noCost.length, 8195);
   });
 
-  test('one row comes through exactly as the file has it', () async {
+  test('the two rows he named come through as the file has them', () async {
     final items = await loadStockFile();
-    final item = items.firstWhere((i) => i.itemCode == '6221068000335');
-    expect(item.name, 'SPASMOPYRALGIN 30TAB');
-    expect(item.barcode, '6221068000335');
-    expect(item.category, 'أدوية');
-    expect(item.matchState, 'مش متطابق');
-    expect(item.salesPrice, Money.parse('63.00'));
-    expect(item.costPrice, Money.parse('45.26'));
-    expect(item.stockPacks, 14949);
-    expect(item.expiryDate, '2026-12-28');
-    // «30TAB» in the name is three strips of ten.
-    expect(item.parts, 3);
-    // Every imported row starts on a three-box reorder point.
-    expect(item.minStockAlert, 3);
+    final abimol = items.firstWhere((i) => i.name.contains('ABIMOL 500MG 20TAB'));
+    expect(abimol.parts, 2);
+    expect(abimol.stockPacks, 9);
+    expect(abimol.stockUnits, 1);
+    expect(abimol.parts * abimol.stockPacks + abimol.stockUnits, 19);
+
+    final adwiflam = items.firstWhere((i) => i.name.contains('ADWIFLAM 75ML6AMP'));
+    expect(adwiflam.parts, 6);
+    expect(adwiflam.stockPacks, 8);
+    expect(adwiflam.stockUnits, 5);
+    expect(adwiflam.parts * adwiflam.stockPacks + adwiflam.stockUnits, 53);
+  });
+
+  test('every item keeps its whole barcode list', () async {
+    final items = await loadStockFile();
+    final total = items.fold<int>(0, (sum, item) => sum + item.barcodes.length);
+    expect(total, 10648);
+    expect(items.where((item) => item.barcodes.length == 2).length, 839);
+    expect(items.where((item) => item.barcodes.length == 3).length, 206);
+    // Nothing is added to a row that has no barcodes: 6,199 items stay with
+    // an empty list rather than borrowing their code as one.
+    expect(items.where((item) => item.barcodes.isEmpty).length, 6199);
   });
 
   test('loading twice does not double the shelf', () async {
     final store = MemoryPharmacyStore(items: const [], vendors: const []);
     await loadStock(store);
-    expect((await store.allItems()).length, 2243);
+    expect((await store.allItems()).length, 14183);
     await loadStock(store);
-    expect((await store.allItems()).length, 2243);
+    expect((await store.allItems()).length, 14183);
   });
 }

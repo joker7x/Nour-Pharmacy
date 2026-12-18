@@ -51,6 +51,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   String? _section;
   String? _state;
 
+  /// المخزون opens on what he actually has on the shelf; the catalog holds
+  /// every item he could buy, and الكل is how he reaches the rest.
+  bool _all = false;
+
   @override
   void initState() {
     super.initState();
@@ -61,6 +65,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     final now = DateTime.now();
     // A hidden item is off the shelf: it keeps its history but is not listed.
     var rows = all.where((item) => !item.hidden).toList();
+    if (!_all) {
+      rows = rows
+          .where((item) => item.stockPacks > 0 || item.stockUnits > 0)
+          .toList();
+    }
     if (_tab == 1) {
       rows = rows
           .where((item) => item.isBelowMin || item.stockPacks <= 0)
@@ -228,6 +237,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     children: [
                       Flexible(
                         child: _filterChip(
+                          label: _all ? 'الكل' : 'فيه رصيد',
+                          count: null,
+                          on: _all,
+                          onTap: () => setState(() => _all = !_all),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: _filterChip(
                           label: _state ?? 'الحالة',
                           count: null,
                           on: _state != null,
@@ -237,7 +255,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          _section == null && _state == null
+                          _section == null && _state == null && _all
                               ? kItems.of(all.length)
                               : '${kItems.of(rows.length)} من ${groupDigits(all.length)}',
                           textAlign: TextAlign.start,
@@ -302,14 +320,16 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
-                                            item.barcode == null
+                                            item.barcodes.isEmpty
                                                 ? 'مفيش باركود'
-                                                : 'باركود ${item.barcode}',
+                                                : item.barcodes.length == 1
+                                                    ? 'باركود ${item.barcodes.first}'
+                                                    : 'باركود ${item.barcodes.first} +${item.barcodes.length - 1}',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
                                                 fontSize: 10.5,
-                                                color: item.barcode == null
+                                                color: item.barcodes.isEmpty
                                                     ? palette.muted
                                                     : palette.ink),
                                           ),
@@ -334,6 +354,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                                 fontSize: 16,
                                                 fontWeight: FontWeight.w700,
                                                 color: palette.ink)),
+                                        if (item.stockUnits > 0)
+                                          Text('+${item.stockUnits} وحدة',
+                                              style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: palette.muted)),
                                         const SizedBox(height: 2),
                                         _badge(item, palette),
                                       ],

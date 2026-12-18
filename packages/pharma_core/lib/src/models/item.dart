@@ -8,7 +8,8 @@ class Item {
     required this.name,
     this.commercialName,
     this.activeSubstance,
-    this.barcode,
+    this.barcodes = const [],
+    this.nameAr,
     this.englishName,
     this.company,
     this.matchState,
@@ -33,10 +34,17 @@ class Item {
   final String? commercialName;
   final String? activeSubstance;
 
-  /// The barcode that is actually on the box, when the shop's own list has
-  /// one. Null means the item has no barcode: it is never filled in with the
-  /// item code, and never made up.
-  final String? barcode;
+  /// Every barcode that is on the box, in the order the catalog lists them.
+  /// Empty means the item has no barcode: it is never filled in with the item
+  /// code, and never made up. Every one of them resolves to this item on a
+  /// scan.
+  final List<String> barcodes;
+
+  /// The Arabic name, when the catalog carries one.
+  final String? nameAr;
+
+  /// The first barcode, for the screens that print one.
+  String? get barcode => barcodes.isEmpty ? null : barcodes.first;
 
   /// The English name printed on the box, when the list carries it.
   final String? englishName;
@@ -91,7 +99,8 @@ class Item {
     String? name,
     String? commercialName,
     String? activeSubstance,
-    String? barcode,
+    List<String>? barcodes,
+    String? nameAr,
     String? englishName,
     String? company,
     String? matchState,
@@ -115,7 +124,8 @@ class Item {
       name: name ?? this.name,
       commercialName: commercialName ?? this.commercialName,
       activeSubstance: activeSubstance ?? this.activeSubstance,
-      barcode: barcode ?? this.barcode,
+      barcodes: barcodes ?? this.barcodes,
+      nameAr: nameAr ?? this.nameAr,
       englishName: englishName ?? this.englishName,
       company: company ?? this.company,
       matchState: matchState ?? this.matchState,
@@ -143,7 +153,8 @@ class Item {
         'name': name,
         if (commercialName != null) 'commercialName': commercialName,
         if (activeSubstance != null) 'activeSubstance': activeSubstance,
-        if (barcode != null) 'barcode': barcode,
+        if (barcodes.isNotEmpty) 'barcodes': barcodes,
+        if (nameAr != null) 'nameAr': nameAr,
         if (englishName != null) 'englishName': englishName,
         if (company != null) 'company': company,
         if (matchState != null) 'matchState': matchState,
