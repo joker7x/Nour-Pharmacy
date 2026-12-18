@@ -196,7 +196,14 @@ class PurchaseController extends Notifier<PurchaseState> {
     if (index >= 0) {
       lines[index] = lines[index].copyWith(packs: lines[index].packs + 1);
     } else {
-      lines.add(PurchaseLineInput(item: item));
+      // The supplier's invoice prints سعر الجمهور and a discount percent, so
+      // the line opens on that price: what he pays per box is that price less
+      // the percent, and the app never asks him to work it out himself.
+      lines.add(PurchaseLineInput(
+        item: item,
+        publicPrice: item.salesPrice,
+        pharmacistPrice: item.salesPrice,
+      ));
     }
     state = state.copyWith(lines: lines, clearError: true);
   }

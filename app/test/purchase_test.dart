@@ -343,12 +343,17 @@ void main() {
     await tester.pumpAndSettle();
 
     final ten = container.read(purchaseControllerProvider);
-    expect(ten.grossTotal, Money.parse('620.00'));
+    // The line opens on سعر الجمهور (87.50), not on the cost price: the
+    // supplier's invoice prints the public price and a percent off it.
+    expect(ten.grossTotal, Money.parse('875.00'));
 
     // Five pounds off each box is fifty pounds off ten boxes, and the line is
     // the only place it lands.
-    // The chip reads «خصم» alone; tapping the word opens the sheet.
+    // The chip reads «خصم» alone; tapping the word opens the sheet, which now
+    // opens on a percent, so this test asks for pounds.
     await tester.tap(find.text('خصم').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('جنيه'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, '0'), '5');
     await tester.pumpAndSettle();
@@ -358,8 +363,8 @@ void main() {
 
     final state = container.read(purchaseControllerProvider);
     expect(state.discountTotal, Money.parse('50.00'));
-    expect(state.total, Money.parse('570.00'));
-    expect(state.grossTotal, Money.parse('620.00'));
+    expect(state.total, Money.parse('825.00'));
+    expect(state.grossTotal, Money.parse('875.00'));
   });
 
   testWidgets('a percent discount off the whole line is exact', (tester) async {
@@ -376,7 +381,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final state = container.read(purchaseControllerProvider);
-    expect(state.discountTotal, Money.parse('62.00'));
-    expect(state.total, Money.parse('558.00'));
+    // 10% off 10 boxes at 87.50 = 87.50 off, and the total is the rest.
+    expect(state.discountTotal, Money.parse('87.50'));
+    expect(state.total, Money.parse('787.50'));
   });
 }

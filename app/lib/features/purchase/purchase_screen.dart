@@ -439,7 +439,7 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
     final palette = kPalette;
     final controller = ref.read(purchaseControllerProvider.notifier);
     final input = widget.input;
-    final price = input.pharmacistPrice ?? input.item.costPrice;
+    final public = input.publicPrice ?? input.item.salesPrice;
     final line = PurchaseLine.price(
       id: 'preview-${input.item.id}',
       item: input.item,
@@ -477,11 +477,24 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
                     const SizedBox(height: 2),
                     GestureDetector(
                       onTap: _edit,
-                      child: Text(
-                        '${kBoxes.of(input.packs)} × ${_boxAfter(line, price, input.packs).grouped}'
-                        '${input.discount == null || input.discount!.isEmpty ? '' : ' بعد الخصم'}'
-                        ' · صلاحية ${_expiryText(expiry)}',
-                        style: TextStyle(fontSize: 11.5, color: palette.muted),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          // The two numbers he checks against the paper: what
+                          // the box costs the public, and what it costs him
+                          // after the supplier's percent.
+                          Text(
+                            'سعر الجمهور ${public.grouped} · سعر الصيدلي ${_boxAfter(line, public, input.packs).grouped}',
+                            style:
+                                TextStyle(fontSize: 11.5, color: palette.ink),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            '${kBoxes.of(input.packs)} · صلاحية ${_expiryText(expiry)}',
+                            style:
+                                TextStyle(fontSize: 11, color: palette.muted),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -616,60 +629,105 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.fromLTRB(
-            18, 16, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(input.item.name,
-                style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: kPalette.ink)),
-            const SizedBox(height: 14),
-            Row(
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) {
+          // What the box costs him is the public price less the line's own
+          // percent: it is never typed, and it never moves when the quantity
+          // does.
+          final typedPublic = Money.tryParse(public.text) ??
+              input.publicPrice ??
+              input.item.salesPrice;
+          final preview = PurchaseLine.price(
+            id: 'preview-${input.item.id}',
+            item: input.item,
+            packs: input.packs < 1 ? 1 : input.packs,
+            bonus: input.bonus,
+            salesPrice: typedPublic,
+            costPrice: typedPublic,
+            discount: input.discount,
+            expiryDate: input.expiryDate.isEmpty ? null : input.expiryDate,
+          );
+          final packs = input.packs < 1 ? 1 : input.packs;
+          final perBox = Money(preview.lineTotal.piasters ~/ packs);
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+                18, 16, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: _field('سعر الجمهور', public)),
-                const SizedBox(width: 10),
-                Expanded(child: _field('سعر الصيدلي', cost)),
+                Text(input.item.name,
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: kPalette.ink)),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(child: _field('سعر الجمهور', public)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _field('الصلاحية', expiry)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: kPalette.tint,
+                    borderRadius: BorderRadius.circular(Radii.field),
+                  ),
+                  child: Row(
+                    children: [
+                      Text('سعر الصيدلي ${perBox.grouped}',
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: kPalette.ink)),
+                      const Spacer(),
+                      Text('إجمالي السطر ${preview.lineTotal.grouped}',
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: kPalette.ink)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: () {
+                        controller.removeAt(widget.index);
+                        Navigator.of(sheetContext).pop();
+                      },
+                      child: Text('مسح الصنف',
+                          style: TextStyle(color: kPalette.onHot)),
+                    ),
+                    const Spacer(),
+                    FilledButton(
+                      onPressed: () {
+                        final publicMoney = Money.tryParse(public.text);
+                        controller.update(
+                          widget.index,
+                          (current) => current.copyWith(
+                            publicPrice: publicMoney,
+                            // سعر الصيدلي is the public price less the line's
+                            // percent; it is never typed on its own.
+                            pharmacistPrice: publicMoney,
+                            expiryDate: expiry.text.trim(),
+                          ),
+                        );
+                        Navigator.of(sheetContext).pop();
+                      },
+                      child: const Text('تم'),
+                    ),
+                  ],
+                ),
               ],
             ),
-            const SizedBox(height: 12),
-            _field('الصلاحية', expiry),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                TextButton(
-                  onPressed: () {
-                    controller.removeAt(widget.index);
-                    Navigator.of(sheetContext).pop();
-                  },
-                  child: Text('مسح الصنف',
-                      style: TextStyle(color: kPalette.onHot)),
-                ),
-                const Spacer(),
-                FilledButton(
-                  onPressed: () {
-                    final publicMoney = Money.tryParse(public.text);
-                    final costMoney = Money.tryParse(cost.text);
-                    controller.update(
-                      widget.index,
-                      (current) => current.copyWith(
-                        publicPrice: publicMoney,
-                        pharmacistPrice: costMoney,
-                        expiryDate: expiry.text.trim(),
-                      ),
-                    );
-                    Navigator.of(sheetContext).pop();
-                  },
-                  child: const Text('تم'),
-                ),
-              ],
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
     public.dispose();
@@ -911,7 +969,8 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
     final current = widget.input.discount;
     _value = TextEditingController(
         text: current == null || current.isEmpty ? '' : current.plain);
-    _isPercent = current?.isPercent ?? false;
+    // A percent is the default: that is how the suppliers' invoices read.
+    _isPercent = current?.isPercent ?? true;
     _perBox = current?.perBox ?? true;
     _value.addListener(() => setState(() {}));
   }
@@ -1030,6 +1089,14 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
                 ),
                 child: Column(
                   children: [
+                    // The number he checks against the paper: what the box
+                    // costs him after the percent, quantity aside.
+                    _row(
+                        'سعر الصيدلي للعلبة',
+                        Money(line.lineTotal.piasters ~/ _packs).grouped,
+                        palette.ink,
+                        bold: true),
+                    const SizedBox(height: 6),
                     _row('قبل الخصم', line.grossValue.grouped, palette.muted),
                     const SizedBox(height: 6),
                     _row(
@@ -1039,7 +1106,7 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
                             ? palette.muted
                             : palette.accent),
                     const SizedBox(height: 6),
-                    _row('السطر بعد الخصم', line.lineTotal.grouped, palette.ink,
+                    _row('إجمالي السطر', line.lineTotal.grouped, palette.ink,
                         bold: true),
                   ],
                 ),
@@ -1056,8 +1123,8 @@ class _LineDiscountSheetState extends ConsumerState<_LineDiscountSheet> {
                         (current) => current.copyWith(clearDiscount: true));
                     Navigator.of(context).pop();
                   },
-                  child: Text('مسح الخصم',
-                      style: TextStyle(color: palette.onHot)),
+                  child:
+                      Text('مسح الخصم', style: TextStyle(color: palette.onHot)),
                 ),
               ),
               const SizedBox(height: 6),

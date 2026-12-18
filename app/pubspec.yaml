@@ -1,7 +1,7 @@
 name: pharmacy_app
 description: Pharmacy counter app - sales, stock and supplier invoices.
 publish_to: none
-version: 0.3.9+26
+version: 0.4.0+27
 environment:
   sdk: ^3.6.0
 
