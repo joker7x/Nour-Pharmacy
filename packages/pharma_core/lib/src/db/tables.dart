@@ -37,6 +37,16 @@ class Items extends Table {
   TextColumn get shelfLocation => text().named('shelf_location').nullable()();
   TextColumn get activeSubstance =>
       text().named('active_substance').nullable()();
+
+  /// The barcode on the box. Null when the item has none, which is a real
+  /// state and not a missing value to be filled in.
+  TextColumn get barcode => text().nullable()();
+
+  TextColumn get englishName => text().named('english_name').nullable()();
+  TextColumn get company => text().nullable()();
+
+  /// How the row was matched to the shop's own list, in the list's own words.
+  TextColumn get matchState => text().named('match_state').nullable()();
   TextColumn get category => text().nullable()();
   TextColumn get form => text().nullable()();
   TextColumn get updatedAt => text().named('updated_at').nullable()();

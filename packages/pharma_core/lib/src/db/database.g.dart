@@ -95,6 +95,30 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
   late final GeneratedColumn<String> activeSubstance = GeneratedColumn<String>(
       'active_substance', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _barcodeMeta =
+      const VerificationMeta('barcode');
+  @override
+  late final GeneratedColumn<String> barcode = GeneratedColumn<String>(
+      'barcode', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _englishNameMeta =
+      const VerificationMeta('englishName');
+  @override
+  late final GeneratedColumn<String> englishName = GeneratedColumn<String>(
+      'english_name', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _companyMeta =
+      const VerificationMeta('company');
+  @override
+  late final GeneratedColumn<String> company = GeneratedColumn<String>(
+      'company', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _matchStateMeta =
+      const VerificationMeta('matchState');
+  @override
+  late final GeneratedColumn<String> matchState = GeneratedColumn<String>(
+      'match_state', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _categoryMeta =
       const VerificationMeta('category');
   @override
@@ -144,6 +168,10 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
         expiryDate,
         shelfLocation,
         activeSubstance,
+        barcode,
+        englishName,
+        company,
+        matchState,
         category,
         form,
         updatedAt,
@@ -225,6 +253,26 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
           activeSubstance.isAcceptableOrUnknown(
               data['active_substance']!, _activeSubstanceMeta));
     }
+    if (data.containsKey('barcode')) {
+      context.handle(_barcodeMeta,
+          barcode.isAcceptableOrUnknown(data['barcode']!, _barcodeMeta));
+    }
+    if (data.containsKey('english_name')) {
+      context.handle(
+          _englishNameMeta,
+          englishName.isAcceptableOrUnknown(
+              data['english_name']!, _englishNameMeta));
+    }
+    if (data.containsKey('company')) {
+      context.handle(_companyMeta,
+          company.isAcceptableOrUnknown(data['company']!, _companyMeta));
+    }
+    if (data.containsKey('match_state')) {
+      context.handle(
+          _matchStateMeta,
+          matchState.isAcceptableOrUnknown(
+              data['match_state']!, _matchStateMeta));
+    }
     if (data.containsKey('category')) {
       context.handle(_categoryMeta,
           category.isAcceptableOrUnknown(data['category']!, _categoryMeta));
@@ -284,6 +332,14 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
           .read(DriftSqlType.string, data['${effectivePrefix}shelf_location']),
       activeSubstance: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}active_substance']),
+      barcode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}barcode']),
+      englishName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}english_name']),
+      company: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}company']),
+      matchState: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}match_state']),
       category: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}category']),
       form: attachedDatabase.typeMapping
@@ -322,6 +378,15 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
   final String? expiryDate;
   final String? shelfLocation;
   final String? activeSubstance;
+
+  /// The barcode on the box. Null when the item has none, which is a real
+  /// state and not a missing value to be filled in.
+  final String? barcode;
+  final String? englishName;
+  final String? company;
+
+  /// How the row was matched to the shop's own list, in the list's own words.
+  final String? matchState;
   final String? category;
   final String? form;
   final String? updatedAt;
@@ -342,6 +407,10 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       this.expiryDate,
       this.shelfLocation,
       this.activeSubstance,
+      this.barcode,
+      this.englishName,
+      this.company,
+      this.matchState,
       this.category,
       this.form,
       this.updatedAt,
@@ -379,6 +448,18 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     }
     if (!nullToAbsent || activeSubstance != null) {
       map['active_substance'] = Variable<String>(activeSubstance);
+    }
+    if (!nullToAbsent || barcode != null) {
+      map['barcode'] = Variable<String>(barcode);
+    }
+    if (!nullToAbsent || englishName != null) {
+      map['english_name'] = Variable<String>(englishName);
+    }
+    if (!nullToAbsent || company != null) {
+      map['company'] = Variable<String>(company);
+    }
+    if (!nullToAbsent || matchState != null) {
+      map['match_state'] = Variable<String>(matchState);
     }
     if (!nullToAbsent || category != null) {
       map['category'] = Variable<String>(category);
@@ -420,6 +501,18 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       activeSubstance: activeSubstance == null && nullToAbsent
           ? const Value.absent()
           : Value(activeSubstance),
+      barcode: barcode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(barcode),
+      englishName: englishName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(englishName),
+      company: company == null && nullToAbsent
+          ? const Value.absent()
+          : Value(company),
+      matchState: matchState == null && nullToAbsent
+          ? const Value.absent()
+          : Value(matchState),
       category: category == null && nullToAbsent
           ? const Value.absent()
           : Value(category),
@@ -450,6 +543,10 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       expiryDate: serializer.fromJson<String?>(json['expiryDate']),
       shelfLocation: serializer.fromJson<String?>(json['shelfLocation']),
       activeSubstance: serializer.fromJson<String?>(json['activeSubstance']),
+      barcode: serializer.fromJson<String?>(json['barcode']),
+      englishName: serializer.fromJson<String?>(json['englishName']),
+      company: serializer.fromJson<String?>(json['company']),
+      matchState: serializer.fromJson<String?>(json['matchState']),
       category: serializer.fromJson<String?>(json['category']),
       form: serializer.fromJson<String?>(json['form']),
       updatedAt: serializer.fromJson<String?>(json['updatedAt']),
@@ -475,6 +572,10 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       'expiryDate': serializer.toJson<String?>(expiryDate),
       'shelfLocation': serializer.toJson<String?>(shelfLocation),
       'activeSubstance': serializer.toJson<String?>(activeSubstance),
+      'barcode': serializer.toJson<String?>(barcode),
+      'englishName': serializer.toJson<String?>(englishName),
+      'company': serializer.toJson<String?>(company),
+      'matchState': serializer.toJson<String?>(matchState),
       'category': serializer.toJson<String?>(category),
       'form': serializer.toJson<String?>(form),
       'updatedAt': serializer.toJson<String?>(updatedAt),
@@ -498,6 +599,10 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           Value<String?> expiryDate = const Value.absent(),
           Value<String?> shelfLocation = const Value.absent(),
           Value<String?> activeSubstance = const Value.absent(),
+          Value<String?> barcode = const Value.absent(),
+          Value<String?> englishName = const Value.absent(),
+          Value<String?> company = const Value.absent(),
+          Value<String?> matchState = const Value.absent(),
           Value<String?> category = const Value.absent(),
           Value<String?> form = const Value.absent(),
           Value<String?> updatedAt = const Value.absent(),
@@ -522,6 +627,10 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
         activeSubstance: activeSubstance.present
             ? activeSubstance.value
             : this.activeSubstance,
+        barcode: barcode.present ? barcode.value : this.barcode,
+        englishName: englishName.present ? englishName.value : this.englishName,
+        company: company.present ? company.value : this.company,
+        matchState: matchState.present ? matchState.value : this.matchState,
         category: category.present ? category.value : this.category,
         form: form.present ? form.value : this.form,
         updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
@@ -556,6 +665,12 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       activeSubstance: data.activeSubstance.present
           ? data.activeSubstance.value
           : this.activeSubstance,
+      barcode: data.barcode.present ? data.barcode.value : this.barcode,
+      englishName:
+          data.englishName.present ? data.englishName.value : this.englishName,
+      company: data.company.present ? data.company.value : this.company,
+      matchState:
+          data.matchState.present ? data.matchState.value : this.matchState,
       category: data.category.present ? data.category.value : this.category,
       form: data.form.present ? data.form.value : this.form,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -581,6 +696,10 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           ..write('expiryDate: $expiryDate, ')
           ..write('shelfLocation: $shelfLocation, ')
           ..write('activeSubstance: $activeSubstance, ')
+          ..write('barcode: $barcode, ')
+          ..write('englishName: $englishName, ')
+          ..write('company: $company, ')
+          ..write('matchState: $matchState, ')
           ..write('category: $category, ')
           ..write('form: $form, ')
           ..write('updatedAt: $updatedAt, ')
@@ -591,26 +710,31 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
   }
 
   @override
-  int get hashCode => Object.hash(
-      id,
-      itemCode,
-      name,
-      commercialName,
-      catalogId,
-      parts,
-      salesPrice,
-      costPrice,
-      stockPacks,
-      stockUnits,
-      minStockAlert,
-      expiryDate,
-      shelfLocation,
-      activeSubstance,
-      category,
-      form,
-      updatedAt,
-      hidden,
-      rev);
+  int get hashCode => Object.hashAll([
+        id,
+        itemCode,
+        name,
+        commercialName,
+        catalogId,
+        parts,
+        salesPrice,
+        costPrice,
+        stockPacks,
+        stockUnits,
+        minStockAlert,
+        expiryDate,
+        shelfLocation,
+        activeSubstance,
+        barcode,
+        englishName,
+        company,
+        matchState,
+        category,
+        form,
+        updatedAt,
+        hidden,
+        rev
+      ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -629,6 +753,10 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           other.expiryDate == this.expiryDate &&
           other.shelfLocation == this.shelfLocation &&
           other.activeSubstance == this.activeSubstance &&
+          other.barcode == this.barcode &&
+          other.englishName == this.englishName &&
+          other.company == this.company &&
+          other.matchState == this.matchState &&
           other.category == this.category &&
           other.form == this.form &&
           other.updatedAt == this.updatedAt &&
@@ -651,6 +779,10 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
   final Value<String?> expiryDate;
   final Value<String?> shelfLocation;
   final Value<String?> activeSubstance;
+  final Value<String?> barcode;
+  final Value<String?> englishName;
+  final Value<String?> company;
+  final Value<String?> matchState;
   final Value<String?> category;
   final Value<String?> form;
   final Value<String?> updatedAt;
@@ -671,6 +803,10 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.expiryDate = const Value.absent(),
     this.shelfLocation = const Value.absent(),
     this.activeSubstance = const Value.absent(),
+    this.barcode = const Value.absent(),
+    this.englishName = const Value.absent(),
+    this.company = const Value.absent(),
+    this.matchState = const Value.absent(),
     this.category = const Value.absent(),
     this.form = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -692,6 +828,10 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.expiryDate = const Value.absent(),
     this.shelfLocation = const Value.absent(),
     this.activeSubstance = const Value.absent(),
+    this.barcode = const Value.absent(),
+    this.englishName = const Value.absent(),
+    this.company = const Value.absent(),
+    this.matchState = const Value.absent(),
     this.category = const Value.absent(),
     this.form = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -716,6 +856,10 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Expression<String>? expiryDate,
     Expression<String>? shelfLocation,
     Expression<String>? activeSubstance,
+    Expression<String>? barcode,
+    Expression<String>? englishName,
+    Expression<String>? company,
+    Expression<String>? matchState,
     Expression<String>? category,
     Expression<String>? form,
     Expression<String>? updatedAt,
@@ -737,6 +881,10 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       if (expiryDate != null) 'expiry_date': expiryDate,
       if (shelfLocation != null) 'shelf_location': shelfLocation,
       if (activeSubstance != null) 'active_substance': activeSubstance,
+      if (barcode != null) 'barcode': barcode,
+      if (englishName != null) 'english_name': englishName,
+      if (company != null) 'company': company,
+      if (matchState != null) 'match_state': matchState,
       if (category != null) 'category': category,
       if (form != null) 'form': form,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -760,6 +908,10 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       Value<String?>? expiryDate,
       Value<String?>? shelfLocation,
       Value<String?>? activeSubstance,
+      Value<String?>? barcode,
+      Value<String?>? englishName,
+      Value<String?>? company,
+      Value<String?>? matchState,
       Value<String?>? category,
       Value<String?>? form,
       Value<String?>? updatedAt,
@@ -780,6 +932,10 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       expiryDate: expiryDate ?? this.expiryDate,
       shelfLocation: shelfLocation ?? this.shelfLocation,
       activeSubstance: activeSubstance ?? this.activeSubstance,
+      barcode: barcode ?? this.barcode,
+      englishName: englishName ?? this.englishName,
+      company: company ?? this.company,
+      matchState: matchState ?? this.matchState,
       category: category ?? this.category,
       form: form ?? this.form,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -835,6 +991,18 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     if (activeSubstance.present) {
       map['active_substance'] = Variable<String>(activeSubstance.value);
     }
+    if (barcode.present) {
+      map['barcode'] = Variable<String>(barcode.value);
+    }
+    if (englishName.present) {
+      map['english_name'] = Variable<String>(englishName.value);
+    }
+    if (company.present) {
+      map['company'] = Variable<String>(company.value);
+    }
+    if (matchState.present) {
+      map['match_state'] = Variable<String>(matchState.value);
+    }
     if (category.present) {
       map['category'] = Variable<String>(category.value);
     }
@@ -870,6 +1038,10 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
           ..write('expiryDate: $expiryDate, ')
           ..write('shelfLocation: $shelfLocation, ')
           ..write('activeSubstance: $activeSubstance, ')
+          ..write('barcode: $barcode, ')
+          ..write('englishName: $englishName, ')
+          ..write('company: $company, ')
+          ..write('matchState: $matchState, ')
           ..write('category: $category, ')
           ..write('form: $form, ')
           ..write('updatedAt: $updatedAt, ')
@@ -6635,6 +6807,10 @@ typedef $$ItemsTableCreateCompanionBuilder = ItemsCompanion Function({
   Value<String?> expiryDate,
   Value<String?> shelfLocation,
   Value<String?> activeSubstance,
+  Value<String?> barcode,
+  Value<String?> englishName,
+  Value<String?> company,
+  Value<String?> matchState,
   Value<String?> category,
   Value<String?> form,
   Value<String?> updatedAt,
@@ -6656,6 +6832,10 @@ typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<String?> expiryDate,
   Value<String?> shelfLocation,
   Value<String?> activeSubstance,
+  Value<String?> barcode,
+  Value<String?> englishName,
+  Value<String?> company,
+  Value<String?> matchState,
   Value<String?> category,
   Value<String?> form,
   Value<String?> updatedAt,
@@ -6719,6 +6899,18 @@ class $$ItemsTableFilterComposer
   ColumnFilters<String> get activeSubstance => $composableBuilder(
       column: $table.activeSubstance,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get barcode => $composableBuilder(
+      column: $table.barcode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get englishName => $composableBuilder(
+      column: $table.englishName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get company => $composableBuilder(
+      column: $table.company, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get matchState => $composableBuilder(
+      column: $table.matchState, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get category => $composableBuilder(
       column: $table.category, builder: (column) => ColumnFilters(column));
@@ -6791,6 +6983,18 @@ class $$ItemsTableOrderingComposer
       column: $table.activeSubstance,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get barcode => $composableBuilder(
+      column: $table.barcode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get englishName => $composableBuilder(
+      column: $table.englishName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get company => $composableBuilder(
+      column: $table.company, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get matchState => $composableBuilder(
+      column: $table.matchState, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get category => $composableBuilder(
       column: $table.category, builder: (column) => ColumnOrderings(column));
 
@@ -6859,6 +7063,18 @@ class $$ItemsTableAnnotationComposer
   GeneratedColumn<String> get activeSubstance => $composableBuilder(
       column: $table.activeSubstance, builder: (column) => column);
 
+  GeneratedColumn<String> get barcode =>
+      $composableBuilder(column: $table.barcode, builder: (column) => column);
+
+  GeneratedColumn<String> get englishName => $composableBuilder(
+      column: $table.englishName, builder: (column) => column);
+
+  GeneratedColumn<String> get company =>
+      $composableBuilder(column: $table.company, builder: (column) => column);
+
+  GeneratedColumn<String> get matchState => $composableBuilder(
+      column: $table.matchState, builder: (column) => column);
+
   GeneratedColumn<String> get category =>
       $composableBuilder(column: $table.category, builder: (column) => column);
 
@@ -6912,6 +7128,10 @@ class $$ItemsTableTableManager extends RootTableManager<
             Value<String?> expiryDate = const Value.absent(),
             Value<String?> shelfLocation = const Value.absent(),
             Value<String?> activeSubstance = const Value.absent(),
+            Value<String?> barcode = const Value.absent(),
+            Value<String?> englishName = const Value.absent(),
+            Value<String?> company = const Value.absent(),
+            Value<String?> matchState = const Value.absent(),
             Value<String?> category = const Value.absent(),
             Value<String?> form = const Value.absent(),
             Value<String?> updatedAt = const Value.absent(),
@@ -6933,6 +7153,10 @@ class $$ItemsTableTableManager extends RootTableManager<
             expiryDate: expiryDate,
             shelfLocation: shelfLocation,
             activeSubstance: activeSubstance,
+            barcode: barcode,
+            englishName: englishName,
+            company: company,
+            matchState: matchState,
             category: category,
             form: form,
             updatedAt: updatedAt,
@@ -6954,6 +7178,10 @@ class $$ItemsTableTableManager extends RootTableManager<
             Value<String?> expiryDate = const Value.absent(),
             Value<String?> shelfLocation = const Value.absent(),
             Value<String?> activeSubstance = const Value.absent(),
+            Value<String?> barcode = const Value.absent(),
+            Value<String?> englishName = const Value.absent(),
+            Value<String?> company = const Value.absent(),
+            Value<String?> matchState = const Value.absent(),
             Value<String?> category = const Value.absent(),
             Value<String?> form = const Value.absent(),
             Value<String?> updatedAt = const Value.absent(),
@@ -6975,6 +7203,10 @@ class $$ItemsTableTableManager extends RootTableManager<
             expiryDate: expiryDate,
             shelfLocation: shelfLocation,
             activeSubstance: activeSubstance,
+            barcode: barcode,
+            englishName: englishName,
+            company: company,
+            matchState: matchState,
             category: category,
             form: form,
             updatedAt: updatedAt,

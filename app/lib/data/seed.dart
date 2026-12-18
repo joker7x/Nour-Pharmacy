@@ -1,5 +1,31 @@
 import 'package:pharma_core/pharma_core.dart';
 
+import 'stock_file.dart';
+
+/// The shop's own stock list, loaded once into the store: 2,243 rows, his
+/// prices, his quantities, his expiries. A row already in the store under the
+/// same item code is left alone, so a price he corrected by hand stays
+/// corrected; everything else goes in exactly as the file has it.
+Future<void> loadStock(PharmacyStore store) async {
+  final settings = await store.appSettings();
+  if (settings['stock.v4'] == 'done') return;
+
+  final rows = await loadStockFile();
+  final existing = await store.allItems();
+  final codes = {for (final item in existing) item.itemCode};
+  var nextId =
+      existing.fold<int>(0, (int top, Item item) => item.id > top ? item.id : top) +
+          1;
+
+  final fresh = <Item>[];
+  for (final row in rows) {
+    if (codes.contains(row.itemCode)) continue;
+    fresh.add(row.copyWith(id: nextId++));
+  }
+  await store.insertItems(fresh);
+  await store.setAppSetting('stock.v4', 'done');
+}
+
 /// The demo shelf for the browser test build and a brand-new install: twenty
 /// items from the shop's own list, five suppliers, and a day of tickets so
 /// every screen has something real to show. It only runs on an empty store,

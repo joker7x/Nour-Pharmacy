@@ -4,6 +4,18 @@
 /// plural (علب), and 11 and up go back to the singular (11 علبة). Writing that
 /// rule once here is the only way the same mistake does not come back in every
 /// string that counts something.
+/// 2243 → 2,243. Every number on the screens carries its groups, the way he
+/// reads a figure off a paper invoice.
+String groupDigits(int value) {
+  final digits = value.abs().toString();
+  final out = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+    out.write(digits[i]);
+  }
+  return value < 0 ? '-$out' : out.toString();
+}
+
 class Counted {
   const Counted({required this.one, required this.two, required this.many});
 
@@ -21,7 +33,7 @@ class Counted {
     final value = count.abs();
     if (value == 2) return '2 $two';
     if (value >= 3 && value <= 10) return '$value $many';
-    return '$value $one';
+    return '${groupDigits(value)} $one';
   }
 
   /// The bare noun, for a label with no number in front of it.

@@ -21,6 +21,10 @@ abstract class PharmacyStore {
   Future<List<Item>> allItems();
   Future<void> upsertItem(Item item);
 
+  /// Writes a whole shelf in one go: the shop's own list is 2,243 rows, and
+  /// one transaction beats 2,243 of them.
+  Future<void> insertItems(List<Item> items);
+
   /// The shortages notebook, one page per day: every note written on a date
   /// in the range, oldest first.
   Future<List<ShortageNote>> shortageNotesBetween(String from, String to);

@@ -13,6 +13,8 @@ Future<List<Override>> openStore() async {
   // The phone never gets the demo shelf. A build that already wrote it once
   // has it cleared here, by the seed's own ids.
   await clearSeed(store);
+  // Then his own stock list, once. It is the shop's shelf from here on.
+  await loadStock(store);
   return [
     databaseProvider.overrideWithValue(database),
     storeProvider.overrideWithValue(store),

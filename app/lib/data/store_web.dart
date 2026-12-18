@@ -9,6 +9,6 @@ import 'seed.dart';
 /// so rather than pretending.
 Future<List<Override>> openStore() async {
   final store = MemoryPharmacyStore(items: const [], vendors: const []);
-  await seedIfEmpty(store);
+  await loadStock(store);
   return [storeProvider.overrideWithValue(store)];
 }

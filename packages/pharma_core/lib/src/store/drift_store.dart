@@ -31,6 +31,10 @@ class DriftPharmacyStore implements PharmacyStore {
         name: row.name,
         commercialName: row.commercialName,
         activeSubstance: row.activeSubstance,
+        barcode: row.barcode,
+        englishName: row.englishName,
+        company: row.company,
+        matchState: row.matchState,
         category: row.category,
         form: row.form,
         shelfLocation: row.shelfLocation,
@@ -52,6 +56,10 @@ class DriftPharmacyStore implements PharmacyStore {
         name: item.name,
         commercialName: Value(item.commercialName),
         activeSubstance: Value(item.activeSubstance),
+        barcode: Value(item.barcode),
+        englishName: Value(item.englishName),
+        company: Value(item.company),
+        matchState: Value(item.matchState),
         category: Value(item.category),
         form: Value(item.form),
         shelfLocation: Value(item.shelfLocation),
@@ -108,7 +116,11 @@ class DriftPharmacyStore implements PharmacyStore {
 
   @override
   Future<Item?> itemByCode(String code) async {
-    final row = await (db.select(db.items)..where((t) => t.itemCode.equals(code)))
+    // A scan is either the item code or the barcode on the box; the shop's
+    // list has both, and some rows have only one of them.
+    final row = await (db.select(db.items)
+          ..where((t) => t.itemCode.equals(code) | t.barcode.equals(code))
+          ..limit(1))
         .getSingleOrNull();
     return row == null ? null : _item(row);
   }
@@ -117,7 +129,10 @@ class DriftPharmacyStore implements PharmacyStore {
   Future<List<Item>> searchItems(String query, {int limit = 20}) async {
     final needle = '%${query.trim()}%';
     final rows = await (db.select(db.items)
-          ..where((t) => t.name.like(needle) | t.itemCode.like(needle))
+          ..where((t) =>
+              t.name.like(needle) |
+              t.itemCode.like(needle) |
+              t.barcode.like(needle))
           ..orderBy([(t) => OrderingTerm(expression: t.name)])
           ..limit(limit))
         .get();
@@ -131,6 +146,15 @@ class DriftPharmacyStore implements PharmacyStore {
   @override
   Future<void> upsertItem(Item item) async {
     await db.into(db.items).insertOnConflictUpdate(_itemRow(item));
+  }
+
+  @override
+  Future<void> insertItems(List<Item> items) async {
+    if (items.isEmpty) return;
+    await db.batch((batch) {
+      batch.insertAll(db.items, items.map(_itemRow).toList(),
+          mode: InsertMode.insertOrIgnore);
+    });
   }
 
   // -------------------------------------------------------------- customers

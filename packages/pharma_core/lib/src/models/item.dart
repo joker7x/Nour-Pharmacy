@@ -8,6 +8,10 @@ class Item {
     required this.name,
     this.commercialName,
     this.activeSubstance,
+    this.barcode,
+    this.englishName,
+    this.company,
+    this.matchState,
     this.hidden = false,
     this.category,
     this.form,
@@ -28,6 +32,23 @@ class Item {
   final String name;
   final String? commercialName;
   final String? activeSubstance;
+
+  /// The barcode that is actually on the box, when the shop's own list has
+  /// one. Null means the item has no barcode: it is never filled in with the
+  /// item code, and never made up.
+  final String? barcode;
+
+  /// The English name printed on the box, when the list carries it.
+  final String? englishName;
+
+  /// The maker, as the list spells it.
+  final String? company;
+
+  /// How this row was tied to the shop's own list: باركود, اسم, or one of the
+  /// rows that still need a look (راجع الاسم، راجع الجرعة، راجع الباركود،
+  /// راجع عدد العلبة، مش متطابق). Kept as the list states it, never smoothed
+  /// into "matched".
+  final String? matchState;
 
   /// Hidden from the shelf and from selling, never deleted: old invoices and
   /// tickets keep pointing at it.
@@ -70,6 +91,10 @@ class Item {
     String? name,
     String? commercialName,
     String? activeSubstance,
+    String? barcode,
+    String? englishName,
+    String? company,
+    String? matchState,
     bool? hidden,
     String? category,
     String? form,
@@ -90,6 +115,10 @@ class Item {
       name: name ?? this.name,
       commercialName: commercialName ?? this.commercialName,
       activeSubstance: activeSubstance ?? this.activeSubstance,
+      barcode: barcode ?? this.barcode,
+      englishName: englishName ?? this.englishName,
+      company: company ?? this.company,
+      matchState: matchState ?? this.matchState,
       hidden: hidden ?? this.hidden,
       category: category ?? this.category,
       form: form ?? this.form,
@@ -114,6 +143,10 @@ class Item {
         'name': name,
         if (commercialName != null) 'commercialName': commercialName,
         if (activeSubstance != null) 'activeSubstance': activeSubstance,
+        if (barcode != null) 'barcode': barcode,
+        if (englishName != null) 'englishName': englishName,
+        if (company != null) 'company': company,
+        if (matchState != null) 'matchState': matchState,
         'hidden': hidden,
         if (category != null) 'category': category,
         if (form != null) 'form': form,
