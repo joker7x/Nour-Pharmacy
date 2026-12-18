@@ -18,7 +18,7 @@ const List<NavDest> kNavDests = [
       Icons.shopping_cart_rounded),
   NavDest('/invoices', 'الفواتير', Icons.receipt_long_outlined,
       Icons.receipt_long_rounded),
-  NavDest('/inventory', 'المخازن', Icons.inventory_2_outlined,
+  NavDest('/inventory', 'المخزون', Icons.inventory_2_outlined,
       Icons.inventory_2_rounded),
   NavDest('/purchase', 'المشتريات', Icons.local_shipping_outlined,
       Icons.local_shipping_rounded),

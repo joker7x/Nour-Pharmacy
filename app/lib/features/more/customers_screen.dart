@@ -234,7 +234,10 @@ class _CustomerSheetState extends State<_CustomerSheet> {
     // The button is pinned to the bottom of the sheet and the fields scroll
     // above it, so حفظ is never left under the fold or under the keyboard on
     // a 392-wide phone.
-    return Padding(
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.85),
+      child: Padding(
       padding: EdgeInsets.fromLTRB(
           18, 16, 18, MediaQuery.of(context).viewInsets.bottom + 16),
       child: Column(
@@ -263,16 +266,17 @@ class _CustomerSheetState extends State<_CustomerSheet> {
             ),
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              const Spacer(),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: const Text('حفظ'),
-              ),
-            ],
+          // Full width on purpose: the app's button theme asks for an
+          // infinite minimum width, which a Row with a Spacer cannot give it.
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _saving ? null : _save,
+              child: const Text('حفظ'),
+            ),
           ),
         ],
+      ),
       ),
     );
   }

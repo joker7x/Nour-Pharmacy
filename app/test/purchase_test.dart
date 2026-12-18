@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pharma_core/pharma_core.dart';
 import 'package:pharmacy_app/app.dart';
 import 'package:pharmacy_app/data/providers.dart';
+import 'package:pharmacy_app/features/purchase/purchase_archive_screen.dart';
 import 'package:pharmacy_app/features/purchase/purchase_controller.dart';
 
 /// المشتريات: a supplier invoice counts whole boxes, a supplier he has never
@@ -180,5 +181,79 @@ void main() {
     await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();
     expect(find.text('فاتورة #P-218'), findsOneWidget);
+  });
+
+  testWidgets('an item search finds every invoice that carried it, any date',
+      (tester) async {
+    final store = shop();
+    await store.insertPurchaseIfAbsent(invoice(
+      id: 'p-old',
+      code: 'P-104',
+      vendor: 'النهدي للتوزيع',
+      vendorId: 2,
+      date: '2026-03-14',
+      total: Money.parse('620.00'),
+    ));
+    await store.insertPurchaseIfAbsent(PurchaseInvoice(
+      id: 'p-other',
+      invoiceCode: 'P-219',
+      vendorId: 1,
+      vendorName: 'ابن سينا للتوزيع',
+      invoiceDate: '2026-12-15',
+      time: '10:00',
+      lines: [
+        PurchaseLine.price(
+          id: 'p-other-l1',
+          item: Item(
+            id: 2,
+            itemCode: '100002',
+            name: 'كتافلام 50 مجم',
+            parts: 10,
+            salesPrice: Money.parse('24.00'),
+            costPrice: Money.parse('17.50'),
+          ),
+          packs: 4,
+        ),
+      ],
+      subtotal: Money.parse('70.00'),
+      taxTotal: Money.zero,
+      discountTotal: Money.zero,
+      grandTotal: Money.parse('70.00'),
+      status: 'received',
+    ));
+
+    // The archive screen on its own: the router keeps its last page between
+    // tests in this file, so this one does not walk the bottom bar.
+    tester.view.physicalSize = const Size(392 * 2, 850 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [storeProvider.overrideWithValue(store)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: PurchaseArchiveScreen(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('فاتورة #P-104'), findsOneWidget);
+    expect(find.text('فاتورة #P-219'), findsOneWidget);
+
+    await tester.tap(find.text('الصنف'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('أوجمنتين 1 جم').last);
+    await tester.pumpAndSettle();
+
+    // The March invoice is months back and still found, and the December one
+    // that never carried this item drops out.
+    expect(find.text('فاتورة #P-104'), findsOneWidget);
+    expect(find.text('فاتورة #P-219'), findsNothing);
+    expect(find.textContaining('10 علب'), findsOneWidget);
+    expect(find.textContaining('620.00'), findsWidgets);
   });
 }

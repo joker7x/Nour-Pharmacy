@@ -96,7 +96,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           Text('${kItems.of(all.length)} · قيمة ${value.grouped}',
                               style: TextStyle(
                                   fontSize: 12, color: palette.muted)),
-                          Text('المخازن والأدوية',
+                          Text('مخزون الصيدلية',
                               style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w700,

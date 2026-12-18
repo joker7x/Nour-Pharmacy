@@ -158,7 +158,7 @@ void main() {
     await open(tester, seedLedger);
 
     // المخازن tab in the bottom bar.
-    await tester.tap(find.text('المخازن').last);
+    await tester.tap(find.text('المخزون').last);
     await tester.pumpAndSettle();
 
     // The row itself, the way a thumb reaches it.
@@ -182,7 +182,7 @@ void main() {
   testWidgets('add item, opened from the + in المخازن', (tester) async {
     await open(tester, null);
 
-    await tester.tap(find.text('المخازن').last);
+    await tester.tap(find.text('المخزون').last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.add));
@@ -218,7 +218,7 @@ void saveFlowTests() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('المخازن').last);
+    await tester.tap(find.text('المخزون').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.add));
     await tester.pumpAndSettle();
