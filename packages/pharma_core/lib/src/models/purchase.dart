@@ -256,6 +256,41 @@ class PurchaseInvoice {
   final String? notes;
   final int rev;
 
+  /// The same invoice with one thing changed: the lines after he corrected
+  /// it, or the state after it was voided.
+  PurchaseInvoice copyWith({
+    String? invoiceCode,
+    int? vendorId,
+    String? vendorName,
+    List<PurchaseLine>? lines,
+    Money? subtotal,
+    Money? taxTotal,
+    Money? discountTotal,
+    Money? grandTotal,
+    String? status,
+    String? notes,
+    int? rev,
+  }) {
+    return PurchaseInvoice(
+      id: id,
+      invoiceCode: invoiceCode ?? this.invoiceCode,
+      vendorId: vendorId ?? this.vendorId,
+      vendorName: vendorName ?? this.vendorName,
+      invoiceDate: invoiceDate,
+      time: time,
+      lines: lines ?? this.lines,
+      subtotal: subtotal ?? this.subtotal,
+      taxTotal: taxTotal ?? this.taxTotal,
+      discountTotal: discountTotal ?? this.discountTotal,
+      grandTotal: grandTotal ?? this.grandTotal,
+      status: status ?? this.status,
+      extraDiscount: extraDiscount,
+      extraCosts: extraCosts,
+      notes: notes ?? this.notes,
+      rev: rev ?? this.rev,
+    );
+  }
+
   int get boxes => lines.fold(0, (sum, line) => sum + line.packs);
 
   int get bonusBoxes => lines.fold(0, (sum, line) => sum + line.bonus);

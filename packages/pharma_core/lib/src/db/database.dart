@@ -24,6 +24,7 @@ part 'database.g.dart';
   SyncMeta,
   Customers,
   ShortageNotes,
+  Settings,
 ])
 class PharmacyDatabase extends _$PharmacyDatabase {
   PharmacyDatabase(super.e);
@@ -40,7 +41,7 @@ class PharmacyDatabase extends _$PharmacyDatabase {
       PharmacyDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -51,6 +52,10 @@ class PharmacyDatabase extends _$PharmacyDatabase {
           if (from < 2) await m.createTable(expenses);
           if (from < 4) await m.createTable(customers);
           if (from < 5) await m.createTable(shortageNotes);
+          if (from < 6) {
+            await m.addColumn(items, items.hidden);
+            await m.createTable(settings);
+          }
           if (from < 3) {
             await m.addColumn(shifts, shifts.date);
             await m.addColumn(shifts, shifts.totalReturns);

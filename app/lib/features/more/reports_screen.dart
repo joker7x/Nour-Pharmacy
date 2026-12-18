@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show invoicesWord, todayKey;
 import '../../widgets/sub_page.dart';
+import '../../widgets/range_sheet.dart';
 
 /// التقارير والأرباح — page 15. Sales, cost, returns and the profit left
 /// between them, over the period he picks: a day, a week, two weeks or a
@@ -98,7 +100,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final to = _end;
     final fromKey = todayKey(from);
     final toKey = todayKey(to);
-    final tickets = await store.ticketsBetween(fromKey, toKey);
+    final tickets =
+        liveTickets(await store.ticketsBetween(fromKey, toKey));
     final expenses = await store.expensesBetween(fromKey, toKey);
     final shifts = await store.closedShifts(limit: 120);
     final inPeriod = shifts
@@ -122,32 +125,31 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
   }
 
-  Future<void> _pickDate(bool from) async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: (from ? _from : _to) ?? now,
-      firstDate: DateTime(2020),
-      lastDate: now,
-      locale: const Locale('ar', 'EG'),
-    );
-    if (picked == null) return;
+  /// من and إلى in one chip: two chips cannot both fit on one line once the
+  /// labels carry dates, and a chip row that wraps reads as a broken bar.
+  Future<void> _pickRange() async {
+    final picked = await pickShopRange(context, from: _from, to: _to);
+    if (picked == null || !mounted) return;
     setState(() {
-      if (from) {
-        _from = picked;
-      } else {
-        _to = picked;
-      }
+      _from = picked.start;
+      _to = picked.end;
       _totals = _load(_tab);
     });
   }
 
-  Widget _dateChip(String label, DateTime? date, VoidCallback onTap) {
-    final palette = kPalette;
-    final on = date != null;
+  String _rangeLabel() {
     String two(int value) => value.toString().padLeft(2, '0');
+    final from = _from;
+    final to = _to;
+    if (from == null || to == null) return 'المدة';
+    return '${two(from.day)}/${two(from.month)} — ${two(to.day)}/${two(to.month)}';
+  }
+
+  Widget _rangeChipPick() {
+    final palette = kPalette;
+    final on = _from != null && _to != null;
     return InkWell(
-      onTap: onTap,
+      onTap: _pickRange,
       borderRadius: BorderRadius.circular(Radii.pill),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -162,18 +164,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             Icon(Icons.event,
                 size: 14, color: on ? palette.accent : palette.muted),
             const SizedBox(width: 4),
-            Text(
-              on ? '$label ${two(date.day)}/${two(date.month)}' : label,
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: on ? palette.accent : palette.muted),
-            ),
+            Text(_rangeLabel(),
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: on ? palette.accent : palette.muted)),
           ],
         ),
       ),
     );
   }
+
+
 
   @override
   Widget build(BuildContext context) {
@@ -213,9 +215,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: Row(
                   children: [
-                    _dateChip('من', _from, () => _pickDate(true)),
-                    const SizedBox(width: 8),
-                    _dateChip('إلى', _to, () => _pickDate(false)),
+                    _rangeChipPick(),
                     const Spacer(),
                     if (_isCustom)
                       InkWell(

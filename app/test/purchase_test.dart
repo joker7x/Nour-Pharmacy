@@ -186,27 +186,27 @@ void main() {
     await tester.tap(find.byIcon(Icons.history));
     await tester.pumpAndSettle();
 
-    expect(find.text('فاتورة #P-218'), findsOneWidget);
-    expect(find.text('فاتورة #P-104'), findsOneWidget);
+    expect(find.text('فاتورة رقم P-218'), findsOneWidget);
+    expect(find.text('فاتورة رقم P-104'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'P-104');
     await tester.pumpAndSettle();
-    expect(find.text('فاتورة #P-104'), findsOneWidget);
-    expect(find.text('فاتورة #P-218'), findsNothing);
+    expect(find.text('فاتورة رقم P-104'), findsOneWidget);
+    expect(find.text('فاتورة رقم P-218'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'النهدي');
     await tester.pumpAndSettle();
-    expect(find.text('فاتورة #P-104'), findsOneWidget);
-    expect(find.text('فاتورة #P-218'), findsNothing);
+    expect(find.text('فاتورة رقم P-104'), findsOneWidget);
+    expect(find.text('فاتورة رقم P-218'), findsNothing);
 
     await tester.enterText(find.byType(TextField), '14/3');
     await tester.pumpAndSettle();
-    expect(find.text('فاتورة #P-104'), findsOneWidget);
-    expect(find.text('فاتورة #P-218'), findsNothing);
+    expect(find.text('فاتورة رقم P-104'), findsOneWidget);
+    expect(find.text('فاتورة رقم P-218'), findsNothing);
 
     await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();
-    expect(find.text('فاتورة #P-218'), findsOneWidget);
+    expect(find.text('فاتورة رقم P-218'), findsOneWidget);
   });
 
   testWidgets('an item search finds every invoice that carried it, any date',
@@ -267,8 +267,8 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('فاتورة #P-104'), findsOneWidget);
-    expect(find.text('فاتورة #P-219'), findsOneWidget);
+    expect(find.text('فاتورة رقم P-104'), findsOneWidget);
+    expect(find.text('فاتورة رقم P-219'), findsOneWidget);
 
     await tester.tap(find.text('الصنف'));
     await tester.pumpAndSettle();
@@ -277,18 +277,22 @@ void main() {
 
     // The March invoice is months back and still found, and the December one
     // that never carried this item drops out.
-    expect(find.text('فاتورة #P-104'), findsOneWidget);
-    expect(find.text('فاتورة #P-219'), findsNothing);
+    expect(find.text('فاتورة رقم P-104'), findsOneWidget);
+    expect(find.text('فاتورة رقم P-219'), findsNothing);
     expect(find.textContaining('10 علب'), findsOneWidget);
     expect(find.textContaining('620.00'), findsWidgets);
     // A long item name must not push the date chips off his phone: the chips
     // wrap, and nothing overflows sideways.
     expect(tester.takeException(), isNull);
-    expect(find.text('من'), findsWidgets);
-    expect(find.text('إلى'), findsWidgets);
+    // One chip carries the whole range, so the row never wraps and never
+    // scrolls sideways, whatever the labels say.
+    expect(find.text('المدة'), findsOneWidget);
+    expect(find.text('من'), findsNothing);
+    expect(find.text('إلى'), findsNothing);
   });
 
-  testWidgets('the filter chips wrap on a narrow phone', (tester) async {
+  testWidgets('the filter chips stay on one line on a narrow phone',
+      (tester) async {
     final store = shop();
     await store.insertPurchaseIfAbsent(invoice(
       id: 'p-old',
@@ -322,8 +326,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('من'), findsWidgets);
-    expect(find.text('إلى'), findsWidgets);
+    // One chip carries the whole range, so the row never wraps and never
+    // scrolls sideways, whatever the labels say.
+    expect(find.text('المدة'), findsOneWidget);
+    expect(find.text('من'), findsNothing);
+    expect(find.text('إلى'), findsNothing);
   });
 
   testWidgets('a line discount comes off the line it was typed on',

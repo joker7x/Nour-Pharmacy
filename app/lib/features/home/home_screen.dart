@@ -5,6 +5,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/arabic_counts.dart';
 import '../../data/providers.dart';
+import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav.dart';
@@ -48,7 +49,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<_DaySummary> _load() async {
     final store = ref.read(storeProvider);
     final now = DateTime.now();
-    final tickets = await store.ticketsForDate(todayKey(now));
+    final tickets = liveTickets(await store.ticketsForDate(todayKey(now)));
     final items = await store.allItems();
     final total = tickets.fold(
         Money.zero, (Money sum, PosTicket ticket) => sum + ticket.grandTotal);
@@ -344,7 +345,7 @@ class _TicketRow extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('فاتورة #${ticket.ticketNumber}',
+              Text('فاتورة رقم ${ticket.ticketNumber}',
                   style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,

@@ -48,8 +48,10 @@ class ShopStats {
     final vendors = await store.vendors();
     final saved = await store.customers();
     final from = at.subtract(const Duration(days: 120));
-    final tickets = await store.ticketsBetween(todayKey(from), todayKey(at));
-    final todayTickets = await store.ticketsForDate(todayKey(at));
+    final tickets = liveTickets(
+        await store.ticketsBetween(todayKey(from), todayKey(at)));
+    final todayTickets =
+        liveTickets(await store.ticketsForDate(todayKey(at)));
     final todayExpenses =
         await store.expensesBetween(todayKey(at), todayKey(at));
     final expenses = todayExpenses.fold(
@@ -222,3 +224,9 @@ class CustomerRowView {
 
   bool get saved => id != null;
 }
+
+/// The tickets that count: a voided one keeps its row in the archive but its
+/// money never reaches a total. A return is a ticket too, with the money
+/// negative, so the day nets out by itself.
+List<PosTicket> liveTickets(List<PosTicket> tickets) =>
+    tickets.where((ticket) => ticket.status != 'voided').toList();

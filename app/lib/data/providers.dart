@@ -19,6 +19,22 @@ final savePurchaseProvider = Provider<SavePurchase>((ref) {
   return SavePurchase(store: ref.watch(storeProvider));
 });
 
+final voidSaleProvider = Provider<VoidSale>((ref) {
+  return VoidSale(store: ref.watch(storeProvider));
+});
+
+final voidPurchaseProvider = Provider<VoidPurchase>((ref) {
+  return VoidPurchase(store: ref.watch(storeProvider));
+});
+
+final returnSaleProvider = Provider<ReturnSale>((ref) {
+  return ReturnSale(store: ref.watch(storeProvider));
+});
+
+final nameTicketCustomerProvider = Provider<NameTicketCustomer>((ref) {
+  return NameTicketCustomer(store: ref.watch(storeProvider));
+});
+
 /// The shift the app is selling on. A real shift screen will set this; until
 /// then the counter opens a shift at launch.
 final shiftIdProvider = StateProvider<int>((ref) => 1);

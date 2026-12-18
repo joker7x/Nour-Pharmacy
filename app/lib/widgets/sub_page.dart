@@ -15,6 +15,7 @@ class SubPage extends StatelessWidget {
     required this.body,
     this.actionIcon,
     this.onAction,
+    this.extraActions = const [],
     this.tabs = const [],
     this.tab = 0,
     this.onTab,
@@ -27,6 +28,9 @@ class SubPage extends StatelessWidget {
   final Widget body;
   final IconData? actionIcon;
   final VoidCallback? onAction;
+
+  /// More actions on the same top row, after the pencil.
+  final List<Widget> extraActions;
   final List<String> tabs;
   final int tab;
   final ValueChanged<int>? onTab;
@@ -89,6 +93,7 @@ class SubPage extends StatelessWidget {
                       ),
                     ),
                   ],
+                  ...extraActions,
                 ],
               ),
             ),

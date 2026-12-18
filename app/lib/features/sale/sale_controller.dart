@@ -10,6 +10,9 @@ class SaleState {
     this.saving = false,
     this.error,
     this.lastTicket,
+    this.customerName,
+    this.customerPhone,
+    this.editingNumber,
   });
 
   final List<SaleLineDraft> lines;
@@ -20,6 +23,14 @@ class SaleState {
   /// Set once a save succeeds, so the screen can confirm and start a new cart.
   final PosTicket? lastTicket;
 
+  /// The customer this sale is for, when he named one. Null on a walk-in.
+  final String? customerName;
+  final String? customerPhone;
+
+  /// The number of the ticket being corrected, when this cart came from a
+  /// saved one. Null on a new sale.
+  final String? editingNumber;
+
   SaleQuote get quote => SaleQuote.of(lines);
   bool get isEmpty => lines.isEmpty;
 
@@ -29,8 +40,12 @@ class SaleState {
     bool? saving,
     String? error,
     PosTicket? lastTicket,
+    String? customerName,
+    String? customerPhone,
+    String? editingNumber,
     bool clearError = false,
     bool clearTicket = false,
+    bool clearCustomer = false,
   }) {
     return SaleState(
       lines: lines ?? this.lines,
@@ -38,6 +53,11 @@ class SaleState {
       saving: saving ?? this.saving,
       error: clearError ? null : (error ?? this.error),
       lastTicket: clearTicket ? null : (lastTicket ?? this.lastTicket),
+      customerName:
+          clearCustomer ? null : (customerName ?? this.customerName),
+      customerPhone:
+          clearCustomer ? null : (customerPhone ?? this.customerPhone),
+      editingNumber: editingNumber ?? this.editingNumber,
     );
   }
 }
@@ -48,11 +68,40 @@ class SaleController extends Notifier<SaleState> {
   /// One id per cart. Retrying a failed save reuses it, so the ticket can
   /// never land twice.
   String? _ticketId;
+  bool _replacing = false;
+
+  /// The number of the ticket being corrected, so the screen can say so.
 
   @override
   SaleState build() => const SaleState();
 
   String get ticketId => _ticketId ??= _ids.next();
+
+  /// Opens a saved ticket in the cart: its lines come back, the number stays,
+  /// and saving writes over that ticket instead of making a second one.
+  Future<void> edit(PosTicket ticket) async {
+    final store = ref.read(storeProvider);
+    final lines = <SaleLineDraft>[];
+    for (final line in ticket.lines) {
+      final item = await store.itemById(line.itemId);
+      if (item == null) continue;
+      lines.add(SaleLineDraft(
+        item: item,
+        packs: line.packs,
+        units: line.units,
+        discountBasisPoints: line.discountBasisPoints,
+      ));
+    }
+    _ticketId = ticket.id;
+    _replacing = true;
+    state = SaleState(
+      editingNumber: ticket.ticketNumber,
+      lines: lines,
+      paymentMethod: ticket.paymentMethod,
+      customerName: ticket.customerName,
+      customerPhone: ticket.customerPhone,
+    );
+  }
 
   /// What one line of this item is counted in when it is first added: a strip
   /// for an item that splits, a whole box for one that does not. No sheet, no
@@ -234,6 +283,15 @@ class SaleController extends Notifier<SaleState> {
     }
   }
 
+  /// Names the customer on this cart. An empty name clears it, so a sale he
+  /// typed a name on and then took back is a walk-in again.
+  void setCustomer({String? name, String? phone}) {
+    final trimmed = (name ?? '').trim();
+    state = trimmed.isEmpty
+        ? state.copyWith(clearCustomer: true)
+        : state.copyWith(customerName: trimmed, customerPhone: phone);
+  }
+
   Future<PosTicket?> save({
     required int shiftId,
     required String cashier,
@@ -250,8 +308,12 @@ class SaleController extends Notifier<SaleState> {
         at: DateTime.now(),
         paymentMethod: state.paymentMethod,
         paidAmount: paid,
+        customerName: state.customerName,
+        customerPhone: state.customerPhone,
+        replace: _replacing,
       ));
       _ticketId = null;
+      _replacing = false;
       state = SaleState(lastTicket: result.ticket);
       await _noteShortages(result.ticket);
       return result.ticket;

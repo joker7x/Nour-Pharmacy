@@ -36,6 +36,7 @@ class SaleRequest {
     this.ticketId,
     this.customerName,
     this.customerPhone,
+    this.replace = false,
   });
 
   final List<SaleLineDraft> lines;
@@ -53,6 +54,11 @@ class SaleRequest {
   final String? ticketId;
   final String? customerName;
   final String? customerPhone;
+
+  /// True when he is correcting a ticket already saved under [ticketId]: the
+  /// old lines give their stock back before the new ones take theirs, and the
+  /// ticket keeps its number.
+  final bool replace;
 }
 
 class SaveSaleResult {
@@ -126,10 +132,13 @@ class SaveSale {
 
     final date = formatDate(request.at);
     final ticketId = request.ticketId ?? ids.next();
-    final sequence = await store.nextTicketNumber(date);
+    final editing = request.replace ? await store.ticketById(ticketId) : null;
+    final sequence = editing != null
+        ? int.tryParse(editing.ticketNumber) ?? 0
+        : await store.nextTicketNumber(date);
     final ticket = PosTicket(
       id: ticketId,
-      ticketNumber: '$sequence',
+      ticketNumber: editing?.ticketNumber ?? '$sequence',
       type: request.type,
       date: date,
       time: formatTime(request.at),
@@ -148,7 +157,36 @@ class SaveSale {
       customerPhone: request.customerPhone,
     );
 
-    final inserted = await store.insertTicketIfAbsent(ticket);
+    if (request.replace) {
+      final previous = await store.ticketById(ticket.id);
+      if (previous != null) {
+        final at0 = request.at.toIso8601String();
+        final back = <StockMovement>[];
+        final backDeltas = <StockDelta>[];
+        for (final line in previous.lines) {
+          back.add(StockMovement(
+            id: ids.next(),
+            itemId: line.itemId,
+            refType: 'sale_edit',
+            refId: previous.id,
+            packsDelta: line.packs,
+            unitsDelta: line.units,
+            at: at0,
+            reason: 'تعديل فاتورة #${previous.ticketNumber}',
+          ));
+          backDeltas.add(StockDelta(
+            itemId: line.itemId,
+            packsDelta: line.packs,
+            unitsDelta: line.units,
+          ));
+        }
+        await store.recordStockMovements(back);
+        await store.applyStockDeltas(backDeltas);
+      }
+    }
+
+    final inserted =
+        request.replace ? true : await store.insertTicketIfAbsent(ticket);
     if (!inserted) {
       return SaveSaleResult(ticket: ticket, duplicate: true, movements: const []);
     }
@@ -175,6 +213,7 @@ class SaveSale {
     }
     await store.recordStockMovements(movements);
     await store.applyStockDeltas(deltas);
+    if (request.replace) await store.saveTicket(ticket);
     await store.enqueue(SyncOutboxEntry(
       id: 0,
       entity: SyncEntity.ticket,

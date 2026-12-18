@@ -50,6 +50,7 @@ class PurchaseRequest {
     this.status = 'received',
     this.notes,
     this.invoiceId,
+    this.replace = false,
   });
 
   final Vendor vendor;
@@ -59,6 +60,10 @@ class PurchaseRequest {
   final String status;
   final String? notes;
   final String? invoiceId;
+
+  /// True when he is correcting an invoice already saved under [invoiceId]:
+  /// the old lines give their stock back before the new ones take theirs.
+  final bool replace;
 }
 
 class SavePurchaseResult {
@@ -140,7 +145,36 @@ class SavePurchase {
 
     final belowMinimum = invoice.grandTotal < request.vendor.minimumOrder;
 
-    final inserted = await store.insertPurchaseIfAbsent(invoice);
+    if (request.replace) {
+      final previous = await store.purchaseById(invoice.id);
+      if (previous != null) {
+        final at0 = request.at.toIso8601String();
+        final backMovements = <StockMovement>[];
+        final backDeltas = <StockDelta>[];
+        for (final line in previous.lines) {
+          backMovements.add(StockMovement(
+            id: ids.next(),
+            itemId: line.itemId,
+            refType: 'purchase_edit',
+            refId: previous.id,
+            packsDelta: -line.packsReceived,
+            unitsDelta: -line.units,
+            at: at0,
+            reason: 'تعديل فاتورة مورد ${previous.invoiceCode}',
+          ));
+          backDeltas.add(StockDelta(
+            itemId: line.itemId,
+            packsDelta: -line.packsReceived,
+            unitsDelta: -line.units,
+          ));
+        }
+        await store.recordStockMovements(backMovements);
+        await store.applyStockDeltas(backDeltas);
+      }
+    }
+
+    final inserted =
+        request.replace ? true : await store.insertPurchaseIfAbsent(invoice);
     if (!inserted) {
       return SavePurchaseResult(
         invoice: invoice,
@@ -175,6 +209,7 @@ class SavePurchase {
     }
     await store.recordStockMovements(movements);
     await store.applyStockDeltas(deltas);
+    if (request.replace) await store.savePurchase(invoice);
 
     await store.enqueue(SyncOutboxEntry(
       id: 0,

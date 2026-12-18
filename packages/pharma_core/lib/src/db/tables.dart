@@ -40,6 +40,9 @@ class Items extends Table {
   TextColumn get category => text().nullable()();
   TextColumn get form => text().nullable()();
   TextColumn get updatedAt => text().named('updated_at').nullable()();
+  BoolColumn get hidden =>
+      boolean().withDefault(const Constant(false))();
+
   IntColumn get rev => integer().withDefault(const Constant(1))();
 
   @override
@@ -306,4 +309,15 @@ class ShortageNotes extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// `app_settings` — what the shop tells the app about itself: its name, and
+/// anything else that used to be typed into the code.
+@DataClassName('SettingRow')
+class Settings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
 }

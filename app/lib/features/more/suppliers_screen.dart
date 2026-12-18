@@ -88,6 +88,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                           : 'آخر فاتورة ${_short(last.invoiceDate)} · ${theirs.length} فواتير · كاش',
                       value: _sum(theirs).grouped,
                       caption: 'الشهر',
+                      onTap: () => _editVendor(vendor),
                     );
                   },
                 ),
@@ -110,10 +111,17 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
     return iso;
   }
 
-  Future<void> _addVendor() async {
-    final name = TextEditingController();
-    final phone = TextEditingController();
-    final minimum = TextEditingController();
+  Future<void> _editVendor(Vendor vendor) => _vendorSheet(existing: vendor);
+
+  Future<void> _addVendor() => _vendorSheet();
+
+  /// One sheet for a new supplier and for one he is fixing: same fields, same
+  /// save, and an existing supplier keeps its id so its invoices stay its own.
+  Future<void> _vendorSheet({Vendor? existing}) async {
+    final name = TextEditingController(text: existing?.name ?? '');
+    final phone = TextEditingController(text: existing?.telephone ?? '');
+    final minimum = TextEditingController(
+        text: existing == null ? '' : existing.minimumOrder.plain);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -128,7 +136,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('مورد جديد',
+            Text(existing == null ? 'مورد جديد' : 'تعديل المورد',
                 style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -158,13 +166,16 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                   final vendorName = name.text.trim();
                   if (vendorName.isEmpty) return;
                   final store = ref.read(storeProvider);
-                  final existing = await store.vendors();
-                  final nextId = existing.isEmpty
-                      ? 1
-                      : existing
-                              .map((v) => v.id)
-                              .reduce((a, b) => a > b ? a : b) +
-                          1;
+                  var nextId = existing?.id;
+                  if (nextId == null) {
+                    final all = await store.vendors();
+                    nextId = all.isEmpty
+                        ? 1
+                        : all
+                                .map((v) => v.id)
+                                .reduce((a, b) => a > b ? a : b) +
+                            1;
+                  }
                   await store.upsertVendor(Vendor(
                     id: nextId,
                     name: vendorName,
@@ -179,7 +190,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                     });
                   }
                 },
-                child: const Text('حفظ المورد'),
+                child: Text(existing == null ? 'حفظ المورد' : 'حفظ التعديل'),
               ),
             ),
           ],

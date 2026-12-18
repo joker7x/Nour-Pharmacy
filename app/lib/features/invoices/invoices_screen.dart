@@ -39,6 +39,8 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       final day = now.subtract(Duration(days: i));
       all.addAll(await store.ticketsForDate(todayKey(day)));
     }
+    // A voided ticket stays in the archive but is not part of the day's money.
+    all.removeWhere((ticket) => ticket.status == 'voided');
     all.sort((a, b) => b.ticketNumber.compareTo(a.ticketNumber));
     return all;
   }
@@ -115,6 +117,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                             return InkWell(
                               onTap: () => context.push('/receipt',
                                   extra: ticket),
+                              onLongPress: () => _actions(ticket),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 20, vertical: 12),
@@ -127,18 +130,28 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                                           CrossAxisAlignment.end,
                                       children: [
                                         Text(
-                                            'فاتورة #${ticket.ticketNumber}',
+                                            'فاتورة رقم ${ticket.ticketNumber}',
                                             style: TextStyle(
                                                 fontSize: 13.5,
                                                 fontWeight: FontWeight.w600,
                                                 color: palette.ink)),
                                         Text(
-                                          '${ticket.time} · كاش · ${kItems.of(ticket.lines.length)}',
+                                          _subtitle(ticket),
                                           style: TextStyle(
                                               fontSize: 10.5,
                                               color: palette.muted),
                                         ),
                                       ],
+                                    ),
+                                    const SizedBox(width: 4),
+                                    InkWell(
+                                      onTap: () => _actions(ticket),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 4, vertical: 6),
+                                        child: Icon(Icons.more_vert,
+                                            size: 18, color: palette.muted),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -153,6 +166,200 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
         ),
       ),
     );
+  }
+
+  /// `11:20 · كاش · 3 أصناف`, with the state spelled out when the ticket is
+  /// not a plain sale.
+  String _subtitle(PosTicket ticket) {
+    final state = switch (ticket.status) {
+      'voided' => ' · ملغاة',
+      'returned' => ' · مرتجعة',
+      _ => ticket.type == 'return' ? ' · مرتجع' : '',
+    };
+    return '${ticket.time} · كاش · ${kItems.of(ticket.lines.length)}$state';
+  }
+
+  Future<void> _actions(PosTicket ticket) async {
+    final palette = kPalette;
+    final isReturn = ticket.type == 'return';
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: palette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+              child: Row(
+                children: [
+                  Text('فاتورة رقم ${ticket.ticketNumber}',
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink)),
+                  const Spacer(),
+                  MoneyText(ticket.grandTotal, size: 14),
+                ],
+              ),
+            ),
+            if (!isReturn) _sheetRow(sheetContext, 'تعديل الفاتورة', 'edit'),
+            if (!isReturn)
+              _sheetRow(sheetContext, 'اسم العميل على الفاتورة', 'edit_customer'),
+            if (!isReturn) _sheetRow(sheetContext, 'مرتجع', 'return'),
+            if (!isReturn) _sheetRow(sheetContext, 'إلغاء الفاتورة', 'void'),
+            _sheetRow(sheetContext, 'رجوع', 'cancel'),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null || choice == 'cancel') return;
+    switch (choice) {
+      case 'edit':
+        await context.push('/sale', extra: ticket);
+        if (!mounted) return;
+        setState(() => _tickets = _load());
+      case 'edit_customer':
+        await _nameCustomer(ticket);
+      case 'return':
+        await _returnTicket(ticket);
+      case 'void':
+        await _voidTicket(ticket);
+    }
+  }
+
+  Widget _sheetRow(BuildContext context, String label, String value) {
+    final palette = kPalette;
+    final danger = value == 'void';
+    return InkWell(
+      onTap: () => Navigator.of(context).pop(value),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: palette.line)),
+        ),
+        child: Text(label,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: danger ? palette.danger : palette.ink)),
+      ),
+    );
+  }
+
+  Future<void> _nameCustomer(PosTicket ticket) async {
+    final name = TextEditingController(text: ticket.customerName ?? '');
+    final phone = TextEditingController(text: ticket.customerPhone ?? '');
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kPalette.surface,
+        title: Text('اسم العميل',
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: kPalette.ink)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: name,
+              autofocus: true,
+              textAlign: TextAlign.end,
+              decoration: const InputDecoration(hintText: 'الاسم'),
+            ),
+            TextField(
+              controller: phone,
+              textAlign: TextAlign.end,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(hintText: 'التليفون (اختياري)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('رجوع',
+                style: TextStyle(fontSize: 14, color: kPalette.ink)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text('حفظ',
+                style: TextStyle(fontSize: 14, color: kPalette.accent)),
+          ),
+        ],
+      ),
+    );
+    if (save != true || !mounted) {
+      name.dispose();
+      phone.dispose();
+      return;
+    }
+    await ref.read(nameTicketCustomerProvider)(
+      ticket.id,
+      name: name.text,
+      phone: phone.text,
+    );
+    name.dispose();
+    phone.dispose();
+    if (!mounted) return;
+    setState(() => _tickets = _load());
+  }
+
+  Future<void> _voidTicket(PosTicket ticket) async {
+    final ok = await _confirm(
+      'إلغاء فاتورة رقم ${ticket.ticketNumber}؟',
+      'البضاعة ترجع للمخزن والفاتورة تفضل في الأرشيف مكتوب عليها ملغاة.',
+    );
+    if (!ok || !mounted) return;
+    await ref.read(voidSaleProvider)(ticket.id);
+    if (!mounted) return;
+    setState(() => _tickets = _load());
+  }
+
+  Future<void> _returnTicket(PosTicket ticket) async {
+    final ok = await _confirm(
+      'مرتجع فاتورة رقم ${ticket.ticketNumber}؟',
+      'البضاعة ترجع للمخزن والمبلغ ${ticket.grandTotal.grouped} يتسجل مرتجع على اليوم.',
+    );
+    if (!ok || !mounted) return;
+    await ref.read(returnSaleProvider)(ticket.id);
+    if (!mounted) return;
+    setState(() => _tickets = _load());
+  }
+
+  Future<bool> _confirm(String title, String body) async {
+    final answer = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kPalette.surface,
+        title: Text(title,
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: kPalette.ink)),
+        content: Text(body,
+            style: TextStyle(fontSize: 13, color: kPalette.muted)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('رجوع',
+                style: TextStyle(fontSize: 14, color: kPalette.ink)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text('تأكيد',
+                style: TextStyle(fontSize: 14, color: kPalette.accent)),
+          ),
+        ],
+      ),
+    );
+    return answer == true;
   }
 
   Widget _tabButton(String label, int index) {

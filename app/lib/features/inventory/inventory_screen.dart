@@ -32,10 +32,13 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   List<Item> _view(List<Item> all) {
     final now = DateTime.now();
-    var rows = all;
-    if (_tab == 1) rows = all.where((item) => item.isBelowMin).toList();
+    // A hidden item is off the shelf: it keeps its history but is not listed.
+    var rows = all.where((item) => !item.hidden).toList();
+    if (_tab == 1) {
+      rows = rows.where((item) => item.isBelowMin).toList();
+    }
     if (_tab == 2) {
-      rows = all
+      rows = rows
           .where((item) =>
               item.stockPacks > 0 &&
               daysToExpiry(item.expiryDate, now) <= 90)
@@ -62,7 +65,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           builder: (context, snapshot) {
             final all = snapshot.data ?? const <Item>[];
             final now = DateTime.now();
-            final low = all.where((item) => item.isBelowMin).length;
+            final low =
+                all.where((item) => !item.hidden && item.isBelowMin).length;
             final expiring = all
                 .where((item) =>
                     item.stockPacks > 0 &&

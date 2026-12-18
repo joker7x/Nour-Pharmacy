@@ -43,8 +43,6 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   child: Row(
                     children: [
-                      Icon(Icons.notifications_none,
-                          size: 22, color: palette.ink),
                       const Spacer(),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,

@@ -186,17 +186,14 @@ void main() {
     expect(find.text('7,273.50'), findsWidgets);
   });
 
-  testWidgets('the من and إلى chips open a date picker', (tester) async {
+  testWidgets('the المدة chip opens the range picker', (tester) async {
     await open(tester, MemoryPharmacyStore(items: [shelfItem]));
 
-    await tester.tap(find.text('من'));
+    await tester.tap(find.text('المدة'));
     await tester.pumpAndSettle();
-    expect(find.byType(DatePickerDialog), findsOneWidget);
-    await tester.tap(find.byType(TextButton).first);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('إلى'));
-    await tester.pumpAndSettle();
-    expect(find.byType(DatePickerDialog), findsOneWidget);
+    // The shop's own two-date sheet, not Flutter's range picker, which
+    // overflows a 392 wide phone in Arabic.
+    expect(find.text('اختار البداية'), findsOneWidget);
+    expect(find.text('اختار النهاية'), findsOneWidget);
   });
 }

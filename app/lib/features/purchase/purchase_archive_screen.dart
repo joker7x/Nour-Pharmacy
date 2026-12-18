@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
@@ -7,6 +8,7 @@ import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sub_page.dart';
+import '../../widgets/range_sheet.dart';
 
 /// Every supplier invoice the shop has saved, searched the way he looks for
 /// one: by the supplier's name, by the invoice number, or by the day it was
@@ -155,25 +157,58 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
     return _matchesDate(query, invoice.invoiceDate);
   }
 
-  Future<void> _pickDate(bool from) async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: (from ? _from : _to) ?? now,
-      firstDate: DateTime(2020),
-      lastDate: now,
-      locale: const Locale('ar', 'EG'),
-    );
-    if (picked == null) return;
+  /// من and إلى in one chip, because two chips cannot both fit on the line
+  /// once the labels grow. The chip carries the range it holds and opens the
+  /// range picker.
+  Future<void> _pickRange() async {
+    final picked = await pickShopRange(context, from: _from, to: _to);
+    if (picked == null || !mounted) return;
     setState(() {
+      _from = picked.start;
+      _to = picked.end;
       _range = 0;
-      if (from) {
-        _from = picked;
-      } else {
-        _to = picked;
-      }
+      _all = _load();
     });
   }
+
+  String _rangeLabel() {
+    String two(int value) => value.toString().padLeft(2, '0');
+    final from = _from;
+    final to = _to;
+    if (from == null || to == null) return 'المدة';
+    return '${two(from.day)}/${two(from.month)} — ${two(to.day)}/${two(to.month)}';
+  }
+
+  Widget _rangeChipPick() {
+    final palette = kPalette;
+    final on = _from != null && _to != null;
+    return InkWell(
+      onTap: _pickRange,
+      borderRadius: BorderRadius.circular(Radii.pill),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: on ? palette.tint : palette.surface,
+          borderRadius: BorderRadius.circular(Radii.pill),
+          border: Border.all(color: on ? palette.accent : palette.line),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.event,
+                size: 14, color: on ? palette.accent : palette.muted),
+            const SizedBox(width: 4),
+            Text(_rangeLabel(),
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: on ? palette.accent : palette.muted)),
+          ],
+        ),
+      ),
+    );
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -234,8 +269,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                     _rangeChip('الكل', 0),
                     _rangeChip('الشهر ده', 1),
                     _rangeChip('آخر 3 شهور', 2),
-                    _dateChip('من', _from, () => _pickDate(true)),
-                    _dateChip('إلى', _to, () => _pickDate(false)),
+                    _rangeChipPick(),
                   ],
                 ),
               ),
@@ -292,7 +326,9 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                             height: 1, color: palette.line),
                         itemBuilder: (context, index) {
                           final invoice = rows[index];
-                          return Padding(
+                          return InkWell(
+                            onTap: () => _actions(invoice),
+                            child: Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 20, vertical: 12),
                             child: Row(
@@ -302,7 +338,10 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.end,
                                     children: [
-                                      Text('فاتورة #${invoice.invoiceCode}',
+                                      Text(
+                                          invoice.status == 'voided'
+                                              ? 'فاتورة رقم ${invoice.invoiceCode} · ملغاة'
+                                              : 'فاتورة رقم ${invoice.invoiceCode}',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
@@ -336,6 +375,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                                 ),
                               ],
                             ),
+                          ),
                           );
                         },
                       ),
@@ -345,6 +385,137 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
         );
       },
     );
+  }
+
+  /// تعديل reopens the saved invoice with its lines; إلغاء puts the boxes
+  /// back out of the shop and marks the row ملغاة. Nothing is deleted.
+  Future<void> _actions(PurchaseInvoice invoice) async {
+    final palette = kPalette;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: palette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+              child: Row(
+                children: [
+                  Text('فاتورة رقم ${invoice.invoiceCode}',
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink)),
+                  const Spacer(),
+                  Text(invoice.grandTotal.grouped,
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink)),
+                ],
+              ),
+            ),
+            if (invoice.status != 'voided') ...[
+              _sheetRow(sheetContext, 'تعديل الفاتورة', 'edit'),
+              _sheetRow(sheetContext, 'إلغاء الفاتورة', 'void'),
+            ],
+            _sheetRow(sheetContext, 'رجوع', 'cancel'),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null || choice == 'cancel') return;
+    if (choice == 'edit') {
+      await context.push('/purchase', extra: invoice);
+      if (!mounted) return;
+      setState(() => _all = _load());
+      return;
+    }
+    final ok = await _confirmVoid(invoice);
+    if (!ok || !mounted) return;
+    final result = await ref.read(voidPurchaseProvider)(invoice.id);
+    if (!mounted) return;
+    setState(() => _all = _load());
+    if (!result.result.isShort) return;
+    final short = result.result.shortfalls;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kPalette.surface,
+        title: Text('الفاتورة اتلغت',
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: kPalette.ink)),
+        content: Text(
+          'اتشال من المخزن اللي كان موجود بس. الباقي اتباع قبل كده:\n'
+          '${short.map((line) => '${line.name}: ${line.packs} علبة و${line.units} شريط').join('\n')}',
+          style: TextStyle(fontSize: 13, color: kPalette.muted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text('تمام',
+                style: TextStyle(fontSize: 14, color: kPalette.accent)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sheetRow(BuildContext context, String label, String value) {
+    final palette = kPalette;
+    return InkWell(
+      onTap: () => Navigator.of(context).pop(value),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: palette.line)),
+        ),
+        child: Text(label,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: value == 'void' ? palette.danger : palette.ink)),
+      ),
+    );
+  }
+
+  Future<bool> _confirmVoid(PurchaseInvoice invoice) async {
+    final answer = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kPalette.surface,
+        title: Text('إلغاء فاتورة رقم ${invoice.invoiceCode}؟',
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: kPalette.ink)),
+        content: Text(
+            'العلب ترجع تخرج من المخزن والفاتورة تفضل في الأرشيف مكتوب عليها ملغاة.',
+            style: TextStyle(fontSize: 13, color: kPalette.muted)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('رجوع',
+                style: TextStyle(fontSize: 14, color: kPalette.ink)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text('تأكيد',
+                style: TextStyle(fontSize: 14, color: kPalette.accent)),
+          ),
+        ],
+      ),
+    );
+    return answer == true;
   }
 
   Widget _itemChip() {
@@ -410,36 +581,6 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
     );
   }
 
-  Widget _dateChip(String label, DateTime? date, VoidCallback onTap) {
-    final palette = kPalette;
-    final on = date != null;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.pill),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: on ? palette.tint : palette.surface,
-          borderRadius: BorderRadius.circular(Radii.pill),
-          border: Border.all(color: on ? palette.accent : palette.line),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.event, size: 14, color: on ? palette.accent : palette.muted),
-            const SizedBox(width: 4),
-            Text(
-              on ? '$label ${_shortDate(todayKey(date))}' : label,
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: on ? palette.accent : palette.muted),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   /// `15/12` for the row, the year only when it is not this one.
   String _shortDate(String isoDate) {

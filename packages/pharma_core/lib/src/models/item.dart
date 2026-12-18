@@ -8,6 +8,7 @@ class Item {
     required this.name,
     this.commercialName,
     this.activeSubstance,
+    this.hidden = false,
     this.category,
     this.form,
     this.shelfLocation,
@@ -27,6 +28,10 @@ class Item {
   final String name;
   final String? commercialName;
   final String? activeSubstance;
+
+  /// Hidden from the shelf and from selling, never deleted: old invoices and
+  /// tickets keep pointing at it.
+  final bool hidden;
   final String? category;
   final String? form;
   final String? shelfLocation;
@@ -65,6 +70,7 @@ class Item {
     String? name,
     String? commercialName,
     String? activeSubstance,
+    bool? hidden,
     String? category,
     String? form,
     String? shelfLocation,
@@ -84,6 +90,7 @@ class Item {
       name: name ?? this.name,
       commercialName: commercialName ?? this.commercialName,
       activeSubstance: activeSubstance ?? this.activeSubstance,
+      hidden: hidden ?? this.hidden,
       category: category ?? this.category,
       form: form ?? this.form,
       shelfLocation: shelfLocation ?? this.shelfLocation,
@@ -107,6 +114,7 @@ class Item {
         'name': name,
         if (commercialName != null) 'commercialName': commercialName,
         if (activeSubstance != null) 'activeSubstance': activeSubstance,
+        'hidden': hidden,
         if (category != null) 'category': category,
         if (form != null) 'form': form,
         if (shelfLocation != null) 'shelfLocation': shelfLocation,

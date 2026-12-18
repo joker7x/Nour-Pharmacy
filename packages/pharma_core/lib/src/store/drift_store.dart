@@ -42,6 +42,7 @@ class DriftPharmacyStore implements PharmacyStore {
         minStockAlert: row.minStockAlert,
         expiryDate: row.expiryDate ?? '',
         updatedAt: row.updatedAt ?? '',
+        hidden: row.hidden,
         rev: row.rev,
       );
 
@@ -62,6 +63,7 @@ class DriftPharmacyStore implements PharmacyStore {
         minStockAlert: Value(item.minStockAlert),
         expiryDate: Value(item.expiryDate.isEmpty ? null : item.expiryDate),
         updatedAt: Value(item.updatedAt.isEmpty ? null : item.updatedAt),
+        hidden: Value(item.hidden),
         rev: Value(item.rev),
       );
 
@@ -132,6 +134,18 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   // -------------------------------------------------------------- customers
+
+  @override
+  Future<Map<String, String>> appSettings() async {
+    final rows = await db.select(db.settings).get();
+    return {for (final row in rows) row.key: row.value};
+  }
+
+  @override
+  Future<void> setAppSetting(String key, String value) async {
+    await db.into(db.settings).insertOnConflictUpdate(
+        SettingsCompanion.insert(key: key, value: value));
+  }
 
   @override
   Future<int> removeSeedRows({
@@ -279,6 +293,36 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<void> saveTicket(PosTicket ticket) async {
+    await db.into(db.posTickets).insertOnConflictUpdate(
+          PosTicketsCompanion.insert(
+            id: ticket.id,
+            ticketNumber: Value(ticket.ticketNumber),
+            date: Value(ticket.date),
+            time: Value(ticket.time),
+            type: Value(ticket.type),
+            cashier: Value(ticket.cashierName),
+            shiftId: Value(ticket.shiftId),
+            customerName: Value(ticket.customerName),
+            customerPhone: Value(ticket.customerPhone),
+            deliveryAddress: Value(ticket.deliveryAddress),
+            deliveryFee: Value(ticket.deliveryFee),
+            subtotal: Value(ticket.subtotal),
+            discount: Value(ticket.discount),
+            grandTotal: Value(ticket.grandTotal),
+            paidAmount: Value(ticket.paidAmount),
+            changeAmount: Value(ticket.changeAmount),
+            paymentMethod: Value(ticket.paymentMethod),
+            status: Value(ticket.status),
+            lines: Value(
+                jsonEncode(ticket.lines.map((line) => line.toJson()).toList())),
+            createdAt: Value(ticket.createdAt),
+            rev: Value(ticket.rev),
+          ),
+        );
+  }
+
+  @override
   Future<PosTicket?> ticketById(String id) async {
     final row = await (db.select(db.posTickets)..where((t) => t.id.equals(id)))
         .getSingleOrNull();
@@ -405,6 +449,29 @@ class DriftPharmacyStore implements PharmacyStore {
           );
       return true;
     });
+  }
+
+  @override
+  Future<void> savePurchase(PurchaseInvoice invoice) async {
+    await db.into(db.purchaseInvoices).insertOnConflictUpdate(
+          PurchaseInvoicesCompanion.insert(
+            id: invoice.id,
+            invoiceNumber: Value(invoice.invoiceCode),
+            vendorId: Value(invoice.vendorId),
+            vendorName: Value(invoice.vendorName),
+            date: Value(invoice.invoiceDate),
+            time: Value(invoice.time),
+            subtotal: Value(invoice.subtotal),
+            taxAmount: Value(invoice.taxTotal),
+            discountAmount: Value(invoice.discountTotal),
+            grandTotal: Value(invoice.grandTotal),
+            status: Value(invoice.status),
+            lines: Value(jsonEncode(
+                invoice.lines.map((line) => line.toJson()).toList())),
+            notes: Value(invoice.notes),
+            rev: Value(invoice.rev),
+          ),
+        );
   }
 
   @override

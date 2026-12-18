@@ -16,7 +16,11 @@ import 'purchase_controller.dart';
 /// and the line count, the lines themselves, and the cash total pinned to the
 /// bottom edge.
 class PurchaseScreen extends ConsumerStatefulWidget {
-  const PurchaseScreen({super.key});
+  const PurchaseScreen({super.key, this.invoice});
+
+  /// The invoice he is correcting, when he opened a saved one from the
+  /// archive. Null on a fresh invoice.
+  final PurchaseInvoice? invoice;
 
   @override
   ConsumerState<PurchaseScreen> createState() => _PurchaseScreenState();
@@ -30,7 +34,14 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
   @override
   void initState() {
     super.initState();
-    _loadVendors();
+    final existing = widget.invoice;
+    if (existing != null) {
+      // The lines come back first so the sheet never opens empty over a
+      // saved invoice.
+      ref.read(purchaseControllerProvider.notifier).edit(existing);
+    } else {
+      _loadVendors();
+    }
   }
 
   Future<void> _loadVendors() async {
@@ -365,7 +376,8 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.check, size: 20),
-                      label: Text('حفظ الفاتورة · ${state.total.grouped}'),
+                      label: Text(
+                          '${ref.read(purchaseControllerProvider.notifier).editingId == null ? 'حفظ الفاتورة' : 'حفظ التعديل'} · ${state.total.grouped}'),
                     ),
                   ),
                 ],

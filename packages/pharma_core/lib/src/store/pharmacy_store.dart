@@ -26,6 +26,11 @@ abstract class PharmacyStore {
   Future<List<ShortageNote>> shortageNotesBetween(String from, String to);
   Future<bool> insertShortageNoteIfAbsent(ShortageNote note);
 
+  /// The shop's own settings, kept beside the data so every screen reads the
+  /// same name.
+  Future<Map<String, String>> appSettings();
+  Future<void> setAppSetting(String key, String value);
+
   /// Removes rows the demo seed wrote, named by their fixed ids and nothing
   /// else. Returns how many rows went.
   Future<int> removeSeedRows({
@@ -47,6 +52,10 @@ abstract class PharmacyStore {
 
   Future<int> nextTicketNumber(String date);
   Future<bool> insertTicketIfAbsent(PosTicket ticket);
+  /// Writes a ticket over the one already saved under the same id. Used when
+  /// he corrects a ticket, returns it, or voids it: the number and the row
+  /// stay, the state changes.
+  Future<void> saveTicket(PosTicket ticket);
   Future<PosTicket?> ticketById(String id);
   Future<List<PosTicket>> ticketsForDate(String date);
 
@@ -57,6 +66,8 @@ abstract class PharmacyStore {
   Future<int> ticketCount({String? date});
 
   Future<bool> insertPurchaseIfAbsent(PurchaseInvoice invoice);
+  /// Writes a supplier invoice over the one already saved under the same id.
+  Future<void> savePurchase(PurchaseInvoice invoice);
   Future<PurchaseInvoice?> purchaseById(String id);
   Future<int> purchaseCount();
 

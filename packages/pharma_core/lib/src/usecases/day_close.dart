@@ -34,11 +34,21 @@ class DayTotals {
     var count = 0;
 
     for (final ticket in tickets) {
-      if (ticket.status == 'returned') {
-        returns = returns + ticket.grandTotal;
+      // A return is money going back out, whatever shape the row takes: the
+      // return ticket itself (negative total), or the sale it came from when
+      // the whole sale came back. The goods' cost comes back out with it, so
+      // the profit is not counted on what the shop no longer sold.
+      if (ticket.type == 'return') {
+        returns = returns + Money(ticket.grandTotal.piasters.abs());
+        cost = cost - Money(ticket.cost.piasters.abs());
         continue;
       }
-      if (ticket.status != 'completed') continue;
+      // A returned sale still happened: it counts as a sale here, and the
+      // return ticket above takes the same money back out, so the day nets to
+      // zero by itself. A voided ticket is the one that is out of the money.
+      if (ticket.status != 'completed' && ticket.status != 'returned') {
+        continue;
+      }
       count++;
       gross = gross + ticket.grandTotal;
       discount = discount + ticket.discount;

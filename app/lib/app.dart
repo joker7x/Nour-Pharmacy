@@ -39,9 +39,10 @@ final _router = GoRouter(
     ),
     GoRoute(
       path: '/sale',
-      builder: (_, __) => BackScope(
+      builder: (_, state) => BackScope(
         back: '/home',
-        child: const SaleScreen(),
+        child: SaleScreen(
+            ticket: state.extra is PosTicket ? state.extra as PosTicket : null),
       ),
     ),
     GoRoute(
@@ -64,9 +65,12 @@ final _router = GoRouter(
     ),
     GoRoute(
       path: '/purchase',
-      builder: (_, __) => BackScope(
+      builder: (_, state) => BackScope(
         back: '/home',
-        child: const PurchaseScreen(),
+        child: PurchaseScreen(
+            invoice: state.extra is PurchaseInvoice
+                ? state.extra as PurchaseInvoice
+                : null),
       ),
     ),
     GoRoute(

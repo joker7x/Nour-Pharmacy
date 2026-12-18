@@ -173,6 +173,40 @@ class PosTicket {
   final Money deliveryFee;
   final int rev;
 
+  /// The same ticket with one thing changed: the number, the customer, or the
+  /// state after it was voided or returned.
+  PosTicket copyWith({
+    String? type,
+    String? status,
+    String? customerName,
+    String? customerPhone,
+    int? rev,
+  }) {
+    return PosTicket(
+      id: id,
+      ticketNumber: ticketNumber,
+      type: type ?? this.type,
+      date: date,
+      time: time,
+      createdAt: createdAt,
+      shiftId: shiftId,
+      cashierName: cashierName,
+      lines: lines,
+      subtotal: subtotal,
+      discount: discount,
+      grandTotal: grandTotal,
+      paidAmount: paidAmount,
+      changeAmount: changeAmount,
+      paymentMethod: paymentMethod,
+      status: status ?? this.status,
+      customerName: customerName ?? this.customerName,
+      customerPhone: customerPhone ?? this.customerPhone,
+      deliveryAddress: deliveryAddress,
+      deliveryFee: deliveryFee,
+      rev: rev ?? this.rev,
+    );
+  }
+
   int get itemCount => lines.length;
 
   int get packsSold => lines.fold(0, (sum, line) => sum + line.packs);

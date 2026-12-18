@@ -28,6 +28,7 @@ class MemoryPharmacyStore implements PharmacyStore {
   final Map<int, Vendor> _vendors = {};
   final Map<int, Customer> _customers = {};
   final Map<String, ShortageNote> _shortageNotes = {};
+  final Map<String, String> _settings = {};
   final Map<String, PosTicket> _tickets = {};
   final Map<String, PurchaseInvoice> _purchases = {};
   final Map<String, StockMovement> _movements = {};
@@ -80,10 +81,19 @@ class MemoryPharmacyStore implements PharmacyStore {
     return rows;
   }
 
+  @override
   Future<bool> insertShortageNoteIfAbsent(ShortageNote note) async {
     if (_shortageNotes.containsKey(note.id)) return false;
     _shortageNotes[note.id] = note;
     return true;
+  }
+
+  @override
+  Future<Map<String, String>> appSettings() async => {..._settings};
+
+  @override
+  Future<void> setAppSetting(String key, String value) async {
+    _settings[key] = value;
   }
 
   @override
@@ -117,6 +127,7 @@ class MemoryPharmacyStore implements PharmacyStore {
     return removed;
   }
 
+  @override
   Future<List<Customer>> customers() async => _customers.values.toList();
 
   @override
@@ -153,6 +164,11 @@ class MemoryPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<void> saveTicket(PosTicket ticket) async {
+    _tickets[ticket.id] = ticket;
+  }
+
+  @override
   Future<PosTicket?> ticketById(String id) async => _tickets[id];
 
   @override
@@ -182,6 +198,11 @@ class MemoryPharmacyStore implements PharmacyStore {
     if (_purchases.containsKey(invoice.id)) return false;
     _purchases[invoice.id] = invoice;
     return true;
+  }
+
+  @override
+  Future<void> savePurchase(PurchaseInvoice invoice) async {
+    _purchases[invoice.id] = invoice;
   }
 
   @override

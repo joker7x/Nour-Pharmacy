@@ -154,6 +154,35 @@ void main() {
     await shot(tester, 'new-purchase-archive-item');
   });
 
+  testWidgets('purchase archive row menu', (tester) async {
+    final store = MemoryPharmacyStore();
+    final line = PurchaseLine.price(
+      id: 'l1',
+      item: item(1, 'أوجمنتين 1 جم', '62.00'),
+      packs: 10,
+    );
+    await store.insertPurchaseIfAbsent(PurchaseInvoice(
+      id: 'p1',
+      invoiceCode: '87774',
+      vendorId: 1,
+      vendorName: 'ابن سينا للتوزيع',
+      invoiceDate: todayKey(DateTime.now()),
+      time: '11:20',
+      lines: [line],
+      subtotal: line.lineTotal,
+      taxTotal: Money.zero,
+      discountTotal: Money.zero,
+      grandTotal: line.lineTotal,
+      status: 'received',
+    ));
+    await mount(tester, const PurchaseArchiveScreen(), store: store);
+    await tester.pumpAndSettle();
+    // Tapping the row is what opens تعديل / إلغاء for a saved invoice.
+    await tester.tap(find.textContaining('فاتورة رقم 87774'));
+    await tester.pumpAndSettle();
+    await shot(tester, 'new-purchase-archive-menu');
+  });
+
   testWidgets('supplier line discount sheet', (tester) async {
     await mount(
       tester,

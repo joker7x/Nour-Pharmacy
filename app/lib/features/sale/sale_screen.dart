@@ -13,7 +13,11 @@ import '../../widgets/common.dart';
 import 'sale_controller.dart';
 
 class SaleScreen extends ConsumerStatefulWidget {
-  const SaleScreen({super.key});
+  const SaleScreen({super.key, this.ticket});
+
+  /// The ticket he is correcting, when he opened a saved one. Null on a new
+  /// sale.
+  final PosTicket? ticket;
 
   @override
   ConsumerState<SaleScreen> createState() => _SaleScreenState();
@@ -28,6 +32,15 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   String? _undoLabel;
   List<SaleLineDraft>? _undoLines;
   Timer? _undoTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    final ticket = widget.ticket;
+    if (ticket != null) {
+      ref.read(saleControllerProvider.notifier).edit(ticket);
+    }
+  }
 
   @override
   void dispose() {
@@ -70,7 +83,8 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     }
     final items = await ref.read(storeProvider).searchItems(query, limit: 6);
     if (!mounted) return;
-    setState(() => _results = items);
+    // A hidden item is off the shelf: it cannot be sold.
+    setState(() => _results = items.where((item) => !item.hidden).toList());
   }
 
   /// Takes a line off with a five second way back: no dialog in the middle of
@@ -89,12 +103,110 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     _offerUndo('اتمسحت ${kItems.of(before.length)}', before);
   }
 
+  /// Names the customer on this sale: one of the shop's own customers, or a
+  /// name and a number typed on the spot.
+  Future<void> _pickCustomer(
+      SaleState state, SaleController controller) async {
+    final palette = kPalette;
+    final customers = await ref.read(storeProvider).customers();
+    if (!mounted) return;
+    final name = TextEditingController(text: state.customerName ?? '');
+    final phone = TextEditingController(text: state.customerPhone ?? '');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setSheet) => AlertDialog(
+          backgroundColor: palette.surface,
+          title: Text('العميل',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: palette.ink)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                TextField(
+                  controller: name,
+                  textAlign: TextAlign.end,
+                  decoration: const InputDecoration(hintText: 'الاسم'),
+                ),
+                TextField(
+                  controller: phone,
+                  textAlign: TextAlign.end,
+                  keyboardType: TextInputType.phone,
+                  decoration:
+                      const InputDecoration(hintText: 'التليفون (اختياري)'),
+                ),
+                if (customers.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      for (final customer in customers.take(12))
+                        InkWell(
+                          onTap: () => setSheet(() {
+                            name.text = customer.name;
+                            phone.text = customer.phone;
+                          }),
+                          borderRadius: BorderRadius.circular(Radii.pill),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              borderRadius:
+                                  BorderRadius.circular(Radii.pill),
+                              border: Border.all(color: palette.line),
+                            ),
+                            child: Text(customer.name,
+                                style: TextStyle(
+                                    fontSize: 12, color: palette.ink)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text('بدون عميل',
+                  style: TextStyle(fontSize: 14, color: palette.muted)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text('حفظ',
+                  style: TextStyle(fontSize: 14, color: palette.accent)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) {
+      name.dispose();
+      phone.dispose();
+      return;
+    }
+    if (saved == true) {
+      controller.setCustomer(name: name.text, phone: phone.text);
+    } else if (saved == false) {
+      controller.setCustomer(name: '');
+    }
+    name.dispose();
+    phone.dispose();
+  }
+
   Future<void> _addByBarcode() async {
     final code = await scanBarcode(context);
     if (code == null || !mounted) return;
     final item = await ref.read(storeProvider).itemByCode(code);
     if (!mounted) return;
-    if (item == null) {
+    if (item == null || item.hidden) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('مفيش صنف بالباركود $code')),
       );
@@ -134,7 +246,10 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text('بيع جديد',
+                      Text(
+                          state.editingNumber == null
+                              ? 'بيع جديد'
+                              : 'تعديل فاتورة رقم ${state.editingNumber}',
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
@@ -180,6 +295,59 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                           Icon(Icons.qr_code_scanner, size: 20),
                           SizedBox(width: 6),
                           Text('سكان'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // The customer, when he names one: a sale to a name is still
+            // that name's when he looks it up later.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: Row(
+                children: [
+                  const Spacer(),
+                  InkWell(
+                    onTap: () => _pickCustomer(state, controller),
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: state.customerName == null
+                            ? palette.surface
+                            : palette.tint,
+                        borderRadius: BorderRadius.circular(Radii.pill),
+                        border: Border.all(
+                            color: state.customerName == null
+                                ? palette.line
+                                : palette.accent),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.person_outline,
+                              size: 14,
+                              color: state.customerName == null
+                                  ? palette.muted
+                                  : palette.accent),
+                          const SizedBox(width: 4),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 220),
+                            child: Text(
+                              state.customerName ?? 'العميل',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: state.customerName == null
+                                      ? palette.muted
+                                      : palette.accent),
+                            ),
+                          ),
                         ],
                       ),
                     ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show invoicesWord, todayKey;
 import '../../widgets/sub_page.dart';
@@ -59,7 +60,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
   Future<_ShiftData> _load() async {
     final store = ref.read(storeProvider);
     final today = todayKey(DateTime.now());
-    final tickets = await store.ticketsForDate(today);
+    final tickets = liveTickets(await store.ticketsForDate(today));
     final expenses = await store.expensesBetween(today, today);
     final shifts = await store.closedShifts(limit: 5);
     Shift? closed;

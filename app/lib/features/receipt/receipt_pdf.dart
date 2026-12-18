@@ -10,6 +10,7 @@ import 'package:pharma_core/pharma_core.dart';
 Future<Uint8List> receiptPdf(
   PosTicket ticket, {
   String pharmacy = 'صيدلية النور',
+  String phone = '',
 }) async {
   final regular = await _load('IBMPlexSansArabic-Regular.ttf');
   final bold = await _load('IBMPlexSansArabic-Bold.ttf');
@@ -44,15 +45,30 @@ Future<Uint8List> receiptPdf(
               child: pw.Text(pharmacy,
                   style: pw.TextStyle(font: bold, fontSize: 14)),
             ),
+            if (phone.trim().isNotEmpty) ...[
+              pw.SizedBox(height: 1),
+              pw.Center(
+                child: pw.Text(phone.trim(),
+                    style: pw.TextStyle(font: regular, fontSize: 8.5)),
+              ),
+            ],
             pw.SizedBox(height: 2),
             pw.Center(
-              child: pw.Text('فاتورة #${ticket.ticketNumber}',
+              child: pw.Text('فاتورة رقم ${ticket.ticketNumber}',
                   style: pw.TextStyle(font: regular, fontSize: 9)),
             ),
             pw.Center(
               child: pw.Text('${_date(ticket.date)} · ${ticket.time}',
                   style: pw.TextStyle(font: regular, fontSize: 8.5)),
             ),
+            if (ticket.customerName != null &&
+                ticket.customerName!.trim().isNotEmpty) ...[
+              pw.SizedBox(height: 3),
+              pw.Center(
+                child: pw.Text('العميل: ${ticket.customerName!.trim()}',
+                    style: pw.TextStyle(font: bold, fontSize: 9)),
+              ),
+            ],
             pw.SizedBox(height: 6),
             pw.Divider(borderStyle: pw.BorderStyle.dashed, height: 6),
             for (final line in ticket.lines)
@@ -78,7 +94,7 @@ Future<Uint8List> receiptPdf(
             row('الباقي', ticket.changeAmount.plain),
             pw.SizedBox(height: 8),
             pw.Center(
-              child: pw.Text('شكراً · ${ticket.cashierName}',
+              child: pw.Text('شكراً، ${ticket.cashierName}',
                   style: pw.TextStyle(font: regular, fontSize: 8)),
             ),
           ],

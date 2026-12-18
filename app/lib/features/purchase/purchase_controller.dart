@@ -133,11 +133,57 @@ class PurchaseState {
 class PurchaseController extends Notifier<PurchaseState> {
   final IdGenerator _ids = UlidGenerator();
   String? _invoiceId;
+  bool _replacing = false;
+
+  /// The id of the invoice being corrected, so the screen knows whether its
+  /// button says حفظ or حفظ التعديل.
+  String? get editingId => _replacing ? _invoiceId : null;
 
   @override
   PurchaseState build() => const PurchaseState();
 
   String get invoiceId => _invoiceId ??= _ids.next();
+
+  /// Opens an invoice he already saved: the supplier, the number and every
+  /// line come back exactly as they were stored, and saving writes over the
+  /// same row instead of making a second one.
+  Future<void> edit(PurchaseInvoice invoice) async {
+    final store = ref.read(storeProvider);
+    final vendor = await store.vendorById(invoice.vendorId) ??
+        Vendor(
+          id: invoice.vendorId,
+          name: invoice.vendorName,
+          shortname: invoice.vendorName,
+          telephone: '',
+          type: 'supplier',
+          tradeDiscountBasisPoints: 0,
+          extraDiscountBasisPoints: 0,
+          active: true,
+          minimumOrder: Money.zero,
+          paymentTermsDays: 0,
+        );
+    final lines = <PurchaseLineInput>[];
+    for (final line in invoice.lines) {
+      final item = await store.itemById(line.itemId);
+      if (item == null) continue;
+      lines.add(PurchaseLineInput(
+        item: item,
+        packs: line.packs,
+        bonus: line.bonus,
+        publicPrice: line.salesPrice,
+        pharmacistPrice: line.costPrice,
+        discount: line.discount,
+        expiryDate: line.expiryDate,
+      ));
+    }
+    _invoiceId = invoice.id;
+    _replacing = true;
+    state = PurchaseState(
+      vendor: vendor,
+      invoiceCode: invoice.invoiceCode,
+      lines: lines,
+    );
+  }
 
   void setVendor(Vendor vendor) =>
       state = state.copyWith(vendor: vendor, clearError: true);
@@ -174,12 +220,14 @@ class PurchaseController extends Notifier<PurchaseState> {
     try {
       final result = await ref.read(savePurchaseProvider)(PurchaseRequest(
         invoiceId: invoiceId,
+        replace: _replacing,
         vendor: vendor,
         invoiceCode: state.invoiceCode.isEmpty ? '-' : state.invoiceCode,
         at: DateTime.now(),
         lines: state.lines.map((line) => line.toDraft()).toList(),
       ));
       _invoiceId = null;
+      _replacing = false;
       state = PurchaseState(
         vendor: vendor,
         invoiceCode: '',

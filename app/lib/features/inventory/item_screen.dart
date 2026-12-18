@@ -45,6 +45,46 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
     if (saved != null) _reload(saved);
   }
 
+  /// Hides the item from the shelf and from selling, without touching its
+  /// history: old invoices and tickets keep pointing at it. Asked once.
+  Future<void> _toggleHidden() async {
+    final hide = !_item.hidden;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kPalette.surface,
+        title: Text(hide ? 'إخفاء الصنف' : 'إرجاع الصنف',
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: kPalette.ink)),
+        content: Text(
+          hide
+              ? 'الصنف هيتشال من المخزن والبيع، وفواتيره القديمة تفضل زي ما هي.'
+              : 'الصنف هيرجع يظهر في المخزن والبيع.',
+          style: TextStyle(fontSize: 13.5, color: kPalette.muted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('رجوع',
+                style: TextStyle(fontSize: 14, color: kPalette.ink)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(hide ? 'اخفيه' : 'رجّعه',
+                style: TextStyle(fontSize: 14, color: kPalette.accent)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final updated = _item.copyWith(hidden: hide);
+    await ref.read(storeProvider).upsertItem(updated);
+    if (!mounted) return;
+    _reload(updated);
+  }
+
   void _order() {
     ref.read(purchaseControllerProvider.notifier).addItem(_item);
     context.go('/purchase');
@@ -67,6 +107,18 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       back: '/inventory',
       actionIcon: Icons.edit_outlined,
       onAction: _edit,
+      extraActions: [
+        PopupMenuButton<int>(
+          icon: Icon(Icons.more_vert, size: 20, color: palette.ink),
+          onSelected: (_) => _toggleHidden(),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: 0,
+              child: Text(_item.hidden ? 'إرجاع الصنف' : 'إخفاء الصنف'),
+            ),
+          ],
+        ),
+      ],
       footer: PageAction(
         label: 'طلب من المورد · ${_item.costPrice.grouped}',
         icon: Icons.local_shipping_outlined,
