@@ -37,6 +37,51 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     setState(() => _results = items);
   }
 
+  /// Takes a line off with a five second way back: no dialog in the middle of
+  /// a sale, and nothing lost by a wrong tap.
+  void _delete(int index) {
+    final controller = ref.read(saleControllerProvider.notifier);
+    final line = ref.read(saleControllerProvider).lines[index];
+    final at = index;
+    controller.removeAt(index);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('اتشال ${line.item.name}'),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: 'رجّعه',
+          onPressed: () {
+            controller.addItem(line.item,
+                packs: line.packs, units: line.units);
+            // The restored line goes back where it was, as far as the list
+            // still has room for it.
+            final lines = ref.read(saleControllerProvider).lines;
+            if (at < lines.length) {
+              final restored = lines.removeAt(lines.length - 1);
+              lines.insert(at, restored);
+              controller.setLines(lines);
+            }
+          },
+        ),
+      ));
+  }
+
+  void _clearAll(SaleController controller) {
+    final lines = [...ref.read(saleControllerProvider).lines];
+    controller.clear();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('اتمسحت ${kItems.of(lines.length)}'),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: 'رجّعهم',
+          onPressed: () => controller.setLines(lines),
+        ),
+      ));
+  }
+
   Future<void> _addByBarcode() async {
     final code = await scanBarcode(context);
     if (code == null || !mounted) return;
@@ -48,7 +93,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
       );
       return;
     }
-    ref.read(saleControllerProvider.notifier).addItem(item);
+    ref.read(saleControllerProvider.notifier).scan(item);
   }
 
   @override
@@ -70,6 +115,13 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     onPressed: () => context.go('/home'),
                     icon: const Icon(Icons.arrow_forward_ios, size: 18),
                     color: palette.ink,
+                  ),
+                  PopupMenuButton<int>(
+                    icon: Icon(Icons.more_vert, size: 20, color: palette.ink),
+                    onSelected: (_) => _clearAll(controller),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 0, child: Text('مسح الكل')),
+                    ],
                   ),
                   const Spacer(),
                   Column(
@@ -152,7 +204,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                           trailing: Icon(Icons.add_circle,
                               color: palette.accent),
                           onTap: () {
-                            controller.addItem(item);
+                            controller.scan(item);
                             _search.clear();
                             setState(() => _results = const []);
                           },
@@ -177,6 +229,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                         line: quote.lines[index],
                         draft: state.lines[index],
                         index: index,
+                        onDelete: () => _delete(index),
                       ),
                     ),
             ),
@@ -253,18 +306,62 @@ class _CartLine extends ConsumerStatefulWidget {
     required this.line,
     required this.draft,
     required this.index,
+    required this.onDelete,
   });
 
   final SaleLine line;
   final SaleLineDraft draft;
   final int index;
+  final VoidCallback onDelete;
 
   @override
   ConsumerState<_CartLine> createState() => _CartLineState();
 }
 
 class _CartLineState extends ConsumerState<_CartLine> {
-  SaleUnit _unit = SaleUnit.pack;
+  /// The count of the unit the line is on, typed straight into his keypad
+  /// instead of a picker.
+  Future<void> _typeQuantity(BuildContext context, int current) async {
+    final field = TextEditingController(text: '$current');
+    final value = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kPalette.surface,
+        title: Text('العدد',
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: kPalette.ink)),
+        content: TextField(
+          controller: field,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: kPalette.ink),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text('رجوع',
+                style: TextStyle(fontSize: 14, color: kPalette.ink)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext)
+                .pop(int.tryParse(field.text.trim())),
+            child: Text('تم',
+                style: TextStyle(fontSize: 14, color: kPalette.accent)),
+          ),
+        ],
+      ),
+    );
+    field.dispose();
+    if (value != null) {
+      ref.read(saleControllerProvider.notifier).setQuantity(widget.index, value);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -272,88 +369,189 @@ class _CartLineState extends ConsumerState<_CartLine> {
     final controller = ref.read(saleControllerProvider.notifier);
     final line = widget.line;
     final draft = widget.draft;
+    final unit = controller.unitOf(draft);
+    final quantity = controller.quantityOf(draft);
     final divisible = draft.item.isDivisible;
 
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(line.name,
+    return Dismissible(
+      key: ValueKey('sale-line-${draft.item.id}'),
+      direction: DismissDirection.horizontal,
+      background: Container(
+        // The line slides away to the left, so the word sits on the right,
+        // where the gap opens.
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: palette.danger,
+          borderRadius: BorderRadius.circular(Radii.card),
+        ),
+        child: Text('حذف',
+            style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: palette.onHot)),
+      ),
+      onDismissed: (_) => widget.onDelete(),
+      child: Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(line.name,
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: palette.ink)),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${unit.singular} ${line.unitPrice.grouped}'
+                        '${divisible ? ' · علبة ${line.salesPrice.grouped}' : ''}',
+                        style:
+                            TextStyle(fontSize: 12, color: palette.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                MoneyText(line.lineTotal, size: 17),
+                const SizedBox(width: 4),
+                InkWell(
+                  onTap: widget.onDelete,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Icon(Icons.close, size: 18, color: palette.muted),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                // One tap flips the whole line between شريط and علبة, and the
+                // price and the stock follow the unit.
+                if (divisible)
+                  InkWell(
+                    onTap: () => controller.setUnit(
+                        widget.index,
+                        unit == SaleUnit.pack
+                            ? SaleUnit.strip
+                            : SaleUnit.pack),
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: palette.tint,
+                        borderRadius: BorderRadius.circular(Radii.pill),
+                        border: Border.all(color: palette.accent),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.swap_horiz,
+                              size: 14, color: palette.accent),
+                          const SizedBox(width: 4),
+                          Text(unit.singular,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.accent)),
+                        ],
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+                _StepButton(
+                  icon: Icons.remove,
+                  onTap: () => controller.bump(widget.index, -1),
+                ),
+                InkWell(
+                  onTap: () => _typeQuantity(context, quantity),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 58,
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    alignment: Alignment.center,
+                    child: Text('$quantity',
                         style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: palette.ink)),
-                    const SizedBox(height: 2),
-                    Text(
-                      'علبة ${line.salesPrice.grouped}'
-                      '${divisible ? ' · شريط ${line.unitPrice.grouped}' : ''}',
-                      style: TextStyle(fontSize: 12, color: palette.muted),
-                    ),
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: palette.ink,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures()
+                            ])),
+                  ),
+                ),
+                _StepButton(
+                  icon: Icons.add,
+                  onTap: () => controller.bump(widget.index, 1),
+                ),
+                const SizedBox(width: 6),
+                PopupMenuButton<int>(
+                  onSelected: (value) =>
+                      controller.setDiscount(widget.index, value),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 0, child: Text('بدون خصم')),
+                    PopupMenuItem(value: 500, child: Text('خصم 5%')),
+                    PopupMenuItem(value: 1000, child: Text('خصم 10%')),
+                    PopupMenuItem(value: 1500, child: Text('خصم 15%')),
+                    PopupMenuItem(value: 2000, child: Text('خصم 20%')),
                   ],
-                ),
-              ),
-              MoneyText(line.lineTotal, size: 17),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (divisible)
-                Segmented(
-                  labels: const ['علبة', 'شريط'],
-                  value: _unit == SaleUnit.pack ? 0 : 1,
-                  onChanged: (index) =>
-                      setState(() => _unit = index == 0 ? SaleUnit.pack : SaleUnit.strip),
-                ),
-              QtyStepper(
-                value: _unit == SaleUnit.pack ? draft.packs : draft.units,
-                suffix: _unit == SaleUnit.pack ? 'علبة' : 'شريط',
-                onChanged: (value) => _unit == SaleUnit.pack
-                    ? controller.setPacks(widget.index, value)
-                    : controller.setUnits(widget.index, value),
-              ),
-              PopupMenuButton<int>(
-                onSelected: (value) => controller.setDiscount(widget.index, value),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 0, child: Text('بدون خصم')),
-                  PopupMenuItem(value: 500, child: Text('خصم 5%')),
-                  PopupMenuItem(value: 1000, child: Text('خصم 10%')),
-                  PopupMenuItem(value: 1500, child: Text('خصم 15%')),
-                  PopupMenuItem(value: 2000, child: Text('خصم 20%')),
-                ],
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: line.discount.isZero ? palette.tint : palette.hot,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    line.discount.isZero
-                        ? 'خصم'
-                        : 'خصم ${line.discountPercent.toStringAsFixed(0)}%',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color:
-                          line.discount.isZero ? palette.muted : palette.onHot,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: line.discount.isZero ? palette.tint : palette.hot,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      line.discount.isZero
+                          ? 'خصم'
+                          : 'خصم ${line.discountPercent.toStringAsFixed(0)}%',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: line.discount.isZero
+                            ? palette.muted
+                            : palette.onHot,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One of the two round buttons either side of the count.
+class _StepButton extends StatelessWidget {
+  const _StepButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: kPalette.tint,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Icon(icon, size: 18, color: kPalette.ink),
       ),
     );
   }

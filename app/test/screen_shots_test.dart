@@ -12,6 +12,8 @@ import 'package:pharmacy_app/features/more/shift_screen.dart';
 import 'package:pharmacy_app/features/more/shortages_screen.dart';
 import 'package:pharmacy_app/features/purchase/purchase_archive_screen.dart';
 import 'package:pharmacy_app/features/purchase/purchase_controller.dart';
+import 'package:pharmacy_app/features/sale/sale_controller.dart';
+import 'package:pharmacy_app/features/sale/sale_screen.dart';
 import 'package:pharmacy_app/features/purchase/purchase_screen.dart';
 import 'package:pharmacy_app/theme/theme.dart';
 import 'package:pharmacy_app/theme/tokens.dart';
@@ -23,12 +25,14 @@ import 'package:pharmacy_app/widgets/common.dart' show todayKey;
 const double kWidth = 392;
 const double kHeight = 850;
 
-Item item(int id, String name, String cost, {int stock = 24}) => Item(
+Item item(int id, String name, String cost,
+        {int stock = 24, int parts = 10, String price = '87.50'}) =>
+    Item(
       id: id,
       itemCode: '10000$id',
       name: name,
-      parts: 10,
-      salesPrice: Money.parse('87.50'),
+      parts: parts,
+      salesPrice: Money.parse(price),
       costPrice: Money.parse(cost),
       stockPacks: stock,
       minStockAlert: 10,
@@ -38,7 +42,7 @@ Item item(int id, String name, String cost, {int stock = 24}) => Item(
 MemoryPharmacyStore designStore() => MemoryPharmacyStore(
       items: [
         item(1, 'أوجمنتين 1 جم', '62.00'),
-        item(2, 'كتافلام 50 مجم', '17.40', stock: 6),
+        item(2, 'فولتارين كريم', '34.00', stock: 6, parts: 1, price: '46.00'),
         item(3, 'فولتارين إيمولجيل', '34.00', stock: 0),
       ],
       vendors: [const Vendor(id: 1, name: 'ابن سينا للتوزيع')],
@@ -168,11 +172,25 @@ void main() {
     await shot(tester, 'new-line-discount-sheet');
   });
 
-  testWidgets('shortages notebook with a typed line', (tester) async {
-    await mount(tester, const ShortagesScreen());
-    await tester.enterText(find.byType(TextField), 'شراب تاسيتين');
-    await tester.tap(find.text('إضافة'));
-    await tester.pumpAndSettle();
+  testWidgets('shortages notebook with a line on today page', (tester) async {
+    // Written with a fixed time so the picture is the same every run; the
+    // typing itself is covered by the notebook's own tests.
+    final store = designStore();
+    await store.insertShortageNoteIfAbsent(ShortageNote(
+      id: 'n1',
+      date: todayKey(DateTime.now()),
+      time: '09:15',
+      name: 'شراب تاسيتين',
+    ));
+    await store.insertShortageNoteIfAbsent(ShortageNote(
+      id: 'n2',
+      date: todayKey(DateTime.now()),
+      time: '13:40',
+      name: 'أوجمنتين 1 جم',
+      itemId: 1,
+      source: 'sale',
+    ));
+    await mount(tester, const ShortagesScreen(), store: store);
     await shot(tester, 'new-shortages-notebook');
   });
 
@@ -241,6 +259,46 @@ void main() {
       await shot(tester, 'new-reports-${period == 'اليوم' ? 'day' : period == 'الأسبوع' ? 'week' : period == 'أسبوعين' ? 'two-weeks' : 'month'}');
     });
   }
+
+  testWidgets('sale with a strip line and a box line', (tester) async {
+    await mount(
+      tester,
+      const SaleScreen(),
+      prepare: (container) async {
+        final items = await container.read(storeProvider).allItems();
+        final c = container.read(saleControllerProvider.notifier);
+        c.scan(items[0]);
+        c.scan(items[0]);
+        c.scan(items[1]);
+      },
+    );
+    await shot(tester, 'new-sale-lines');
+  });
+
+  testWidgets('sale line mid swipe', (tester) async {
+    await mount(
+      tester,
+      const SaleScreen(),
+      prepare: (container) async {
+        final items = await container.read(storeProvider).allItems();
+        final c = container.read(saleControllerProvider.notifier);
+        c.scan(items[0]);
+        c.scan(items[1]);
+      },
+    );
+    final gesture = await tester.startGesture(
+        tester.getCenter(find.text('أوجمنتين 1 جم')));
+    // Walk the finger across so the delete reveal is on screen when the shot
+    // is taken.
+    for (var step = 0; step < 8; step++) {
+      await gesture.moveBy(const Offset(-20, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pump(const Duration(milliseconds: 120));
+    await shot(tester, 'new-sale-swipe');
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('shift open', (tester) async {
     final store = designStore();

@@ -54,6 +54,80 @@ class SaleController extends Notifier<SaleState> {
 
   String get ticketId => _ticketId ??= _ids.next();
 
+  /// What one line of this item is counted in when it is first added: a strip
+  /// for an item that splits, a whole box for one that does not. No sheet, no
+  /// question before the line exists.
+  SaleUnit defaultUnit(Item item) =>
+      item.isDivisible ? SaleUnit.strip : SaleUnit.pack;
+
+  SaleUnit unitOf(SaleLineDraft line) =>
+      line.units > 0 ? SaleUnit.strip : SaleUnit.pack;
+
+  int quantityOf(SaleLineDraft line) =>
+      line.units > 0 ? line.units : line.packs;
+
+  /// One tap on the scanner, or one tap on a search result: the line is there
+  /// at one of its default unit, and scanning it again counts one more.
+  void scan(Item item) {
+    final unit = defaultUnit(item);
+    final index = state.lines.indexWhere((line) => line.item.id == item.id);
+    if (index < 0) {
+      addItem(item,
+          packs: unit == SaleUnit.pack ? 1 : 0,
+          units: unit == SaleUnit.strip ? 1 : 0);
+      return;
+    }
+    final current = state.lines[index];
+    addItem(item,
+        packs: unitOf(current) == SaleUnit.pack ? 1 : 0,
+        units: unitOf(current) == SaleUnit.strip ? 1 : 0);
+  }
+
+  /// Switches the whole line to the other unit, keeping the number he counted:
+  /// five strips become five boxes, and the price and the stock follow the
+  /// unit.
+  void setUnit(int index, SaleUnit unit) {
+    if (index < 0 || index >= state.lines.length) return;
+    final current = state.lines[index];
+    final quantity = quantityOf(current);
+    final lines = [...state.lines];
+    lines[index] = SaleLineDraft(
+      item: current.item,
+      packs: unit == SaleUnit.pack ? quantity : 0,
+      units: unit == SaleUnit.strip ? quantity : 0,
+      discountBasisPoints: current.discountBasisPoints,
+    );
+    state = state.copyWith(lines: lines, clearError: true);
+  }
+
+  /// Sets the count of the unit the line is on; zero takes the line off.
+  void setQuantity(int index, int quantity) {
+    if (index < 0 || index >= state.lines.length) return;
+    final current = state.lines[index];
+    final unit = unitOf(current);
+    if (quantity <= 0) {
+      removeAt(index);
+      return;
+    }
+    final lines = [...state.lines];
+    lines[index] = SaleLineDraft(
+      item: current.item,
+      packs: unit == SaleUnit.pack ? quantity : 0,
+      units: unit == SaleUnit.strip ? quantity : 0,
+      discountBasisPoints: current.discountBasisPoints,
+    );
+    state = state.copyWith(lines: lines, clearError: true);
+  }
+
+  /// Puts a whole list of lines back, for an undo.
+  void setLines(List<SaleLineDraft> lines) =>
+      state = state.copyWith(lines: [...lines], clearError: true);
+
+  void bump(int index, int delta) {
+    if (index < 0 || index >= state.lines.length) return;
+    setQuantity(index, quantityOf(state.lines[index]) + delta);
+  }
+
   void addItem(Item item, {int packs = 1, int units = 0}) {
     final lines = [...state.lines];
     final index = lines.indexWhere((line) => line.item.id == item.id);
