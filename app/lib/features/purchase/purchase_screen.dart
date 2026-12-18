@@ -6,6 +6,7 @@ import 'package:pharma_core/pharma_core.dart';
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
 import '../../data/expiry_text.dart';
+import 'purchase_line_sheet.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
@@ -610,19 +611,6 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
   /// subtitle, so the list itself stays two rows tall per item.
   Future<void> _edit() async {
     final controller = ref.read(purchaseControllerProvider.notifier);
-    final input = widget.input;
-    final public = TextEditingController(
-        text: (input.publicPrice ?? input.item.salesPrice).plain);
-    final cost = TextEditingController(
-        text: (input.pharmacistPrice ?? input.item.costPrice).plain);
-    // The catalog's own expiry is filled in already: on most lines he types
-    // nothing at all, and the field says where the date came from.
-    final catalogExpiry = input.item.expiryDate;
-    final expiry = TextEditingController(
-        text: expiryLabel(
-            input.expiryDate.isEmpty ? catalogExpiry : input.expiryDate));
-    var fromCatalog = input.expiryDate.isEmpty && catalogExpiry.isNotEmpty;
-
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -630,207 +618,25 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheet) {
-          // What the box costs him is the public price less the line's own
-          // percent: it is never typed, and it never moves when the quantity
-          // does.
-          final typedPublic = Money.tryParse(public.text) ??
-              input.publicPrice ??
-              input.item.salesPrice;
-          final preview = PurchaseLine.price(
-            id: 'preview-${input.item.id}',
-            item: input.item,
-            packs: input.packs < 1 ? 1 : input.packs,
-            bonus: input.bonus,
-            salesPrice: typedPublic,
-            costPrice: typedPublic,
-            discount: input.discount,
-            expiryDate: input.expiryDate.isEmpty ? null : input.expiryDate,
-          );
-          final packs = input.packs < 1 ? 1 : input.packs;
-          final perBox = Money(preview.lineTotal.piasters ~/ packs);
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-                18, 16, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 20),
-            // The two buttons stay pinned at the foot of the sheet; only the
-            // fields above them scroll on a screen too short to hold them.
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(input.item.name,
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: kPalette.ink)),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(child: _field('سعر الجمهور', public)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: _expiryField(
-                            sheetContext,
-                            expiry,
-                            fromCatalog,
-                            (edited) => setSheet(() => fromCatalog = edited))),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: kPalette.tint,
-                    borderRadius: BorderRadius.circular(Radii.field),
-                  ),
-                  child: Row(
-                    children: [
-                      Text('سعر الصيدلي ${perBox.grouped}',
-                          style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: kPalette.ink)),
-                      const Spacer(),
-                      Text('إجمالي السطر ${preview.lineTotal.grouped}',
-                          style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: kPalette.ink)),
-                    ],
-                  ),
-                ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    TextButton(
-                      onPressed: () {
-                        controller.removeAt(widget.index);
-                        Navigator.of(sheetContext).pop();
-                      },
-                      child: Text('مسح الصنف',
-                          style: TextStyle(color: kPalette.onHot)),
-                    ),
-                    const Spacer(),
-                    FilledButton(
-                      onPressed: () {
-                        final publicMoney = Money.tryParse(public.text);
-                        controller.update(
-                          widget.index,
-                          (current) => current.copyWith(
-                            publicPrice: publicMoney,
-                            // سعر الصيدلي is the public price less the line's
-                            // percent; it is never typed on its own.
-                            pharmacistPrice: publicMoney,
-                            // 0128, 012028 and 15/06/2027 all land as a month;
-                            // a cleared field goes back to the catalog's date.
-                            expiryDate: parseExpiry(expiry.text) ?? '',
-                          ),
-                        );
-                        Navigator.of(sheetContext).pop();
-                      },
-                      child: const Text('تم'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        },
+      builder: (_) => PurchaseLineSheet(
+        input: widget.input,
+        onSave: (publicMoney, expiry) => controller.update(
+          widget.index,
+          (current) => current.copyWith(
+            publicPrice: publicMoney,
+            // سعر الصيدلي is the public price less the line's percent; it is
+            // never typed on its own.
+            pharmacistPrice: publicMoney,
+            // 0128, 012028 and 15/06/2027 all land as a month; a cleared field
+            // goes back to the catalog's date.
+            expiryDate: expiry,
+          ),
+        ),
+        onRemove: () => controller.removeAt(widget.index),
       ),
     );
-    public.dispose();
-    cost.dispose();
-    expiry.dispose();
   }
 
-  /// The expiry field: the catalog's date already in it, «من الكتالوج» beside
-  /// the label while it is untouched, and the calendar behind the field for the
-  /// times typing is not what he wants.
-  Widget _expiryField(
-    BuildContext sheetContext,
-    TextEditingController controller,
-    bool fromCatalog,
-    ValueChanged<bool> onEdited,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Text('الصلاحية',
-                style: TextStyle(fontSize: 11.5, color: kPalette.muted)),
-            if (fromCatalog) ...[
-              const SizedBox(width: 6),
-              Text('من الكتالوج',
-                  style: TextStyle(fontSize: 10.5, color: kPalette.accent)),
-            ],
-          ],
-        ),
-        const SizedBox(height: 4),
-        TextField(
-          controller: controller,
-          keyboardType: TextInputType.datetime,
-          style: TextStyle(fontSize: 14, color: kPalette.ink),
-          onChanged: (_) => onEdited(false),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: 'MM/YYYY',
-            suffixIcon: IconButton(
-              tooltip: 'التقويم',
-              icon: Icon(Icons.calendar_today_outlined,
-                  size: 18, color: kPalette.muted),
-              onPressed: () async {
-                final picked = await showDatePicker(
-                  context: sheetContext,
-                  initialDate:
-                      DateTime.tryParse(parseExpiry(controller.text) ?? '') ??
-                          DateTime.now(),
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime(2100),
-                );
-                if (picked == null) return;
-                controller.text = expiryLabel('${picked.year.toString().padLeft(4, '0')}-'
-                    '${picked.month.toString().padLeft(2, '0')}-01');
-                onEdited(false);
-              },
-            ),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _field(String label, TextEditingController controller) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(label, style: TextStyle(fontSize: 11.5, color: kPalette.muted)),
-        const SizedBox(height: 4),
-        TextField(
-          controller: controller,
-          style: TextStyle(fontSize: 14, color: kPalette.ink),
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 /// The ⋮ sheet: pick the supplier, type the supplier's invoice number, or
