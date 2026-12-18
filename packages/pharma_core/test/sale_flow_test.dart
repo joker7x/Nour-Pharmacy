@@ -76,18 +76,20 @@ void main() {
     expect(result.ticket.changeAmount, Money.parse('7.40'));
   });
 
-  test('refuses a sale bigger than the shelf', () async {
-    expect(
-      () => saveSale(SaleRequest(
-        shiftId: saleShiftId,
-        cashierName: cashier,
-        at: saleAt,
-        lines: [SaleLineDraft(item: itemNamed('أوجمنتين 1 جم'), packs: 13)],
-      )),
-      throwsA(isA<InsufficientStock>()),
-    );
-    expect(await store.ticketCount(), 0);
-    expect((await store.itemById(1))!.stockPacks, 12);
+  test('sells past the shelf and the balance goes below zero', () async {
+    // He is at the counter with a customer: an empty shelf does not stop the
+    // sale, it only has to show what actually left.
+    final result = await saveSale(SaleRequest(
+      shiftId: saleShiftId,
+      cashierName: cashier,
+      at: saleAt,
+      lines: [SaleLineDraft(item: itemNamed('أوجمنتين 1 جم'), packs: 13)],
+    ));
+    expect(result.ticket.grandTotal, Money.parse('1137.50'));
+    expect(await store.ticketCount(), 1);
+    final item = await store.itemById(1);
+    expect(item!.stripsOnHand, -10);
+    expect(item.isBelowMin, isTrue);
   });
 
   test('refuses an item that is sold by the pack only', () async {

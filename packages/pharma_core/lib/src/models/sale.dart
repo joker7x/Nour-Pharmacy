@@ -43,14 +43,17 @@ class SaleLine {
     if (!item.isDivisible && units > 0) {
       throw ArgumentError('${item.name} is sold by the pack only');
     }
-    if (item.parts > 1 && units >= item.parts) {
-      throw ArgumentError('a loose strip count must be below one pack');
-    }
     if (discountBasisPoints < 0 || discountBasisPoints > 10000) {
       throw ArgumentError('discount must be between 0 and 100%');
     }
-    final unitPrice = stripPriceOf(item.salesPrice, item.parts);
-    final subtotal = item.salesPrice.times(packs) + unitPrice.times(units);
+    // Enough loose strips are a box: the count is normalised here as well as
+    // in the cart, so the printed line and its total always multiply out.
+    final per = item.parts < 1 ? 1 : item.parts;
+    final totalStrips = packs * per + units;
+    final boxes = totalStrips ~/ per;
+    final loose = totalStrips % per;
+    final unitPrice = stripPriceOf(item.salesPrice, per);
+    final subtotal = item.salesPrice.times(boxes) + unitPrice.times(loose);
     final discount = subtotal.percent(discountBasisPoints);
     return SaleLine(
       id: id,
@@ -58,8 +61,8 @@ class SaleLine {
       name: item.name,
       itemCode: item.itemCode,
       parts: item.parts,
-      packs: packs,
-      units: units,
+      packs: boxes,
+      units: loose,
       salesPrice: item.salesPrice,
       unitPrice: unitPrice,
       discountBasisPoints: discountBasisPoints,
@@ -92,9 +95,7 @@ class SaleLine {
 
   /// Profit on the line, cost at the price it was bought for.
   Money get margin =>
-      lineTotal -
-      costPrice.times(packs) -
-      (parts > 1 ? stripPriceOf(costPrice, parts).times(units) : Money.zero);
+      lineTotal - costPrice.times(packs) - stripsTotal(costPrice, parts, units);
 
   double get discountPercent => discountBasisPoints / 100;
 
@@ -218,9 +219,7 @@ class PosTicket {
       (sum, line) =>
           sum +
           line.costPrice.times(line.packs) +
-          (line.parts > 1
-              ? stripPriceOf(line.costPrice, line.parts).times(line.units)
-              : Money.zero));
+          stripsTotal(line.costPrice, line.parts, line.units));
 
   Money get profit => grandTotal - cost;
 

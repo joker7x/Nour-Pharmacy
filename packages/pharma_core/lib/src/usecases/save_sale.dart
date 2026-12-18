@@ -75,17 +75,6 @@ class SaveSaleResult {
   final List<StockMovement> movements;
 }
 
-class InsufficientStock implements Exception {
-  const InsufficientStock(this.item, this.requestedStrips, this.availableStrips);
-  final Item item;
-  final int requestedStrips;
-  final int availableStrips;
-
-  @override
-  String toString() => 'InsufficientStock(${item.name}: wanted '
-      '$requestedStrips strips, have $availableStrips)';
-}
-
 /// Saves a sale: prices it, checks stock, writes the ticket, the stock
 /// ledger and the sync outbox, in that order and only once.
 class SaveSale {
@@ -105,11 +94,9 @@ class SaveSale {
 
     final lines = <SaleLine>[];
     for (final draft in request.lines) {
+      // No stock check on purpose: he sells what the customer asks for even
+      // when the shelf is empty, and the balance goes below zero to show it.
       final current = await store.itemById(draft.item.id) ?? draft.item;
-      final needed = draft.packs * current.parts + draft.units;
-      if (current.stripsAfter(draft.packs, draft.units) < 0) {
-        throw InsufficientStock(current, needed, current.stripsOnHand);
-      }
       lines.add(SaleLine.price(
         id: ids.next(),
         item: current,

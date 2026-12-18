@@ -140,13 +140,43 @@ class SaleController extends Notifier<SaleState> {
     final current = state.lines[index];
     final quantity = quantityOf(current);
     final lines = [...state.lines];
-    lines[index] = SaleLineDraft(
-      item: current.item,
+    lines[index] = _normalised(
+      current.item,
       packs: unit == SaleUnit.pack ? quantity : 0,
       units: unit == SaleUnit.strip ? quantity : 0,
       discountBasisPoints: current.discountBasisPoints,
     );
     state = state.copyWith(lines: lines, clearError: true);
+  }
+
+  /// Counts strips as whole boxes once there are enough of them.
+  ///
+  /// A box is charged at the box price, so a box's worth of strips has to read
+  /// as a box on the line too: two strips of a two-per-box item are one box at
+  /// 24.00, never two strips at the rounded strip price. Only the strips left
+  /// over inside a box stay strips.
+  SaleLineDraft _normalised(
+    Item item, {
+    required int packs,
+    required int units,
+    required int discountBasisPoints,
+  }) {
+    final per = item.parts < 1 ? 1 : item.parts;
+    if (units < per) {
+      return SaleLineDraft(
+        item: item,
+        packs: packs,
+        units: units,
+        discountBasisPoints: discountBasisPoints,
+      );
+    }
+    final total = packs * per + units;
+    return SaleLineDraft(
+      item: item,
+      packs: total ~/ per,
+      units: total % per,
+      discountBasisPoints: discountBasisPoints,
+    );
   }
 
   /// Sets the count of the unit the line is on; zero takes the line off.
@@ -159,8 +189,8 @@ class SaleController extends Notifier<SaleState> {
       return;
     }
     final lines = [...state.lines];
-    lines[index] = SaleLineDraft(
-      item: current.item,
+    lines[index] = _normalised(
+      current.item,
       packs: unit == SaleUnit.pack ? quantity : 0,
       units: unit == SaleUnit.strip ? quantity : 0,
       discountBasisPoints: current.discountBasisPoints,
@@ -190,14 +220,15 @@ class SaleController extends Notifier<SaleState> {
       );
     } else if (index >= 0) {
       final current = lines[index];
-      lines[index] = SaleLineDraft(
-        item: current.item,
+      lines[index] = _normalised(
+        current.item,
         packs: current.packs,
         units: current.units + units,
         discountBasisPoints: current.discountBasisPoints,
       );
     } else {
-      lines.add(SaleLineDraft(item: item, packs: packs, units: units));
+      lines.add(_normalised(item,
+          packs: packs, units: units, discountBasisPoints: 0));
     }
     state = state.copyWith(lines: lines, clearError: true);
   }
@@ -226,8 +257,8 @@ class SaleController extends Notifier<SaleState> {
     if (units <= 0 && current.packs == 0) {
       lines.removeAt(index);
     } else {
-      lines[index] = SaleLineDraft(
-        item: current.item,
+      lines[index] = _normalised(
+        current.item,
         packs: current.packs,
         units: units < 0 ? 0 : units,
         discountBasisPoints: current.discountBasisPoints,
@@ -317,13 +348,6 @@ class SaleController extends Notifier<SaleState> {
       state = SaleState(lastTicket: result.ticket);
       await _noteShortages(result.ticket);
       return result.ticket;
-    } on InsufficientStock catch (error) {
-      state = state.copyWith(
-        saving: false,
-        error: 'الرصيد مش كفاية: ${error.item.name} '
-            '(عندك ${error.availableStrips} شريط، مطلوب ${error.requestedStrips})',
-      );
-      return null;
     } catch (error) {
       state = state.copyWith(saving: false, error: 'ماحصلش الحفظ: $error');
       return null;

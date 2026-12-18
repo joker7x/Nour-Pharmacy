@@ -105,6 +105,13 @@ abstract class PharmacyStore {
   /// behind حركة الصنف on the item page.
   Future<List<StockMovement>> movementsForItem(int itemId, {int limit = 40});
 
+  /// The items an operation has actually touched: a sale, a purchase invoice,
+  /// an order to a supplier, a return, or a correction he made by hand. The
+  /// opening balance a catalog load writes is not movement, so an item he has
+  /// never touched is never here, however empty its shelf. نواقص is built from
+  /// this set, which is why it starts empty and fills as he works.
+  Future<Set<int>> movedItemIds();
+
   Future<void> enqueue(SyncOutboxEntry entry);
   Future<List<SyncOutboxEntry>> pendingOutbox();
 }

@@ -5,6 +5,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
+import '../../data/balance_text.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sub_page.dart';
@@ -94,6 +95,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
   Widget build(BuildContext context) {
     final palette = kPalette;
     final parts = _item.parts;
+    final balance = balanceText(_item);
     final expiry = _expiryLabel(_item.expiryDate);
     final caption = [
       'حد الطلب ${_item.minStockAlert}',
@@ -140,24 +142,27 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text(
-                      '${_item.stockPacks}',
+                      balance.main,
                       style: TextStyle(
                         fontSize: 40,
                         fontWeight: FontWeight.w700,
-                        color: palette.ink,
+                        color:
+                            balance.negative ? palette.danger : palette.ink,
                         letterSpacing: -1.6,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text('علبة',
+                    Text(balance.unit,
                         style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: palette.muted)),
-                    if (_item.stockUnits > 0) ...[
+                            color: balance.negative
+                                ? palette.danger
+                                : palette.muted)),
+                    if (balance.tail != null) ...[
                       const SizedBox(width: 6),
-                      Text('+ ${_item.stockUnits} شريط',
+                      Text(balance.tail!,
                           style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,

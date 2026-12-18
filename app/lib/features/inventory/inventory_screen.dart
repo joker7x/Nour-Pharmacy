@@ -5,6 +5,8 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
+import '../../data/balance_text.dart';
+import '../../data/shortages.dart';
 import '../../data/stock_value.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
@@ -46,7 +48,11 @@ const List<String> kStateOrder = [
 ];
 
 class _InventoryScreenState extends ConsumerState<InventoryScreen> {
-  late Future<List<Item>> _items;
+  /// The shelf as it is saved, with the items an operation has touched beside
+  /// it: نواقص is built from that set, so it starts empty and fills as he
+  /// sells, buys and orders. The two load together, so the count in the tab
+  /// can never describe a different moment than the rows under it.
+  late Future<({List<Item> items, Set<int> moved})> _shelf;
   int _tab = 0;
   String _query = '';
   String? _section;
@@ -59,28 +65,39 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   @override
   void initState() {
     super.initState();
-    _items = ref.read(storeProvider).allItems();
+    _shelf = _load();
   }
 
-  List<Item> _view(List<Item> all) {
+  Future<({List<Item> items, Set<int> moved})> _load() async {
+    final store = ref.read(storeProvider);
+    final items = await store.allItems();
+    final moved = await store.movedItemIds();
+    return (items: items, moved: moved);
+  }
+
+  List<Item> _view(List<Item> all, Set<int> moved) {
     final now = DateTime.now();
     // A hidden item is off the shelf: it keeps its history but is not listed.
     var rows = all.where((item) => !item.hidden).toList();
-    if (!_all) {
-      rows = rows
-          .where((item) => item.stockPacks > 0 || item.stockUnits > 0)
-          .toList();
-    }
     if (_tab == 1) {
-      rows = rows
-          .where((item) => item.isBelowMin || item.stockPacks <= 0)
-          .toList();
-    }
-    if (_tab == 2) {
-      rows = rows
-          .where((item) =>
-              item.stockPacks > 0 && daysToExpiry(item.expiryDate, now) <= 90)
-          .toList();
+      // نواقص: an item an operation has touched that is under its own limit.
+      // It starts empty and fills as he works; an item he never touched is not
+      // a shortage, even at zero. The shelf filter does not apply here, or an
+      // item sold down to nothing would drop out of the list.
+      rows = rows.where((item) => isShortage(item, moved)).toList();
+    } else {
+      if (!_all) {
+        // Everything with a balance, including the items that went below zero.
+        rows = rows
+            .where((item) => item.stockPacks != 0 || item.stockUnits != 0)
+            .toList();
+      }
+      if (_tab == 2) {
+        rows = rows
+            .where((item) =>
+                item.stockPacks > 0 && daysToExpiry(item.expiryDate, now) <= 90)
+            .toList();
+      }
     }
     if (_section != null) {
       rows = rows.where((item) => item.category == _section).toList();
@@ -106,21 +123,19 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     return Scaffold(
       bottomNavigationBar: const AppNavBar(active: 2),
       body: SafeArea(
-        child: FutureBuilder<List<Item>>(
-          future: _items,
+        child: FutureBuilder<({List<Item> items, Set<int> moved})>(
+          future: _shelf,
           builder: (context, snapshot) {
-            final all = snapshot.data ?? const <Item>[];
+            final all = snapshot.data?.items ?? const <Item>[];
+            final moved = snapshot.data?.moved ?? const <int>{};
             final now = DateTime.now();
-            final low = all
-                .where((item) =>
-                    !item.hidden && (item.isBelowMin || item.stockPacks <= 0))
-                .length;
+            final low = all.where((item) => isShortage(item, moved)).length;
             final expiring = all
                 .where((item) =>
                     item.stockPacks > 0 &&
                     daysToExpiry(item.expiryDate, now) <= 90)
                 .length;
-            final rows = _view(all);
+            final rows = _view(all, moved);
             // The figures follow the rows on screen, so they always tie to
             // what he is looking at.
             final value = stockValue(rows);
@@ -283,13 +298,14 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                               Divider(height: 1, color: palette.line),
                           itemBuilder: (context, i) {
                             final item = rows[i];
+                            final balance = balanceText(item);
                             return InkWell(
                               onTap: () async {
                                 final saved = await context.push<Item>('/item',
                                     extra: item);
                                 if (saved == null) return;
                                 setState(() {
-                                  _items = ref.read(storeProvider).allItems();
+                                  _shelf = _load();
                                 });
                               },
                               child: Padding(
@@ -352,18 +368,20 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text('${item.stockPacks}',
+                                        Text(balance.main,
                                             style: TextStyle(
                                                 fontSize: 16,
                                                 fontWeight: FontWeight.w700,
-                                                color: palette.ink)),
-                                        if (item.stockUnits > 0)
-                                          Text('+${item.stockUnits} وحدة',
+                                                color: balance.negative
+                                                    ? palette.danger
+                                                    : palette.ink)),
+                                        if (balance.tail != null)
+                                          Text(balance.tail!,
                                               style: TextStyle(
                                                   fontSize: 10,
                                                   color: palette.muted)),
                                         const SizedBox(height: 2),
-                                        _badge(item, palette),
+                                        _badge(item, palette, moved),
                                       ],
                                     ),
                                   ],
@@ -382,7 +400,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   }
 
   Future<void> _openStateFilter() async {
-    final all = await _items;
+    final all = (await _shelf).items;
     if (!mounted) return;
     final counts = <String, int>{};
     for (final item in all) {
@@ -419,7 +437,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     await context.push<void>('/item', extra: created);
     if (!mounted) return;
     setState(() {
-      _items = ref.read(storeProvider).allItems();
+      _shelf = _load();
     });
   }
 
@@ -497,15 +515,22 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     );
   }
 
-  Widget _badge(Item item, Palette palette) {
+  /// The row's state. ناقص means the item is in نواقص, and nothing else does:
+  /// an item he has never touched is not a shortage however near its limit, so
+  /// the badge never contradicts the count on the tab above it.
+  Widget _badge(Item item, Palette palette, Set<int> moved) {
     late final String label;
     late final Color bg;
     late final Color fg;
-    if (item.stockPacks <= 0) {
+    if (item.stripsOnHand < 0) {
+      label = 'سالب';
+      bg = palette.hot;
+      fg = palette.danger;
+    } else if (item.stripsOnHand == 0) {
       label = 'خلص';
       bg = palette.hot;
       fg = palette.danger;
-    } else if (item.isBelowMin) {
+    } else if (isShortage(item, moved)) {
       label = 'ناقص';
       bg = palette.hot;
       fg = palette.danger;

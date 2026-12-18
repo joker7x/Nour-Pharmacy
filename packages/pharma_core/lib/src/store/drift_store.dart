@@ -784,11 +784,11 @@ class DriftPharmacyStore implements PharmacyStore {
             .getSingleOrNull();
         if (row == null) throw StateError('unknown item ${delta.itemId}');
         final item = _item(row);
+        // Selling what is not on the shelf is allowed: he is at the counter
+        // with a customer. The balance goes below zero to show what actually
+        // left, and the item lands in نواقص.
         final strips =
             item.stripsOnHand + delta.packsDelta * item.parts + delta.unitsDelta;
-        if (strips < 0) {
-          throw StateError('${item.name} would go negative: $strips strips');
-        }
         await (db.update(db.items)..where((t) => t.id.equals(delta.itemId))).write(
           ItemsCompanion(
             stockPacks: Value(strips ~/ item.parts),
@@ -857,6 +857,18 @@ class DriftPharmacyStore implements PharmacyStore {
               reason: row.reason,
             ))
         .toList();
+  }
+
+  @override
+  Future<Set<int>> movedItemIds() async {
+    final query = db.selectOnly(db.stockMovements, distinct: true)
+      ..addColumns([db.stockMovements.itemId])
+      ..where(db.stockMovements.refType.equals('open').not());
+    final rows = await query.get();
+    return rows
+        .map((row) => row.read(db.stockMovements.itemId))
+        .whereType<int>()
+        .toSet();
   }
 
   @override

@@ -5,6 +5,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/arabic_counts.dart';
 import '../../data/providers.dart';
+import '../../data/shortages.dart';
 import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
@@ -61,13 +62,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final now = DateTime.now();
     final tickets = liveTickets(await store.ticketsForDate(todayKey(now)));
     final items = await store.allItems();
+    final moved = await store.movedItemIds();
     final total = tickets.fold(
         Money.zero, (Money sum, PosTicket ticket) => sum + ticket.grandTotal);
     return _DaySummary(
       total: total,
       count: tickets.length,
       tickets: tickets,
-      lowStock: items.where((item) => item.isBelowMin).length,
+      lowStock: items.where((item) => isShortage(item, moved)).length,
       expiring:
           items.where((item) => daysToExpiry(item.expiryDate, now) <= 30).length,
       items: items.length,

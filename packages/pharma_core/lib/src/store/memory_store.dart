@@ -281,9 +281,7 @@ class MemoryPharmacyStore implements PharmacyStore {
       final strips = item.stripsOnHand +
           delta.packsDelta * item.parts +
           delta.unitsDelta;
-      if (strips < 0) {
-        throw StateError('${item.name} would go negative: $strips strips');
-      }
+      // A balance may go below zero: he sells what is not on the shelf.
       _items[delta.itemId] = item.copyWith(
         stockPacks: strips ~/ item.parts,
         stockUnits: strips % item.parts,
@@ -310,6 +308,12 @@ class MemoryPharmacyStore implements PharmacyStore {
       ..sort((a, b) => b.at.compareTo(a.at));
     return rows.take(limit).toList();
   }
+
+  @override
+  Future<Set<int>> movedItemIds() async => _movements.values
+      .where((m) => m.refType != 'open')
+      .map((m) => m.itemId)
+      .toSet();
 
   @override
   Future<void> enqueue(SyncOutboxEntry entry) async {

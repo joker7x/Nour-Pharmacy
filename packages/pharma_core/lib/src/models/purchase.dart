@@ -128,10 +128,7 @@ class PurchaseLine {
     final cost = costPrice ?? item.costPrice;
     final public = salesPrice ?? item.salesPrice;
     final boxGross = cost.times(packs);
-    final gross = boxGross +
-        (item.parts > 1
-            ? stripPriceOf(cost, item.parts).times(units)
-            : Money.zero);
+    final gross = boxGross + stripsTotal(cost, item.parts, units);
     final afterTrade = gross - gross.percent(tradeDiscountBasisPoints);
     final line = (discount == null || discount.isEmpty) ? null : discount;
     // A percent off each box is rounded on the box itself, and the line is

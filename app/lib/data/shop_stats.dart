@@ -1,6 +1,7 @@
 import 'package:pharma_core/pharma_core.dart';
 
 import '../widgets/common.dart' show daysToExpiry, todayKey;
+import 'shortages.dart';
 
 /// The numbers the المزيد list and the screens under it ask for, all read from
 /// the store in one pass so every screen shows the same figure for the same
@@ -58,7 +59,11 @@ class ShopStats {
         Money.zero, (Money sum, Expense expense) => sum + expense.amount);
     final totals = DayTotals.of(todayKey(at), todayTickets);
 
-    final short = items.where((item) => item.isBelowMin).length;
+    // نواقص is movement, not the catalog: an item counts only after an
+    // operation has touched it, and only while its own limit is above its
+    // stock. An item he never touched is not a shortage, even at zero.
+    final moved = await store.movedItemIds();
+    final short = items.where((item) => isShortage(item, moved)).length;
     final expiring = items
         .where((item) =>
             item.stockPacks > 0 &&
