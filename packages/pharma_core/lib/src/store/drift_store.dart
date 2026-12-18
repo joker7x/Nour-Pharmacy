@@ -564,6 +564,7 @@ class DriftPharmacyStore implements PharmacyStore {
               expenses: row.totalExpenses,
               expected: row.expectedCash,
               counted: row.actualCash ?? Money.zero,
+              opening: row.openingBalance,
             ))
         .toList();
   }
@@ -581,6 +582,9 @@ class DriftPharmacyStore implements PharmacyStore {
           startTime: Value(shift.openedAt),
           endTime: Value(shift.closedAt),
           date: Value(shift.date),
+          openingBalance: Value(shift.opening),
+          closingBalance: Value(shift.counted),
+          status: const Value('closed'),
           totalSales: Value(shift.sales),
           totalReturns: Value(shift.returns),
           totalExpenses: Value(shift.expenses),

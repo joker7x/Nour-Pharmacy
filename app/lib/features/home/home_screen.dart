@@ -63,7 +63,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  void _reload() => setState(() => _summary = _load());
+  void _reload() {
+    setState(() {
+      _summary = _load();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

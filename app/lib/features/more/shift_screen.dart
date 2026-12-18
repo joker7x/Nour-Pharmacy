@@ -18,9 +18,26 @@ class ShiftScreen extends ConsumerStatefulWidget {
 }
 
 class _ShiftData {
-  const _ShiftData({required this.totals, required this.expenses});
+  const _ShiftData({
+    required this.totals,
+    required this.expenses,
+    required this.opening,
+    required this.closed,
+    required this.nextNumber,
+  });
+
   final DayTotals totals;
   final List<Expense> expenses;
+
+  /// What the drawer held when the day opened: the counted cash of the shift
+  /// before it.
+  final Money opening;
+
+  /// The shift of this day, once it is closed. A day closes once.
+  final Shift? closed;
+
+  /// The number the shift of today takes when it closes.
+  final int nextNumber;
 }
 
 class _ShiftScreenState extends ConsumerState<ShiftScreen> {
@@ -38,7 +55,25 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     final today = todayKey(DateTime.now());
     final tickets = await store.ticketsForDate(today);
     final expenses = await store.expensesBetween(today, today);
-    return _ShiftData(totals: DayTotals.of(today, tickets), expenses: expenses);
+    final shifts = await store.closedShifts(limit: 5);
+    Shift? closed;
+    Shift? previous;
+    for (final shift in shifts) {
+      if (shift.date == today) {
+        closed ??= shift;
+      } else {
+        previous ??= shift;
+      }
+    }
+    return _ShiftData(
+      totals: DayTotals.of(today, tickets),
+      expenses: expenses,
+      // Yesterday's closing cash is today's opening cash, the way he keeps the
+      // drawer: the money never leaves, it only moves.
+      opening: previous?.counted ?? Money.zero,
+      closed: closed,
+      nextNumber: previous == null ? 1 : previous.number + 1,
+    );
   }
 
   Money _expenseTotal(List<Expense> expenses) => expenses.fold(
@@ -48,8 +83,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
   /// never be read off the tickets alone.
   Future<void> _addExpense() async {
     final amount = TextEditingController();
-    final note = TextEditingController();
-    var kind = 'general';
+    final name = TextEditingController();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -71,20 +105,22 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                       fontWeight: FontWeight.w700,
                       color: kPalette.ink)),
               const SizedBox(height: 12),
+              TextField(
+                controller: name,
+                onChanged: (_) => setSheetState(() {}),
+                decoration: const InputDecoration(
+                    labelText: 'اسم المصروف', hintText: 'طلبية، إيجار، …'),
+              ),
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 children: [
-                  for (final entry in const [
-                    ('general', 'مصاريف'),
-                    ('bills', 'فواتير'),
-                    ('transport', 'مواصلات'),
-                    ('cleaning', 'نظافة'),
-                    ('maintenance', 'صيانة'),
-                  ])
+                  for (final quick in const ['طلبية', 'إيجار', 'بضاعة'])
                     ChoiceChip(
-                      label: Text(entry.$2),
-                      selected: kind == entry.$1,
-                      onSelected: (_) => setSheetState(() => kind = entry.$1),
+                      label: Text(quick),
+                      selected: name.text == quick,
+                      onSelected: (_) =>
+                          setSheetState(() => name.text = quick),
                     ),
                 ],
               ),
@@ -93,11 +129,6 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                 controller: amount,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(labelText: 'المبلغ'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: note,
-                decoration: const InputDecoration(labelText: 'ملاحظة'),
               ),
               const SizedBox(height: 16),
               SizedBox(
@@ -108,17 +139,21 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                     if (money == null || money.isZero) return;
                     final now = DateTime.now();
                     final store = ref.read(storeProvider);
+                    final label = name.text.trim();
                     await store.insertExpenseIfAbsent(Expense(
                       id: 'exp-${now.microsecondsSinceEpoch}',
                       date: todayKey(now),
                       time:
                           '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
                       amount: money,
-                      kind: kind,
-                      note: note.text.trim().isEmpty ? null : note.text.trim(),
+                      kind: label.isEmpty ? 'مصاريف' : label,
                     ));
                     if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-                    if (mounted) setState(() => _totals = _load());
+                    if (mounted) {
+                      setState(() {
+                        _totals = _load();
+                      });
+                    }
                   },
                   child: const Text('حفظ المصروف'),
                 ),
@@ -129,7 +164,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
       ),
     );
     amount.dispose();
-    note.dispose();
+    name.dispose();
   }
 
   @override
@@ -140,7 +175,8 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
 
   /// Closes the shift: writes what the drawer should have held, what was
   /// counted, and the difference, once. A retry cannot close it twice.
-  Future<void> _close(DayTotals totals, Money expected) async {
+  Future<void> _close(
+      DayTotals totals, Money expected, Money opening, Money expenses) async {
     final counted = Money.tryParse(_counted.text.trim());
     if (counted == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -179,20 +215,24 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     if (confirmed != true || !mounted) return;
 
     final store = ref.read(storeProvider);
-    final previous = await store.closedShifts(limit: 1);
+    final previous = await store.closedShifts(limit: 5);
     final number = previous.isEmpty ? 1 : previous.first.number + 1;
     final now = DateTime.now();
+    final today = todayKey(now);
+    // One shift per day: the id carries the date, so a second attempt on the
+    // same day finds the shift already there and writes nothing.
     final closed = await store.insertShiftIfAbsent(Shift(
-      id: 'shift-${now.microsecondsSinceEpoch}',
+      id: 'shift-$today',
       number: number,
-      date: todayKey(now),
-      openedAt: totals.ticketCount == 0 ? '' : todayKey(now),
+      date: today,
+      openedAt: today,
       closedAt:
           '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
       cashierName: '',
-      sales: totals.gross,
+      sales: totals.cash,
       returns: totals.returns,
-      expenses: Money.zero,
+      expenses: expenses,
+      opening: opening,
       expected: expected,
       counted: counted,
     ));
@@ -204,7 +244,9 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
             : 'الوردية دي متقفلة قبل كده'),
       ),
     );
-    setState(() => _totals = _load());
+    setState(() {
+      _totals = _load();
+    });
   }
 
   @override
@@ -217,11 +259,15 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
         final totals =
             data?.totals ?? DayTotals.of(todayKey(DateTime.now()), const []);
         final expenses = data?.expenses ?? const <Expense>[];
+        final opening = data?.opening ?? Money.zero;
+        final closed = data?.closed;
         final expenseTotal = _expenseTotal(expenses);
-        final expected = totals.net - expenseTotal;
-        final counted = Money.tryParse(_counted.text.trim());
+        // His model: what was in the drawer when the day opened, plus the
+        // day's cash sales, minus what went out with a name on it.
+        final expected = opening + totals.cash - expenseTotal;
+        final counted = closed?.counted ?? Money.tryParse(_counted.text.trim());
         final difference = counted == null ? Money.zero : counted - expected;
-        final shift = totals.ticketCount == 0 ? 1 : 1;
+        final shift = closed?.number ?? (data?.nextNumber ?? 1);
 
         return SubPage(
           title: 'وردية #$shift · تقفيل اليوم',
@@ -237,11 +283,11 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text('الدرج المتوقع',
+                    Text(closed == null ? 'الدرج المتوقع' : 'الدرج المقفول عليه',
                         style:
                             TextStyle(fontSize: 12, color: palette.muted)),
                     const SizedBox(height: 2),
-                    Text(expected.grouped,
+                    Text((closed?.expected ?? expected).grouped,
                         style: TextStyle(
                             fontSize: 30,
                             fontWeight: FontWeight.w700,
@@ -249,21 +295,24 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                             letterSpacing: -0.8)),
                     const SizedBox(height: 4),
                     Text(
-                      'مبيعات نقدية ${totals.net.grouped} − مصاريف ${expenseTotal.grouped}',
+                      'افتتاحي ${opening.grouped} + مبيعات ${totals.cash.grouped} − مصاريف ${expenseTotal.grouped}',
                       style: TextStyle(fontSize: 11, color: palette.muted),
                     ),
                   ],
                 ),
               ),
               ListRow(
-                title: 'مبيعات نقدية',
-                subtitle: '${totals.ticketCount} ${invoicesWord(totals.ticketCount)} · كلها كاش',
-                value: totals.gross.grouped,
+                title: 'رصيد افتتاحي',
+                subtitle: opening.isZero
+                    ? 'مفيش وردية قبل كده · الدرج فاضي'
+                    : 'المعدود في وردية أمس',
+                value: opening.grouped,
               ),
               ListRow(
-                title: 'مرتجعات',
-                subtitle: 'خصمت قبل الصافي',
-                value: totals.returns.grouped,
+                title: 'مبيعات نقدية',
+                subtitle:
+                    '${totals.ticketCount} ${invoicesWord(totals.ticketCount)} · كلها كاش',
+                value: totals.cash.grouped,
               ),
               ListRow(
                 title: 'مصاريف',
@@ -271,13 +320,16 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                     ? 'نقدي من الدرج · اضغط لتسجيل مصروف'
                     : '${expenses.length} مصروف من الدرج',
                 value: expenseTotal.grouped,
-                onTap: _addExpense,
+                onTap: closed == null ? _addExpense : null,
               ),
-              ListRow(
-                title: 'مشتريات كاش',
-                subtitle: 'بتتحسب من فاتورة المورد',
-                value: '0.00',
-              ),
+              // Every expense of the day, with its name and its amount, under
+              // the shift it came out of.
+              for (final expense in expenses)
+                ListRow(
+                  title: expense.kind,
+                  subtitle: '${expense.time} · من الدرج',
+                  value: expense.amount.grouped,
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: Row(
@@ -328,9 +380,14 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
             ],
           ),
           footer: PageAction(
-            label: 'تقفيل الوردية · ${expected.grouped}',
-            icon: Icons.check,
-            onPressed: () => _close(totals, expected),
+            label: closed == null
+                ? 'تقفيل الوردية · ${expected.grouped}'
+                : 'الوردية مقفلة · ${closed.counted.grouped}',
+            icon: closed == null ? Icons.check : Icons.lock_outline,
+            onPressed:
+                closed == null
+                    ? () => _close(totals, expected, opening, expenseTotal)
+                    : null,
           ),
         );
       },

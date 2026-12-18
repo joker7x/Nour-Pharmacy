@@ -173,7 +173,11 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                         Money.tryParse(minimum.text.trim()) ?? Money.zero,
                   ));
                   if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-                  if (mounted) setState(() => _data = _load());
+                  if (mounted) {
+                    setState(() {
+                      _data = _load();
+                    });
+                  }
                 },
                 child: const Text('حفظ المورد'),
               ),

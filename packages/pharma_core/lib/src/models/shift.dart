@@ -1,7 +1,9 @@
 import '../money.dart';
 
-/// One closed shift: what the drawer should have held, what was counted, and
-/// the difference between them. Written once, at closing, and never edited.
+/// One closed shift: what was in the drawer when it opened, what the day's
+/// cash sales added, what went out as named expenses, what the drawer should
+/// therefore hold, what he counted, and the difference. Written once, at
+/// closing, and never edited.
 class Shift {
   const Shift({
     required this.id,
@@ -15,6 +17,7 @@ class Shift {
     required this.expenses,
     required this.expected,
     required this.counted,
+    this.opening = Money.zero,
     this.rev = 1,
   });
 
@@ -29,6 +32,10 @@ class Shift {
   final Money expenses;
   final Money expected;
   final Money counted;
+
+  /// The cash the drawer held when the shift opened, carried from the shift
+  /// before it.
+  final Money opening;
   final int rev;
 
   Money get difference => counted - expected;
@@ -43,6 +50,7 @@ class Shift {
         'sales': sales.asJson,
         'returns': returns.asJson,
         'expenses': expenses.asJson,
+        'openingBalance': opening.asJson,
         'expected': expected.asJson,
         'counted': counted.asJson,
         'difference': difference.asJson,
