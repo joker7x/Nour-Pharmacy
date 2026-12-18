@@ -20,6 +20,15 @@ class BarcodeScreen extends ConsumerStatefulWidget {
 }
 
 class _BarcodeScreenState extends ConsumerState<BarcodeScreen> {
+  /// The shop's own name, the one he typed in الإعدادات: it is on the label.
+  String _shop = 'صيدلية النور';
+
+  Future<void> _loadShopName() async {
+    final values = await ref.read(storeProvider).appSettings();
+    if (!mounted) return;
+    setState(() => _shop = values['shop_name'] ?? 'صيدلية النور');
+  }
+
   final TextEditingController _search = TextEditingController();
   List<Item> _results = const [];
   Item? _item;
@@ -28,6 +37,7 @@ class _BarcodeScreenState extends ConsumerState<BarcodeScreen> {
   @override
   void initState() {
     super.initState();
+    _loadShopName();
     _first();
   }
 
@@ -177,7 +187,7 @@ class _BarcodeScreenState extends ConsumerState<BarcodeScreen> {
               ),
               child: Column(
                 children: [
-                  Text('صيدلية النور',
+                  Text(_shop,
                       style: TextStyle(
                           fontSize: 10, color: palette.muted)),
                   const SizedBox(height: 4),
@@ -260,7 +270,8 @@ class _BarcodeScreenState extends ConsumerState<BarcodeScreen> {
             ? null
             : () async {
                 final problem =
-                    await printLabels(item: item, copies: _copies);
+                    await printLabels(
+                        item: item, copies: _copies, pharmacy: _shop);
                 if (problem == null || !context.mounted) return;
                 ScaffoldMessenger.of(context)
                     .showSnackBar(SnackBar(content: Text(problem)));

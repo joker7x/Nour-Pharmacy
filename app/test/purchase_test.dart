@@ -279,10 +279,10 @@ void main() {
     // that never carried this item drops out.
     expect(find.text('فاتورة رقم P-104'), findsOneWidget);
     expect(find.text('فاتورة رقم P-219'), findsNothing);
-    expect(find.textContaining('10 علب'), findsOneWidget);
+    // The item appears once: in the chip that carries it, with its × inside,
+    // and not again in a second summary row.
+    expect(find.text('أوجمنتين 1 جم'), findsOneWidget);
     expect(find.textContaining('620.00'), findsWidgets);
-    // A long item name must not push the date chips off his phone: the chips
-    // wrap, and nothing overflows sideways.
     expect(tester.takeException(), isNull);
     // One chip carries the whole range, so the row never wraps and never
     // scrolls sideways, whatever the labels say.

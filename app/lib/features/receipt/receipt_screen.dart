@@ -301,14 +301,15 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: _share,
-                      icon: const Icon(Icons.share_outlined, size: 18),
+                      icon: const Icon(Icons.ios_share, size: 18),
                       label: const Text('مشاركة'),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(Sizes.ghostButton),
+                        padding: EdgeInsets.zero,
                         side: BorderSide(color: palette.line),
                         foregroundColor: palette.ink,
                         shape: RoundedRectangleBorder(
@@ -317,13 +318,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-              child: Row(
-                children: [
+                  const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: _shareImage,
@@ -331,8 +326,9 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                       label: const Text('صورة'),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(Sizes.ghostButton),
+                        padding: EdgeInsets.zero,
                         side: BorderSide(color: palette.line),
-                        foregroundColor: palette.accent,
+                        foregroundColor: palette.ink,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(Radii.button),
                         ),

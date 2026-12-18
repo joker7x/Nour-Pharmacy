@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show todayKey;
 import '../../widgets/sub_page.dart';
@@ -59,7 +60,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
         }
 
         return SubPage(
-          title: '${vendors.length} موردين · ${month.grouped} الشهر',
+          title: '${kSuppliers.of(vendors.length)} · ${month.grouped} الشهر',
           subtitle: 'الموردون',
           actionIcon: Icons.add,
           onAction: _addVendor,
@@ -72,7 +73,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
           onTab: (value) => setState(() => _tab = value),
           body: rows.isEmpty
               ? Center(
-                  child: Text('مفيش موردين لسه',
+                  child: Text('مفيش ${kSuppliers.many} لسه',
                       style: TextStyle(fontSize: 14, color: palette.muted)))
               : ListView.builder(
                   padding: EdgeInsets.zero,

@@ -109,29 +109,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
 
   /// How many boxes of the picked item the shown invoices carried, and what
   /// those boxes cost: the two numbers he asked for.
-  int _itemPacks(List<PurchaseInvoice> rows) {
-    final item = _item;
-    if (item == null) return 0;
-    var packs = 0;
-    for (final invoice in rows) {
-      for (final line in invoice.lines) {
-        if (line.itemId == item.id) packs += line.packs;
-      }
-    }
-    return packs;
-  }
 
-  Money _itemValue(List<PurchaseInvoice> rows) {
-    final item = _item;
-    if (item == null) return Money.zero;
-    var total = Money.zero;
-    for (final invoice in rows) {
-      for (final line in invoice.lines) {
-        if (line.itemId == item.id) total += line.lineTotal;
-      }
-    }
-    return total;
-  }
 
   Future<void> _pickItem() async {
     final items = await ref.read(storeProvider).allItems();
@@ -288,35 +266,6 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                   ],
                 ),
               ),
-              if (_item != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 16, 0),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${_item!.name} · ${kBoxes.of(_itemPacks(rows))} · '
-                          '${_itemValue(rows).grouped}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: palette.accent),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: () => setState(() => _item = null),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child:
-                              Icon(Icons.close, size: 16, color: palette.muted),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               const SizedBox(height: 6),
               Container(
                 height: 1,
@@ -553,7 +502,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                 size: 14, color: on ? palette.accent : palette.muted),
             const SizedBox(width: 4),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 150),
+              constraints: const BoxConstraints(maxWidth: 130),
               child: Text(
                 on ? _item!.name : 'الصنف',
                 maxLines: 1,
@@ -564,6 +513,10 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                     color: on ? palette.accent : palette.muted),
               ),
             ),
+            if (on) ...[
+              const SizedBox(width: 4),
+              Icon(Icons.close, size: 14, color: palette.accent),
+            ],
           ],
         ),
       ),
