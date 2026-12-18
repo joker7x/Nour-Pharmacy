@@ -135,7 +135,26 @@ void main() {
       c.addItem(items[0], packs: 2);
       c.addItem(items[1]);
       final saved = await c.save(shiftId: 1, cashier: 'محمد');
-      ticket = saved!;
+      // The receipt prints the ticket's clock. Pin it, or the golden moves
+      // every minute and the test fails on a run that changed nothing.
+      ticket = PosTicket(
+        id: saved!.id,
+        ticketNumber: saved.ticketNumber,
+        type: saved.type,
+        date: '18/12/2026',
+        time: '21:30',
+        createdAt: saved.createdAt,
+        shiftId: saved.shiftId,
+        cashierName: saved.cashierName,
+        lines: saved.lines,
+        subtotal: saved.subtotal,
+        discount: saved.discount,
+        grandTotal: saved.grandTotal,
+        paidAmount: saved.paidAmount,
+        changeAmount: saved.changeAmount,
+        paymentMethod: saved.paymentMethod,
+        status: saved.status,
+      );
     });
     await mount(tester, ReceiptScreen(ticket: ticket), store: store);
     await shot(tester, 'new-receipt');
