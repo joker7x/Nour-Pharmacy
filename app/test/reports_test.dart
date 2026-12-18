@@ -136,4 +136,45 @@ void main() {
     expect(find.text('3,300.00'), findsWidgets);
     expect(find.text('-2,726.50'), findsWidgets);
   });
+
+  testWidgets('the drawer chains the opening balance the shift carried in',
+      (tester) async {
+    final store = MemoryPharmacyStore(items: [shelfItem]);
+    final today = todayKey(DateTime.now());
+    await store.insertShiftIfAbsent(Shift(
+      id: 'shift-prev',
+      number: 3,
+      date: todayKey(DateTime.now().subtract(const Duration(days: 1))),
+      openedAt: '',
+      closedAt: '22:00',
+      cashierName: 'د/محمد وجيه',
+      sales: Money.parse('400.00'),
+      returns: Money.zero,
+      expenses: Money.zero,
+      expected: Money.parse('10000.00'),
+      counted: Money.parse('10000.00'),
+    ));
+    await store.insertTicketIfAbsent(ticket('t-today', 0, '573.50'));
+    await store.insertExpenseIfAbsent(Expense(
+      id: 'e1',
+      date: today,
+      time: '12:00',
+      amount: Money.parse('1500.00'),
+      kind: 'طلبية',
+    ));
+    await store.insertExpenseIfAbsent(Expense(
+      id: 'e2',
+      date: today,
+      time: '13:00',
+      amount: Money.parse('1800.00'),
+      kind: 'إيجار',
+    ));
+
+    await open(tester, store);
+
+    // 10,000 + 573.50 − 3,300 = 7,273.50, the same drawer the shift screen
+    // closes on.
+    expect(find.text('10,000.00'), findsWidgets);
+    expect(find.text('7,273.50'), findsWidgets);
+  });
 }

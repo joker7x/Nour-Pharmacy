@@ -19,9 +19,21 @@ class ReportsScreen extends ConsumerStatefulWidget {
 }
 
 class _Report {
-  const _Report({required this.totals, required this.expenses});
+  const _Report({
+    required this.totals,
+    required this.expenses,
+    required this.opening,
+  });
+
   final DayTotals totals;
   final Money expenses;
+
+  /// The cash the period opened on: the opening of the first shift in it, or,
+  /// while that shift is still open, the counted cash of the last shift
+  /// before it. Same chain the shift screen keeps.
+  final Money opening;
+
+  Money get drawer => opening + totals.net - expenses;
 }
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
@@ -66,12 +78,29 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final from = today.subtract(Duration(days: _days[tab] - 1));
-    final tickets = await store.ticketsBetween(todayKey(from), todayKey(now));
-    final expenses = await store.expensesBetween(todayKey(from), todayKey(now));
+    final fromKey = todayKey(from);
+    final toKey = todayKey(now);
+    final tickets = await store.ticketsBetween(fromKey, toKey);
+    final expenses = await store.expensesBetween(fromKey, toKey);
+    final shifts = await store.closedShifts(limit: 120);
+    final inPeriod = shifts
+        .where((shift) =>
+            shift.date.compareTo(fromKey) >= 0 &&
+            shift.date.compareTo(toKey) <= 0)
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+    final before = shifts
+        .where((shift) => shift.date.compareTo(fromKey) < 0)
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final opening = inPeriod.isNotEmpty
+        ? inPeriod.first.opening
+        : (before.isNotEmpty ? before.first.counted : Money.zero);
     return _Report(
-      totals: DayTotals.of(todayKey(now), tickets),
+      totals: DayTotals.of(toKey, tickets),
       expenses: expenses.fold(
           Money.zero, (Money sum, Expense expense) => sum + expense.amount),
+      opening: opening,
     );
   }
 
@@ -85,7 +114,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         final totals =
             data?.totals ?? DayTotals.of(todayKey(DateTime.now()), const []);
         final expenses = data?.expenses ?? Money.zero;
-        final drawer = totals.net - expenses;
+        final opening = data?.opening ?? Money.zero;
+        final drawer = data?.drawer ?? Money.zero;
         final rate = totals.net.piasters == 0
             ? '0.0%'
             : '${(totals.profit.piasters * 1000 / totals.net.piasters).round() / 10}%';
@@ -152,8 +182,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 value: expenses.grouped,
               ),
               ListRow(
+                title: 'رصيد افتتاحي',
+                subtitle: opening.isZero
+                    ? 'مفيش وردية قبل الفترة'
+                    : 'الدرج اللي فتحت بيه الفترة',
+                value: opening.grouped,
+              ),
+              ListRow(
                 title: 'صافي الدرج',
-                subtitle: '${totals.net.grouped} − ${expenses.grouped}',
+                subtitle:
+                    '${opening.grouped} + ${totals.net.grouped} − ${expenses.grouped}',
                 value: drawer.grouped,
               ),
               ListRow(

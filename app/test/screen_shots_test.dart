@@ -179,23 +179,41 @@ void main() {
   for (final period in const ['اليوم', 'الأسبوع', 'أسبوعين', 'الشهر']) {
     testWidgets('reports $period', (tester) async {
       final store = designStore();
+      final today = todayKey(DateTime.now());
+      // Yesterday's shift left 10,000 in the drawer: the period opens on it,
+      // exactly as the shift screen shows.
+      await store.insertShiftIfAbsent(Shift(
+        id: 'shift-prev',
+        number: 3,
+        date: todayKey(DateTime.now().subtract(const Duration(days: 1))),
+        openedAt: '',
+        closedAt: '22:00',
+        cashierName: 'د/محمد وجيه',
+        sales: Money.parse('400.00'),
+        returns: Money.zero,
+        expenses: Money.zero,
+        expected: Money.parse('10000.00'),
+        counted: Money.parse('10000.00'),
+      ));
       await store.insertTicketIfAbsent(PosTicket(
         id: 't1',
         ticketNumber: '1',
         type: 'cash',
-        date: todayKey(DateTime.now()),
+        date: today,
         time: '10:00',
-        createdAt: todayKey(DateTime.now()),
+        createdAt: today,
         shiftId: 1,
         cashierName: 'محمد',
         lines: [
-          SaleLine.price(id: 't1-l1', item: item(1, 'أوجمنتين 1 جم', '62.00'), packs: 6),
-          SaleLine.price(id: 't1-l2', item: item(2, 'كتافلام 50 مجم', '17.40'), packs: 2),
+          SaleLine.price(
+              id: 't1-l1', item: item(1, 'أوجمنتين 1 جم', '62.00'), packs: 6),
+          SaleLine.price(
+              id: 't1-l2', item: item(2, 'كتافلام 50 مجم', '17.40'), packs: 1),
         ],
-        subtotal: Money.parse('573.00'),
+        subtotal: Money.parse('573.50'),
         discount: Money.zero,
-        grandTotal: Money.parse('573.00'),
-        paidAmount: Money.parse('573.00'),
+        grandTotal: Money.parse('573.50'),
+        paidAmount: Money.parse('573.50'),
         changeAmount: Money.zero,
         paymentMethod: 'cash',
         status: 'completed',
