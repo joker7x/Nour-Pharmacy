@@ -3421,6 +3421,37 @@ class $ShiftsTable extends Shifts with TableInfo<$ShiftsTable, ShiftRow> {
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant('open'));
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<String> date = GeneratedColumn<String>(
+      'date', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  late final GeneratedColumnWithTypeConverter<Money, int> totalReturns =
+      GeneratedColumn<int>('total_returns', aliasedName, false,
+              type: DriftSqlType.int,
+              requiredDuringInsert: false,
+              defaultValue: const Constant(0))
+          .withConverter<Money>($ShiftsTable.$convertertotalReturns);
+  @override
+  late final GeneratedColumnWithTypeConverter<Money, int> totalExpenses =
+      GeneratedColumn<int>('total_expenses', aliasedName, false,
+              type: DriftSqlType.int,
+              requiredDuringInsert: false,
+              defaultValue: const Constant(0))
+          .withConverter<Money>($ShiftsTable.$convertertotalExpenses);
+  @override
+  late final GeneratedColumnWithTypeConverter<Money, int> expectedCash =
+      GeneratedColumn<int>('expected_cash', aliasedName, false,
+              type: DriftSqlType.int,
+              requiredDuringInsert: false,
+              defaultValue: const Constant(0))
+          .withConverter<Money>($ShiftsTable.$converterexpectedCash);
+  @override
+  late final GeneratedColumnWithTypeConverter<Money?, int> actualCash =
+      GeneratedColumn<int>('actual_cash', aliasedName, true,
+              type: DriftSqlType.int, requiredDuringInsert: false)
+          .withConverter<Money?>($ShiftsTable.$converteractualCashn);
   static const VerificationMeta _syncedAtMeta =
       const VerificationMeta('syncedAt');
   @override
@@ -3445,6 +3476,11 @@ class $ShiftsTable extends Shifts with TableInfo<$ShiftsTable, ShiftRow> {
         closingBalance,
         totalSales,
         status,
+        date,
+        totalReturns,
+        totalExpenses,
+        expectedCash,
+        actualCash,
         syncedAt,
         rev
       ];
@@ -3489,6 +3525,10 @@ class $ShiftsTable extends Shifts with TableInfo<$ShiftsTable, ShiftRow> {
       context.handle(_statusMeta,
           status.isAcceptableOrUnknown(data['status']!, _statusMeta));
     }
+    if (data.containsKey('date')) {
+      context.handle(
+          _dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
+    }
     if (data.containsKey('synced_at')) {
       context.handle(_syncedAtMeta,
           syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
@@ -3527,6 +3567,20 @@ class $ShiftsTable extends Shifts with TableInfo<$ShiftsTable, ShiftRow> {
           .read(DriftSqlType.int, data['${effectivePrefix}total_sales'])!),
       status: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      date: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}date']),
+      totalReturns: $ShiftsTable.$convertertotalReturns.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}total_returns'])!),
+      totalExpenses: $ShiftsTable.$convertertotalExpenses.fromSql(
+          attachedDatabase.typeMapping.read(
+              DriftSqlType.int, data['${effectivePrefix}total_expenses'])!),
+      expectedCash: $ShiftsTable.$converterexpectedCash.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}expected_cash'])!),
+      actualCash: $ShiftsTable.$converteractualCashn.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}actual_cash'])),
       syncedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}synced_at']),
       rev: attachedDatabase.typeMapping
@@ -3547,6 +3601,16 @@ class $ShiftsTable extends Shifts with TableInfo<$ShiftsTable, ShiftRow> {
       NullAwareTypeConverter.wrap($converterclosingBalance);
   static TypeConverter<Money, int> $convertertotalSales =
       const MoneyConverter();
+  static TypeConverter<Money, int> $convertertotalReturns =
+      const MoneyConverter();
+  static TypeConverter<Money, int> $convertertotalExpenses =
+      const MoneyConverter();
+  static TypeConverter<Money, int> $converterexpectedCash =
+      const MoneyConverter();
+  static TypeConverter<Money, int> $converteractualCash =
+      const MoneyConverter();
+  static TypeConverter<Money?, int?> $converteractualCashn =
+      NullAwareTypeConverter.wrap($converteractualCash);
 }
 
 class ShiftRow extends DataClass implements Insertable<ShiftRow> {
@@ -3559,6 +3623,11 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
   final Money? closingBalance;
   final Money totalSales;
   final String status;
+  final String? date;
+  final Money totalReturns;
+  final Money totalExpenses;
+  final Money expectedCash;
+  final Money? actualCash;
   final String? syncedAt;
   final int rev;
   const ShiftRow(
@@ -3571,6 +3640,11 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
       this.closingBalance,
       required this.totalSales,
       required this.status,
+      this.date,
+      required this.totalReturns,
+      required this.totalExpenses,
+      required this.expectedCash,
+      this.actualCash,
       this.syncedAt,
       required this.rev});
   @override
@@ -3600,6 +3674,25 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
           Variable<int>($ShiftsTable.$convertertotalSales.toSql(totalSales));
     }
     map['status'] = Variable<String>(status);
+    if (!nullToAbsent || date != null) {
+      map['date'] = Variable<String>(date);
+    }
+    {
+      map['total_returns'] = Variable<int>(
+          $ShiftsTable.$convertertotalReturns.toSql(totalReturns));
+    }
+    {
+      map['total_expenses'] = Variable<int>(
+          $ShiftsTable.$convertertotalExpenses.toSql(totalExpenses));
+    }
+    {
+      map['expected_cash'] = Variable<int>(
+          $ShiftsTable.$converterexpectedCash.toSql(expectedCash));
+    }
+    if (!nullToAbsent || actualCash != null) {
+      map['actual_cash'] =
+          Variable<int>($ShiftsTable.$converteractualCashn.toSql(actualCash));
+    }
     if (!nullToAbsent || syncedAt != null) {
       map['synced_at'] = Variable<String>(syncedAt);
     }
@@ -3626,6 +3719,13 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
           : Value(closingBalance),
       totalSales: Value(totalSales),
       status: Value(status),
+      date: date == null && nullToAbsent ? const Value.absent() : Value(date),
+      totalReturns: Value(totalReturns),
+      totalExpenses: Value(totalExpenses),
+      expectedCash: Value(expectedCash),
+      actualCash: actualCash == null && nullToAbsent
+          ? const Value.absent()
+          : Value(actualCash),
       syncedAt: syncedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(syncedAt),
@@ -3646,6 +3746,11 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
       closingBalance: serializer.fromJson<Money?>(json['closingBalance']),
       totalSales: serializer.fromJson<Money>(json['totalSales']),
       status: serializer.fromJson<String>(json['status']),
+      date: serializer.fromJson<String?>(json['date']),
+      totalReturns: serializer.fromJson<Money>(json['totalReturns']),
+      totalExpenses: serializer.fromJson<Money>(json['totalExpenses']),
+      expectedCash: serializer.fromJson<Money>(json['expectedCash']),
+      actualCash: serializer.fromJson<Money?>(json['actualCash']),
       syncedAt: serializer.fromJson<String?>(json['syncedAt']),
       rev: serializer.fromJson<int>(json['rev']),
     );
@@ -3663,6 +3768,11 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
       'closingBalance': serializer.toJson<Money?>(closingBalance),
       'totalSales': serializer.toJson<Money>(totalSales),
       'status': serializer.toJson<String>(status),
+      'date': serializer.toJson<String?>(date),
+      'totalReturns': serializer.toJson<Money>(totalReturns),
+      'totalExpenses': serializer.toJson<Money>(totalExpenses),
+      'expectedCash': serializer.toJson<Money>(expectedCash),
+      'actualCash': serializer.toJson<Money?>(actualCash),
       'syncedAt': serializer.toJson<String?>(syncedAt),
       'rev': serializer.toJson<int>(rev),
     };
@@ -3678,6 +3788,11 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
           Value<Money?> closingBalance = const Value.absent(),
           Money? totalSales,
           String? status,
+          Value<String?> date = const Value.absent(),
+          Money? totalReturns,
+          Money? totalExpenses,
+          Money? expectedCash,
+          Value<Money?> actualCash = const Value.absent(),
           Value<String?> syncedAt = const Value.absent(),
           int? rev}) =>
       ShiftRow(
@@ -3691,6 +3806,11 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
             closingBalance.present ? closingBalance.value : this.closingBalance,
         totalSales: totalSales ?? this.totalSales,
         status: status ?? this.status,
+        date: date.present ? date.value : this.date,
+        totalReturns: totalReturns ?? this.totalReturns,
+        totalExpenses: totalExpenses ?? this.totalExpenses,
+        expectedCash: expectedCash ?? this.expectedCash,
+        actualCash: actualCash.present ? actualCash.value : this.actualCash,
         syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
         rev: rev ?? this.rev,
       );
@@ -3712,6 +3832,18 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
       totalSales:
           data.totalSales.present ? data.totalSales.value : this.totalSales,
       status: data.status.present ? data.status.value : this.status,
+      date: data.date.present ? data.date.value : this.date,
+      totalReturns: data.totalReturns.present
+          ? data.totalReturns.value
+          : this.totalReturns,
+      totalExpenses: data.totalExpenses.present
+          ? data.totalExpenses.value
+          : this.totalExpenses,
+      expectedCash: data.expectedCash.present
+          ? data.expectedCash.value
+          : this.expectedCash,
+      actualCash:
+          data.actualCash.present ? data.actualCash.value : this.actualCash,
       syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
       rev: data.rev.present ? data.rev.value : this.rev,
     );
@@ -3729,6 +3861,11 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
           ..write('closingBalance: $closingBalance, ')
           ..write('totalSales: $totalSales, ')
           ..write('status: $status, ')
+          ..write('date: $date, ')
+          ..write('totalReturns: $totalReturns, ')
+          ..write('totalExpenses: $totalExpenses, ')
+          ..write('expectedCash: $expectedCash, ')
+          ..write('actualCash: $actualCash, ')
           ..write('syncedAt: $syncedAt, ')
           ..write('rev: $rev')
           ..write(')'))
@@ -3746,6 +3883,11 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
       closingBalance,
       totalSales,
       status,
+      date,
+      totalReturns,
+      totalExpenses,
+      expectedCash,
+      actualCash,
       syncedAt,
       rev);
   @override
@@ -3761,6 +3903,11 @@ class ShiftRow extends DataClass implements Insertable<ShiftRow> {
           other.closingBalance == this.closingBalance &&
           other.totalSales == this.totalSales &&
           other.status == this.status &&
+          other.date == this.date &&
+          other.totalReturns == this.totalReturns &&
+          other.totalExpenses == this.totalExpenses &&
+          other.expectedCash == this.expectedCash &&
+          other.actualCash == this.actualCash &&
           other.syncedAt == this.syncedAt &&
           other.rev == this.rev);
 }
@@ -3775,6 +3922,11 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
   final Value<Money?> closingBalance;
   final Value<Money> totalSales;
   final Value<String> status;
+  final Value<String?> date;
+  final Value<Money> totalReturns;
+  final Value<Money> totalExpenses;
+  final Value<Money> expectedCash;
+  final Value<Money?> actualCash;
   final Value<String?> syncedAt;
   final Value<int> rev;
   final Value<int> rowid;
@@ -3788,6 +3940,11 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
     this.closingBalance = const Value.absent(),
     this.totalSales = const Value.absent(),
     this.status = const Value.absent(),
+    this.date = const Value.absent(),
+    this.totalReturns = const Value.absent(),
+    this.totalExpenses = const Value.absent(),
+    this.expectedCash = const Value.absent(),
+    this.actualCash = const Value.absent(),
     this.syncedAt = const Value.absent(),
     this.rev = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3802,6 +3959,11 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
     this.closingBalance = const Value.absent(),
     this.totalSales = const Value.absent(),
     this.status = const Value.absent(),
+    this.date = const Value.absent(),
+    this.totalReturns = const Value.absent(),
+    this.totalExpenses = const Value.absent(),
+    this.expectedCash = const Value.absent(),
+    this.actualCash = const Value.absent(),
     this.syncedAt = const Value.absent(),
     this.rev = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3817,6 +3979,11 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
     Expression<int>? closingBalance,
     Expression<int>? totalSales,
     Expression<String>? status,
+    Expression<String>? date,
+    Expression<int>? totalReturns,
+    Expression<int>? totalExpenses,
+    Expression<int>? expectedCash,
+    Expression<int>? actualCash,
     Expression<String>? syncedAt,
     Expression<int>? rev,
     Expression<int>? rowid,
@@ -3831,6 +3998,11 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
       if (closingBalance != null) 'closing_balance': closingBalance,
       if (totalSales != null) 'total_sales': totalSales,
       if (status != null) 'status': status,
+      if (date != null) 'date': date,
+      if (totalReturns != null) 'total_returns': totalReturns,
+      if (totalExpenses != null) 'total_expenses': totalExpenses,
+      if (expectedCash != null) 'expected_cash': expectedCash,
+      if (actualCash != null) 'actual_cash': actualCash,
       if (syncedAt != null) 'synced_at': syncedAt,
       if (rev != null) 'rev': rev,
       if (rowid != null) 'rowid': rowid,
@@ -3847,6 +4019,11 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
       Value<Money?>? closingBalance,
       Value<Money>? totalSales,
       Value<String>? status,
+      Value<String?>? date,
+      Value<Money>? totalReturns,
+      Value<Money>? totalExpenses,
+      Value<Money>? expectedCash,
+      Value<Money?>? actualCash,
       Value<String?>? syncedAt,
       Value<int>? rev,
       Value<int>? rowid}) {
@@ -3860,6 +4037,11 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
       closingBalance: closingBalance ?? this.closingBalance,
       totalSales: totalSales ?? this.totalSales,
       status: status ?? this.status,
+      date: date ?? this.date,
+      totalReturns: totalReturns ?? this.totalReturns,
+      totalExpenses: totalExpenses ?? this.totalExpenses,
+      expectedCash: expectedCash ?? this.expectedCash,
+      actualCash: actualCash ?? this.actualCash,
       syncedAt: syncedAt ?? this.syncedAt,
       rev: rev ?? this.rev,
       rowid: rowid ?? this.rowid,
@@ -3899,6 +4081,25 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
     if (status.present) {
       map['status'] = Variable<String>(status.value);
     }
+    if (date.present) {
+      map['date'] = Variable<String>(date.value);
+    }
+    if (totalReturns.present) {
+      map['total_returns'] = Variable<int>(
+          $ShiftsTable.$convertertotalReturns.toSql(totalReturns.value));
+    }
+    if (totalExpenses.present) {
+      map['total_expenses'] = Variable<int>(
+          $ShiftsTable.$convertertotalExpenses.toSql(totalExpenses.value));
+    }
+    if (expectedCash.present) {
+      map['expected_cash'] = Variable<int>(
+          $ShiftsTable.$converterexpectedCash.toSql(expectedCash.value));
+    }
+    if (actualCash.present) {
+      map['actual_cash'] = Variable<int>(
+          $ShiftsTable.$converteractualCashn.toSql(actualCash.value));
+    }
     if (syncedAt.present) {
       map['synced_at'] = Variable<String>(syncedAt.value);
     }
@@ -3923,6 +4124,11 @@ class ShiftsCompanion extends UpdateCompanion<ShiftRow> {
           ..write('closingBalance: $closingBalance, ')
           ..write('totalSales: $totalSales, ')
           ..write('status: $status, ')
+          ..write('date: $date, ')
+          ..write('totalReturns: $totalReturns, ')
+          ..write('totalExpenses: $totalExpenses, ')
+          ..write('expectedCash: $expectedCash, ')
+          ..write('actualCash: $actualCash, ')
           ..write('syncedAt: $syncedAt, ')
           ..write('rev: $rev, ')
           ..write('rowid: $rowid')
@@ -6989,6 +7195,11 @@ typedef $$ShiftsTableCreateCompanionBuilder = ShiftsCompanion Function({
   Value<Money?> closingBalance,
   Value<Money> totalSales,
   Value<String> status,
+  Value<String?> date,
+  Value<Money> totalReturns,
+  Value<Money> totalExpenses,
+  Value<Money> expectedCash,
+  Value<Money?> actualCash,
   Value<String?> syncedAt,
   Value<int> rev,
   Value<int> rowid,
@@ -7003,6 +7214,11 @@ typedef $$ShiftsTableUpdateCompanionBuilder = ShiftsCompanion Function({
   Value<Money?> closingBalance,
   Value<Money> totalSales,
   Value<String> status,
+  Value<String?> date,
+  Value<Money> totalReturns,
+  Value<Money> totalExpenses,
+  Value<Money> expectedCash,
+  Value<Money?> actualCash,
   Value<String?> syncedAt,
   Value<int> rev,
   Value<int> rowid,
@@ -7050,6 +7266,29 @@ class $$ShiftsTableFilterComposer
   ColumnFilters<String> get status => $composableBuilder(
       column: $table.status, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<String> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Money, Money, int> get totalReturns =>
+      $composableBuilder(
+          column: $table.totalReturns,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Money, Money, int> get totalExpenses =>
+      $composableBuilder(
+          column: $table.totalExpenses,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Money, Money, int> get expectedCash =>
+      $composableBuilder(
+          column: $table.expectedCash,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<Money?, Money, int> get actualCash =>
+      $composableBuilder(
+          column: $table.actualCash,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
   ColumnFilters<String> get syncedAt => $composableBuilder(
       column: $table.syncedAt, builder: (column) => ColumnFilters(column));
 
@@ -7094,6 +7333,24 @@ class $$ShiftsTableOrderingComposer
 
   ColumnOrderings<String> get status => $composableBuilder(
       column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get totalReturns => $composableBuilder(
+      column: $table.totalReturns,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get totalExpenses => $composableBuilder(
+      column: $table.totalExpenses,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get expectedCash => $composableBuilder(
+      column: $table.expectedCash,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get actualCash => $composableBuilder(
+      column: $table.actualCash, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<String> get syncedAt => $composableBuilder(
       column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
@@ -7141,6 +7398,25 @@ class $$ShiftsTableAnnotationComposer
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
 
+  GeneratedColumn<String> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Money, int> get totalReturns =>
+      $composableBuilder(
+          column: $table.totalReturns, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Money, int> get totalExpenses =>
+      $composableBuilder(
+          column: $table.totalExpenses, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Money, int> get expectedCash =>
+      $composableBuilder(
+          column: $table.expectedCash, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Money?, int> get actualCash =>
+      $composableBuilder(
+          column: $table.actualCash, builder: (column) => column);
+
   GeneratedColumn<String> get syncedAt =>
       $composableBuilder(column: $table.syncedAt, builder: (column) => column);
 
@@ -7180,6 +7456,11 @@ class $$ShiftsTableTableManager extends RootTableManager<
             Value<Money?> closingBalance = const Value.absent(),
             Value<Money> totalSales = const Value.absent(),
             Value<String> status = const Value.absent(),
+            Value<String?> date = const Value.absent(),
+            Value<Money> totalReturns = const Value.absent(),
+            Value<Money> totalExpenses = const Value.absent(),
+            Value<Money> expectedCash = const Value.absent(),
+            Value<Money?> actualCash = const Value.absent(),
             Value<String?> syncedAt = const Value.absent(),
             Value<int> rev = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -7194,6 +7475,11 @@ class $$ShiftsTableTableManager extends RootTableManager<
             closingBalance: closingBalance,
             totalSales: totalSales,
             status: status,
+            date: date,
+            totalReturns: totalReturns,
+            totalExpenses: totalExpenses,
+            expectedCash: expectedCash,
+            actualCash: actualCash,
             syncedAt: syncedAt,
             rev: rev,
             rowid: rowid,
@@ -7208,6 +7494,11 @@ class $$ShiftsTableTableManager extends RootTableManager<
             Value<Money?> closingBalance = const Value.absent(),
             Value<Money> totalSales = const Value.absent(),
             Value<String> status = const Value.absent(),
+            Value<String?> date = const Value.absent(),
+            Value<Money> totalReturns = const Value.absent(),
+            Value<Money> totalExpenses = const Value.absent(),
+            Value<Money> expectedCash = const Value.absent(),
+            Value<Money?> actualCash = const Value.absent(),
             Value<String?> syncedAt = const Value.absent(),
             Value<int> rev = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -7222,6 +7513,11 @@ class $$ShiftsTableTableManager extends RootTableManager<
             closingBalance: closingBalance,
             totalSales: totalSales,
             status: status,
+            date: date,
+            totalReturns: totalReturns,
+            totalExpenses: totalExpenses,
+            expectedCash: expectedCash,
+            actualCash: actualCash,
             syncedAt: syncedAt,
             rev: rev,
             rowid: rowid,

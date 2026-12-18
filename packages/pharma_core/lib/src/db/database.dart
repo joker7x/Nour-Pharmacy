@@ -38,7 +38,7 @@ class PharmacyDatabase extends _$PharmacyDatabase {
       PharmacyDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -47,6 +47,13 @@ class PharmacyDatabase extends _$PharmacyDatabase {
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) await m.createTable(expenses);
+          if (from < 3) {
+            await m.addColumn(shifts, shifts.date);
+            await m.addColumn(shifts, shifts.totalReturns);
+            await m.addColumn(shifts, shifts.totalExpenses);
+            await m.addColumn(shifts, shifts.expectedCash);
+            await m.addColumn(shifts, shifts.actualCash);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');

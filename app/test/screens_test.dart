@@ -250,22 +250,29 @@ void main() {
     );
   });
 
+  // The receipt carries the clock, so a pixel golden would fail every minute.
+  // It is checked for what it must show instead, and photographed by hand.
   testWidgets('receipt after a saved sale', (tester) async {
-    PosTicket? ticket;
-    await shoot(
-      tester,
-      'receipt',
-      (_) => ReceiptScreen(ticket: ticket!),
-      (container) async {
-        final items = await container.read(storeProvider).allItems();
-        final c = container.read(saleControllerProvider.notifier);
-        c.addItem(items[0], packs: 2);
-        c.addItem(items[1]);
-        c.addItem(items[2]);
-        c.setDiscount(1, 1000);
-        ticket = await c.save(shiftId: 1, cashier: 'محمد');
-      },
+    tester.view.physicalSize = const Size(kWidth * 2, kHeight * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    final store = designStore();
+    final container = ProviderContainer(
+      overrides: [storeProvider.overrideWithValue(store)],
     );
+    addTearDown(container.dispose);
+    final items = await container.read(storeProvider).allItems();
+    final c = container.read(saleControllerProvider.notifier);
+    c.addItem(items[0], packs: 2);
+    c.addItem(items[1]);
+    final ticket = await c.save(shiftId: 1, cashier: 'محمد');
+    expect(ticket, isNotNull);
+
+    await tester.pumpWidget(
+        frame(ReceiptScreen(ticket: ticket!), container));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('175.00'), findsWidgets);
   });
 
   testWidgets('purchase invoice with three lines', (tester) async {

@@ -1,0 +1,18 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pharma_core/native.dart';
+
+import 'providers.dart';
+import 'seed.dart';
+
+/// The phone's storage: one sqlite file in the app's documents folder.
+Future<List<Override>> openStore() async {
+  final directory = await getApplicationDocumentsDirectory();
+  final database = PharmacyDatabase.open(directory.path);
+  final store = DriftPharmacyStore(database);
+  await seedIfEmpty(store);
+  return [
+    databaseProvider.overrideWithValue(database),
+    storeProvider.overrideWithValue(store),
+  ];
+}

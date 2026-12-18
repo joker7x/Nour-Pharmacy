@@ -2,6 +2,7 @@ import '../models/expense.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
 import '../models/sale.dart';
+import '../models/shift.dart';
 import '../models/stock.dart';
 import '../models/sync.dart';
 import 'pharmacy_store.dart';
@@ -27,6 +28,7 @@ class MemoryPharmacyStore implements PharmacyStore {
   final Map<String, PurchaseInvoice> _purchases = {};
   final Map<String, StockMovement> _movements = {};
   final Map<String, Expense> _expenses = {};
+  final Map<String, Shift> _shifts = {};
   final List<SyncOutboxEntry> _outbox = [];
   final Map<String, int> _ticketSequences = {};
   int _outboxSequence = 0;
@@ -149,6 +151,20 @@ class MemoryPharmacyStore implements PharmacyStore {
   Future<bool> insertExpenseIfAbsent(Expense expense) async {
     if (_expenses.containsKey(expense.id)) return false;
     _expenses[expense.id] = expense;
+    return true;
+  }
+
+  @override
+  Future<List<Shift>> closedShifts({int limit = 30}) async =>
+      (_shifts.values.toList()
+            ..sort((a, b) => b.closedAt.compareTo(a.closedAt)))
+          .take(limit)
+          .toList();
+
+  @override
+  Future<bool> insertShiftIfAbsent(Shift shift) async {
+    if (_shifts.containsKey(shift.id)) return false;
+    _shifts[shift.id] = shift;
     return true;
   }
 

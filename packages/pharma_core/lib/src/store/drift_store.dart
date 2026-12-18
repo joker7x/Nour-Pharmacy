@@ -7,6 +7,7 @@ import '../models/expense.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
 import '../models/sale.dart';
+import '../models/shift.dart';
 import '../models/stock.dart';
 import '../models/sync.dart';
 import '../money.dart';
@@ -436,6 +437,51 @@ class DriftPharmacyStore implements PharmacyStore {
           amount: expense.amount,
           note: Value(expense.note),
           createdAt: Value(DateTime.now().toIso8601String()),
+        ));
+    return true;
+  }
+
+  @override
+  Future<List<Shift>> closedShifts({int limit = 30}) async {
+    final rows = await (db.select(db.shifts)
+          ..orderBy([(t) => OrderingTerm.desc(t.startTime)])
+          ..limit(limit))
+        .get();
+    return rows
+        .map((row) => Shift(
+              id: row.id,
+              number: row.shiftNumber,
+              date: row.date ?? '',
+              openedAt: row.startTime ?? '',
+              closedAt: row.endTime ?? '',
+              cashierName: row.cashierName ?? '',
+              sales: row.totalSales,
+              returns: row.totalReturns,
+              expenses: row.totalExpenses,
+              expected: row.expectedCash,
+              counted: row.actualCash ?? Money.zero,
+            ))
+        .toList();
+  }
+
+  @override
+  Future<bool> insertShiftIfAbsent(Shift shift) async {
+    final existing = await (db.select(db.shifts)
+          ..where((t) => t.id.equals(shift.id)))
+        .getSingleOrNull();
+    if (existing != null) return false;
+    await db.into(db.shifts).insert(ShiftsCompanion.insert(
+          id: shift.id,
+          shiftNumber: shift.number,
+          cashierName: Value(shift.cashierName),
+          startTime: Value(shift.openedAt),
+          endTime: Value(shift.closedAt),
+          date: Value(shift.date),
+          totalSales: Value(shift.sales),
+          totalReturns: Value(shift.returns),
+          totalExpenses: Value(shift.expenses),
+          expectedCash: Value(shift.expected),
+          actualCash: Value(shift.counted),
         ));
     return true;
   }

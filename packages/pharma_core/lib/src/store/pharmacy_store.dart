@@ -2,6 +2,7 @@ import '../models/expense.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
 import '../models/sale.dart';
+import '../models/shift.dart';
 import '../models/stock.dart';
 import '../models/sync.dart';
 
@@ -46,6 +47,13 @@ abstract class PharmacyStore {
   /// Records one payout from the drawer. Returns false when that id is already
   /// stored, so a retry can never double-count the money.
   Future<bool> insertExpenseIfAbsent(Expense expense);
+
+  /// Shifts already closed, newest first.
+  Future<List<Shift>> closedShifts({int limit = 30});
+
+  /// Records a closed shift. Returns false when that id is already stored, so
+  /// a retry cannot close the same shift twice.
+  Future<bool> insertShiftIfAbsent(Shift shift);
 
   Future<void> recordStockMovements(List<StockMovement> movements);
   Future<void> applyStockDeltas(List<StockDelta> deltas);

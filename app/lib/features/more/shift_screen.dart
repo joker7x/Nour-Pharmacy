@@ -138,6 +138,75 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     super.dispose();
   }
 
+  /// Closes the shift: writes what the drawer should have held, what was
+  /// counted, and the difference, once. A retry cannot close it twice.
+  Future<void> _close(DayTotals totals, Money expected) async {
+    final counted = Money.tryParse(_counted.text.trim());
+    if (counted == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اكتب المعدود في الدرج الأول')),
+      );
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kPalette.surface,
+        title: Text('تقفيل الوردية',
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: kPalette.ink)),
+        content: Text(
+          'المتوقع ${expected.grouped} والمعدود ${counted.grouped}. '
+          'التقفيل بيتسجل مرة واحدة.',
+          style: TextStyle(fontSize: 13.5, color: kPalette.muted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('رجوع',
+                style: TextStyle(fontSize: 14, color: kPalette.ink)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text('اقفل الوردية',
+                style: TextStyle(fontSize: 14, color: kPalette.accent)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final store = ref.read(storeProvider);
+    final previous = await store.closedShifts(limit: 1);
+    final number = previous.isEmpty ? 1 : previous.first.number + 1;
+    final now = DateTime.now();
+    final closed = await store.insertShiftIfAbsent(Shift(
+      id: 'shift-${now.microsecondsSinceEpoch}',
+      number: number,
+      date: todayKey(now),
+      openedAt: totals.ticketCount == 0 ? '' : todayKey(now),
+      closedAt:
+          '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+      cashierName: '',
+      sales: totals.gross,
+      returns: totals.returns,
+      expenses: Money.zero,
+      expected: expected,
+      counted: counted,
+    ));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(closed
+            ? 'تم تقفيل الوردية #$number'
+            : 'الوردية دي متقفلة قبل كده'),
+      ),
+    );
+    setState(() => _totals = _load());
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -261,10 +330,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
           footer: PageAction(
             label: 'تقفيل الوردية · ${expected.grouped}',
             icon: Icons.check,
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                  content: Text('التقفيل هيتفعّل مع أول نسخة على جهازك')),
-            ),
+            onPressed: () => _close(totals, expected),
           ),
         );
       },

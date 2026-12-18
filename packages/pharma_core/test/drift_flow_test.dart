@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:pharma_core/native.dart';
 import 'package:pharma_core/pharma_core.dart';
 import 'package:test/test.dart';
 

@@ -180,6 +180,23 @@ class Shifts extends Table {
       .named('total_sales')
       .withDefault(const Constant(0))();
   TextColumn get status => text().withDefault(const Constant('open'))();
+  TextColumn get date => text().nullable()();
+  IntColumn get totalReturns => integer()
+      .map(const MoneyConverter())
+      .named('total_returns')
+      .withDefault(const Constant(0))();
+  IntColumn get totalExpenses => integer()
+      .map(const MoneyConverter())
+      .named('total_expenses')
+      .withDefault(const Constant(0))();
+  IntColumn get expectedCash => integer()
+      .map(const MoneyConverter())
+      .named('expected_cash')
+      .withDefault(const Constant(0))();
+  IntColumn get actualCash => integer()
+      .map(const MoneyConverter())
+      .named('actual_cash')
+      .nullable()();
   TextColumn get syncedAt => text().named('synced_at').nullable()();
   IntColumn get rev => integer().withDefault(const Constant(1))();
 

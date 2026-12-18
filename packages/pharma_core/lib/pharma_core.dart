@@ -9,6 +9,7 @@ export 'src/models/expense.dart';
 export 'src/models/item.dart';
 export 'src/models/purchase.dart';
 export 'src/models/sale.dart';
+export 'src/models/shift.dart';
 export 'src/models/stock.dart';
 export 'src/models/sync.dart';
 export 'src/money.dart';
@@ -21,5 +22,3 @@ export 'src/usecases/day_close.dart';
 export 'src/usecases/quote.dart';
 export 'src/usecases/save_sale.dart';
 
-export 'src/db/database.dart' hide StockMovement;
-export 'src/store/drift_store.dart';

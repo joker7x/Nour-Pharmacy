@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
-/// Overridden in main() with the opened database and store.
-final databaseProvider = Provider<PharmacyDatabase>((ref) {
+/// The opened sqlite database. Declared in store_io.dart, because the browser
+/// build has no database at all and must not import the drift/native code.
+final databaseProvider = Provider<Object>((ref) {
   throw StateError('databaseProvider must be overridden in main()');
 });
 
