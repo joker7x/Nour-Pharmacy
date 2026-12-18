@@ -5,6 +5,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
+import '../../data/expiry_text.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
@@ -602,9 +603,7 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
 
   String _expiryText(String raw) {
     if (raw.isEmpty) return '—';
-    final parts = raw.split('-');
-    if (parts.length >= 2) return '${parts[1]}/${parts[0]}';
-    return raw;
+    return expiryLabel(raw);
   }
 
   /// Prices, the supplier discount and the expiry sit behind the line's
@@ -616,10 +615,13 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
         text: (input.publicPrice ?? input.item.salesPrice).plain);
     final cost = TextEditingController(
         text: (input.pharmacistPrice ?? input.item.costPrice).plain);
+    // The catalog's own expiry is filled in already: on most lines he types
+    // nothing at all, and the field says where the date came from.
+    final catalogExpiry = input.item.expiryDate;
     final expiry = TextEditingController(
-        text: input.expiryDate.isEmpty
-            ? input.item.expiryDate
-            : input.expiryDate);
+        text: expiryLabel(
+            input.expiryDate.isEmpty ? catalogExpiry : input.expiryDate));
+    var fromCatalog = input.expiryDate.isEmpty && catalogExpiry.isNotEmpty;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -665,7 +667,12 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
                   children: [
                     Expanded(child: _field('سعر الجمهور', public)),
                     const SizedBox(width: 10),
-                    Expanded(child: _field('الصلاحية', expiry)),
+                    Expanded(
+                        child: _expiryField(
+                            sheetContext,
+                            expiry,
+                            fromCatalog,
+                            (edited) => setSheet(() => fromCatalog = edited))),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -714,7 +721,9 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
                             // سعر الصيدلي is the public price less the line's
                             // percent; it is never typed on its own.
                             pharmacistPrice: publicMoney,
-                            expiryDate: expiry.text.trim(),
+                            // 0128, 012028 and 15/06/2027 all land as a month;
+                            // a cleared field goes back to the catalog's date.
+                            expiryDate: parseExpiry(expiry.text) ?? '',
                           ),
                         );
                         Navigator.of(sheetContext).pop();
@@ -732,6 +741,65 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
     public.dispose();
     cost.dispose();
     expiry.dispose();
+  }
+
+  /// The expiry field: the catalog's date already in it, «من الكتالوج» beside
+  /// the label while it is untouched, and the calendar behind the field for the
+  /// times typing is not what he wants.
+  Widget _expiryField(
+    BuildContext sheetContext,
+    TextEditingController controller,
+    bool fromCatalog,
+    ValueChanged<bool> onEdited,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text('الصلاحية',
+                style: TextStyle(fontSize: 11.5, color: kPalette.muted)),
+            if (fromCatalog) ...[
+              const SizedBox(width: 6),
+              Text('من الكتالوج',
+                  style: TextStyle(fontSize: 10.5, color: kPalette.accent)),
+            ],
+          ],
+        ),
+        const SizedBox(height: 4),
+        TextField(
+          controller: controller,
+          keyboardType: TextInputType.datetime,
+          style: TextStyle(fontSize: 14, color: kPalette.ink),
+          onChanged: (_) => onEdited(false),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'MM/YYYY',
+            suffixIcon: IconButton(
+              tooltip: 'التقويم',
+              icon: Icon(Icons.calendar_today_outlined,
+                  size: 18, color: kPalette.muted),
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: sheetContext,
+                  initialDate:
+                      DateTime.tryParse(parseExpiry(controller.text) ?? '') ??
+                          DateTime.now(),
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime(2100),
+                );
+                if (picked == null) return;
+                controller.text = expiryLabel('${picked.year.toString().padLeft(4, '0')}-'
+                    '${picked.month.toString().padLeft(2, '0')}-01');
+                onEdited(false);
+              },
+            ),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _field(String label, TextEditingController controller) {
