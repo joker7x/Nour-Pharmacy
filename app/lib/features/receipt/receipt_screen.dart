@@ -88,7 +88,7 @@ class ReceiptScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${ticket.paymentMethod} · الباقي ${ticket.changeAmount.grouped}',
+                          'مدفوع نقداً · الباقي ${ticket.changeAmount.grouped}',
                           style:
                               TextStyle(fontSize: 11.5, color: palette.muted),
                         ),

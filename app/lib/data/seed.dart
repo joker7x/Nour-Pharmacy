@@ -176,4 +176,121 @@ Future<void> seedIfEmpty(PharmacyStore store) async {
     phone: '0109 552 6671',
     lines: [(17, 2)],
   );
+
+  // The ledger behind those balances, so حركة الصنف on an item has rows that
+  // add up to the number on its page: every item opens with its own balance,
+  // and the first item carries a short history that still ends at 24 packs.
+  final ledger = <StockMovement>[];
+  var movement = 0;
+  for (final item in items) {
+    if (item.id == 1) continue;
+    ledger.add(StockMovement(
+      id: 'seed-m${++movement}',
+      itemId: item.id,
+      refType: 'open',
+      refId: 'open-${item.id}',
+      packsDelta: item.stockPacks,
+      unitsDelta: 0,
+      at: '2026-12-01T09:00:00',
+      reason: 'رصيد افتتاحي',
+    ));
+  }
+  ledger.addAll(const [
+    StockMovement(
+      id: 'seed-m101',
+      itemId: 1,
+      refType: 'open',
+      refId: 'open-1',
+      packsDelta: 20,
+      unitsDelta: 0,
+      at: '2026-12-01T09:00:00',
+      reason: 'رصيد افتتاحي',
+    ),
+    StockMovement(
+      id: 'seed-m102',
+      itemId: 1,
+      refType: 'purchase',
+      refId: 'seed-invoice-87774',
+      packsDelta: 10,
+      unitsDelta: 0,
+      at: '2026-12-17T11:20:00',
+      reason: 'فاتورة مورد 87774',
+    ),
+    StockMovement(
+      id: 'seed-m103',
+      itemId: 1,
+      refType: 'sale',
+      refId: 'seed-ticket-4821',
+      packsDelta: -4,
+      unitsDelta: 0,
+      at: '2026-12-17T13:12:00',
+      reason: 'فاتورة بيع 4821',
+    ),
+    StockMovement(
+      id: 'seed-m104',
+      itemId: 1,
+      refType: 'sale',
+      refId: 'seed-ticket-4824',
+      packsDelta: -2,
+      unitsDelta: 0,
+      at: '2026-12-17T14:01:00',
+      reason: 'فاتورة بيع 4824',
+    ),
+  ]);
+  await store.recordStockMovements(ledger);
+
+  // Two supplier invoices so فواتير المشتريات has something to find: the one
+  // that brought the ten boxes on 17/12 (it matches the ledger above), and an
+  // older one from September that is already inside the opening balance.
+  PurchaseInvoice invoice({
+    required String id,
+    required String code,
+    required int vendorId,
+    required String vendorName,
+    required String date,
+    required Item item,
+    required int boxes,
+  }) {
+    final line = PurchaseLine.price(
+      id: '$id-l1',
+      item: item,
+      packs: boxes,
+      expiryDate: item.expiryDate,
+    );
+    return PurchaseInvoice(
+      id: id,
+      invoiceCode: code,
+      vendorId: vendorId,
+      vendorName: vendorName,
+      invoiceDate: date,
+      time: '11:20',
+      lines: [line],
+      subtotal: line.lineTotal,
+      taxTotal: Money.zero,
+      discountTotal: Money.zero,
+      grandTotal: line.lineTotal,
+      status: 'received',
+    );
+  }
+
+  final ogmentin = items.firstWhere((item) => item.id == 1);
+  final cataflam = items.firstWhere((item) => item.id == 2);
+  await store.insertPurchaseIfAbsent(invoice(
+    id: 'seed-invoice-87774',
+    code: '87774',
+    vendorId: 1,
+    vendorName: 'ابن سينا للتوزيع',
+    date: '2026-12-17',
+    item: ogmentin,
+    boxes: 10,
+  ));
+  await store.insertPurchaseIfAbsent(invoice(
+    id: 'seed-invoice-87701',
+    code: '87701',
+    vendorId: 2,
+    vendorName: 'النهدي للتوزيع',
+    date: '2026-09-08',
+    item: cataflam,
+    boxes: 20,
+  ));
 }

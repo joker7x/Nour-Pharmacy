@@ -19,7 +19,9 @@ import 'features/more/shortages_screen.dart';
 import 'features/more/suppliers_screen.dart';
 import 'features/invoices/invoices_screen.dart';
 import 'features/receipt/receipt_screen.dart';
+import 'features/purchase/purchase_archive_screen.dart';
 import 'features/purchase/purchase_screen.dart';
+import 'features/sale/cash_screen.dart';
 import 'features/sale/sale_screen.dart';
 import 'theme/theme.dart';
 import 'widgets/back_scope.dart';
@@ -43,6 +45,13 @@ final _router = GoRouter(
       ),
     ),
     GoRoute(
+      path: '/cash',
+      builder: (_, __) => BackScope(
+        back: '/sale',
+        child: const CashScreen(),
+      ),
+    ),
+    GoRoute(
       path: '/receipt',
       builder: (_, state) {
         final ticket = state.extra;
@@ -58,6 +67,13 @@ final _router = GoRouter(
       builder: (_, __) => BackScope(
         back: '/home',
         child: const PurchaseScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/purchase-archive',
+      builder: (_, __) => BackScope(
+        back: '/purchase',
+        child: const PurchaseArchiveScreen(),
       ),
     ),
     GoRoute(

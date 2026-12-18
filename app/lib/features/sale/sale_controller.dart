@@ -140,7 +140,11 @@ class SaleController extends Notifier<SaleState> {
     state = state.copyWith(paymentMethod: method);
   }
 
-  Future<PosTicket?> save({required int shiftId, required String cashier}) async {
+  Future<PosTicket?> save({
+    required int shiftId,
+    required String cashier,
+    Money? paid,
+  }) async {
     if (state.lines.isEmpty || state.saving) return null;
     state = state.copyWith(saving: true, clearError: true, clearTicket: true);
     try {
@@ -151,6 +155,7 @@ class SaleController extends Notifier<SaleState> {
         cashierName: cashier,
         at: DateTime.now(),
         paymentMethod: state.paymentMethod,
+        paidAmount: paid,
       ));
       _ticketId = null;
       state = SaleState(lastTicket: result.ticket);

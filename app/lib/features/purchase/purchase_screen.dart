@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
@@ -98,9 +99,6 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
   /// behind the ⋮ in the header, the way the page keeps its top row to two
   /// lines of type.
   Future<void> _options() async {
-    final state = ref.read(purchaseControllerProvider);
-    final controller = ref.read(purchaseControllerProvider.notifier);
-    final code = TextEditingController(text: state.invoiceCode);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -108,57 +106,9 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.fromLTRB(
-            18, 16, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('المورد',
-                style: TextStyle(
-                    fontSize: 12, color: kPalette.muted)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final vendor in _vendors)
-                  ChoiceChip(
-                    label: Text(vendor.name),
-                    selected: vendor.id == state.vendor?.id,
-                    onSelected: (_) => controller.setVendor(vendor),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text('رقم فاتورة المورد',
-                style: TextStyle(fontSize: 12, color: kPalette.muted)),
-            const SizedBox(height: 6),
-            TextField(
-              controller: code,
-              onChanged: controller.setInvoiceCode,
-              decoration: const InputDecoration(hintText: 'مثال P-218'),
-            ),
-            if (state.lines.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              TextButton.icon(
-                onPressed: () {
-                  for (var i = state.lines.length - 1; i >= 0; i--) {
-                    controller.removeAt(i);
-                  }
-                  Navigator.of(sheetContext).pop();
-                },
-                icon: Icon(Icons.delete_outline, color: kPalette.onHot),
-                label: Text('مسح أصناف الفاتورة',
-                    style: TextStyle(color: kPalette.onHot)),
-              ),
-            ],
-          ],
-        ),
-      ),
+      builder: (_) => _InvoiceOptionsSheet(vendors: _vendors),
     );
-    code.dispose();
+    await _loadVendors();
   }
 
   @override
@@ -195,20 +145,36 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                       child: Icon(Icons.more_vert, size: 22, color: palette.ink),
                     ),
                   ),
-                  const Spacer(),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text('فاتورة مورد #$code · $vendorName',
-                          style: TextStyle(
-                              fontSize: 12, color: palette.muted)),
-                      Text('فاتورة مشتريات',
-                          style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: palette.ink,
-                              letterSpacing: -0.6)),
-                    ],
+                  const SizedBox(width: 4),
+                  InkWell(
+                    onTap: () => context.push('/purchase-archive'),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(Icons.history, size: 22, color: palette.ink),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('فاتورة مورد #$code · $vendorName',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                                fontSize: 12, color: palette.muted)),
+                        Text('فاتورة مشتريات',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: palette.ink,
+                                letterSpacing: -0.6)),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -221,11 +187,13 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               child: Row(
                 children: [
-                  _cell('التاريخ', _shortDate(DateTime.now())),
-                  const SizedBox(width: 22),
-                  _cell('الدفع', 'كاش'),
-                  const Spacer(),
-                  _cell('الأصناف', '${state.lines.length}'),
+                  Expanded(
+                      child: _cell('التاريخ', _shortDate(DateTime.now()))),
+                  const SizedBox(width: 12),
+                  Expanded(child: _cell('الدفع', 'كاش')),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: _cell('الأصناف', '${state.lines.length}')),
                 ],
               ),
             ),
@@ -418,15 +386,24 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
 
   Widget _cell(String label, String value) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label,
-            style: TextStyle(fontSize: 11.5, color: kPalette.muted)),
+        Flexible(
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, color: kPalette.muted)),
+        ),
         const SizedBox(width: 6),
-        Text(value,
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: kPalette.ink)),
+        Flexible(
+          child: Text(value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: kPalette.ink)),
+        ),
       ],
     );
   }
@@ -452,14 +429,12 @@ class _PurchaseLine extends ConsumerStatefulWidget {
 }
 
 class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
-  int _unit = 0; // 0 علبة، 1 شريط
 
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
     final controller = ref.read(purchaseControllerProvider.notifier);
     final input = widget.input;
-    final parts = input.item.parts == 0 ? 1 : input.item.parts;
     final price = input.pharmacistPrice ?? input.item.costPrice;
     final line = PurchaseLine.price(
       id: 'preview-${input.item.id}',
@@ -519,20 +494,17 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
           const SizedBox(height: 10),
           Row(
             children: [
-              Segmented(
-                labels: const ['علبة', 'شريط'],
-                value: _unit,
-                onChanged: (value) => setState(() => _unit = value),
-              ),
+              Text('عدد العلب',
+                  style: TextStyle(fontSize: 12, color: palette.muted)),
               const Spacer(),
+              // A supplier invoice is counted in whole boxes, never in strips:
+              // the pack is only split later, at the counter.
               QtyStepper(
-                value: _unit == 0 ? input.packs : input.packs * parts,
-                onChanged: (value) {
-                  final packs =
-                      _unit == 0 ? value : (value / parts).round().toInt();
-                  controller.update(widget.index,
-                      (current) => current.copyWith(packs: packs < 0 ? 0 : packs));
-                },
+                value: input.packs,
+                onChanged: (value) => controller.update(
+                    widget.index,
+                    (current) =>
+                        current.copyWith(packs: value < 0 ? 0 : value)),
               ),
             ],
           ),
@@ -656,6 +628,197 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+/// The ⋮ sheet: pick the supplier, type the supplier's invoice number, or
+/// clear the lines. Its own widget so the controllers live and die with the
+/// sheet instead of outliving it.
+class _InvoiceOptionsSheet extends ConsumerStatefulWidget {
+  const _InvoiceOptionsSheet({required this.vendors});
+
+  final List<Vendor> vendors;
+
+  @override
+  ConsumerState<_InvoiceOptionsSheet> createState() =>
+      _InvoiceOptionsSheetState();
+}
+
+class _InvoiceOptionsSheetState extends ConsumerState<_InvoiceOptionsSheet> {
+  late final TextEditingController _code;
+
+  @override
+  void initState() {
+    super.initState();
+    _code = TextEditingController(
+        text: ref.read(purchaseControllerProvider).invoiceCode);
+  }
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    final state = ref.watch(purchaseControllerProvider);
+    final controller = ref.read(purchaseControllerProvider.notifier);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+          18, 16, 18, MediaQuery.of(context).viewInsets.bottom + 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('المورد', style: TextStyle(fontSize: 12, color: palette.muted)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final vendor in widget.vendors)
+                ChoiceChip(
+                  label: Text(vendor.name),
+                  selected: vendor.id == state.vendor?.id,
+                  onSelected: (_) => controller.setVendor(vendor),
+                ),
+              ActionChip(
+                avatar: Icon(Icons.add, size: 16, color: palette.accent),
+                label: Text('مورد جديد',
+                    style: TextStyle(
+                        color: palette.accent, fontWeight: FontWeight.w600)),
+                onPressed: () async {
+                  final vendor = await showModalBottomSheet<Vendor>(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: palette.surface,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.vertical(top: Radius.circular(18)),
+                    ),
+                    builder: (_) => const _NewVendorSheet(),
+                  );
+                  if (vendor == null) return;
+                  controller.setVendor(vendor);
+                  if (!context.mounted) return;
+                  Navigator.of(context).pop();
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text('رقم فاتورة المورد',
+              style: TextStyle(fontSize: 12, color: palette.muted)),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _code,
+            onChanged: controller.setInvoiceCode,
+            decoration: const InputDecoration(hintText: 'مثال P-218'),
+          ),
+          if (state.lines.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: () {
+                for (var i = state.lines.length - 1; i >= 0; i--) {
+                  controller.removeAt(i);
+                }
+                Navigator.of(context).pop();
+              },
+              icon: Icon(Icons.delete_outline, color: palette.onHot),
+              label: Text('مسح أصناف الفاتورة',
+                  style: TextStyle(color: palette.onHot)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A supplier he has never bought from before: name and a phone number, saved
+/// once, then selected on the invoice he is entering.
+class _NewVendorSheet extends ConsumerStatefulWidget {
+  const _NewVendorSheet();
+
+  @override
+  ConsumerState<_NewVendorSheet> createState() => _NewVendorSheetState();
+}
+
+class _NewVendorSheetState extends ConsumerState<_NewVendorSheet> {
+  final TextEditingController _name = TextEditingController();
+  final TextEditingController _phone = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    if (name.isEmpty) return;
+    final store = ref.read(storeProvider);
+    final existing = await store.vendors();
+    var maxId = 0;
+    for (final vendor in existing) {
+      if (vendor.id > maxId) maxId = vendor.id;
+    }
+    final created = Vendor(
+      id: maxId + 1,
+      name: name,
+      shortname: name.split(' ').first,
+      telephone: _phone.text.trim(),
+    );
+    await store.upsertVendor(created);
+    if (!mounted) return;
+    Navigator.of(context).pop(created);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+          18, 16, 18, MediaQuery.of(context).viewInsets.bottom + 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('مورد جديد',
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: palette.ink)),
+          const SizedBox(height: 4),
+          Text('اسم المورد والتليفون، ويتحفظ في القائمة',
+              style: TextStyle(fontSize: 12, color: palette.muted)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _name,
+            autofocus: true,
+            decoration: const InputDecoration(hintText: 'اسم المورد'),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(hintText: 'التليفون'),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: Sizes.button,
+            child: FilledButton(
+              onPressed: _save,
+              child: const Text('حفظ المورد'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

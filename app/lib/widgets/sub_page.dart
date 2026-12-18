@@ -56,20 +56,27 @@ class SubPage extends StatelessWidget {
                           size: 18, color: palette.ink),
                     ),
                   ),
-                  const Spacer(),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(subtitle,
-                          style: TextStyle(
-                              fontSize: 12, color: palette.muted)),
-                      Text(title,
-                          style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: palette.ink,
-                              letterSpacing: -0.6)),
-                    ],
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                                fontSize: 12, color: palette.muted)),
+                        Text(title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: palette.ink,
+                                letterSpacing: -0.6)),
+                      ],
+                    ),
                   ),
                   if (actionIcon != null) ...[
                     const SizedBox(width: 8),

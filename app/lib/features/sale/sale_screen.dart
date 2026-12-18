@@ -50,15 +50,6 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     ref.read(saleControllerProvider.notifier).addItem(item);
   }
 
-  Future<void> _pay() async {
-    final ticket = await ref.read(saleControllerProvider.notifier).save(
-          shiftId: ref.read(shiftIdProvider),
-          cashier: 'محمد',
-        );
-    if (ticket == null || !mounted) return;
-    context.push('/receipt', extra: ticket);
-  }
-
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -193,32 +184,6 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Column(
                   children: [
-                    Row(
-                      children: [
-                        Text('طريقة الدفع',
-                            style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: palette.ink)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: Segmented(
-                              labels: const ['كاش', 'فيزا', 'آجل'],
-                              value: switch (state.paymentMethod) {
-                                'card' => 1,
-                                'credit' => 2,
-                                _ => 0,
-                              },
-                              onChanged: (index) => controller.setPayment(
-                                  ['cash', 'card', 'credit'][index]),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
                     Panel(
                       child: Column(
                         children: [
@@ -255,7 +220,9 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     ],
                     const SizedBox(height: 10),
                     FilledButton(
-                      onPressed: state.saving ? null : _pay,
+                      onPressed: state.saving
+                          ? null
+                          : () => context.push('/cash'),
                       child: state.saving
                           ? const SizedBox(
                               width: 20,
