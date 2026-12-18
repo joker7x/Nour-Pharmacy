@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharma_core/pharma_core.dart';
@@ -73,6 +74,13 @@ Future<void> open(WidgetTester tester, MemoryPharmacyStore store) async {
   await tester.pumpWidget(UncontrolledProviderScope(
     container: container,
     child: const MaterialApp(
+      locale: Locale('ar', 'EG'),
+      supportedLocales: [Locale('ar', 'EG'), Locale('en')],
+      localizationsDelegates: [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: ReportsScreen(),
@@ -176,5 +184,19 @@ void main() {
     // closes on.
     expect(find.text('10,000.00'), findsWidgets);
     expect(find.text('7,273.50'), findsWidgets);
+  });
+
+  testWidgets('the من and إلى chips open a date picker', (tester) async {
+    await open(tester, MemoryPharmacyStore(items: [shelfItem]));
+
+    await tester.tap(find.text('من'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    await tester.tap(find.byType(TextButton).first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('إلى'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
   });
 }

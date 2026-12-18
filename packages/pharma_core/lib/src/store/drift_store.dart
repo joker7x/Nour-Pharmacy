@@ -134,6 +134,49 @@ class DriftPharmacyStore implements PharmacyStore {
   // -------------------------------------------------------------- customers
 
   @override
+  Future<int> removeSeedRows({
+    List<int> itemIds = const [],
+    List<int> vendorIds = const [],
+    List<String> ticketIds = const [],
+    List<String> invoiceIds = const [],
+    List<String> movementIds = const [],
+    List<int> customerIds = const [],
+  }) async {
+    var removed = 0;
+    if (itemIds.isNotEmpty) {
+      removed += await (db.delete(db.items)
+            ..where((t) => t.id.isIn(itemIds)))
+          .go();
+    }
+    if (vendorIds.isNotEmpty) {
+      removed += await (db.delete(db.vendors)
+            ..where((t) => t.id.isIn(vendorIds)))
+          .go();
+    }
+    if (ticketIds.isNotEmpty) {
+      removed += await (db.delete(db.posTickets)
+            ..where((t) => t.id.isIn(ticketIds)))
+          .go();
+    }
+    if (invoiceIds.isNotEmpty) {
+      removed += await (db.delete(db.purchaseInvoices)
+            ..where((t) => t.id.isIn(invoiceIds)))
+          .go();
+    }
+    if (movementIds.isNotEmpty) {
+      removed += await (db.delete(db.stockMovements)
+            ..where((t) => t.id.isIn(movementIds)))
+          .go();
+    }
+    if (customerIds.isNotEmpty) {
+      removed += await (db.delete(db.customers)
+            ..where((t) => t.id.isIn(customerIds)))
+          .go();
+    }
+    return removed;
+  }
+
+  @override
   Future<List<Customer>> customers() async {
     final rows = await (db.select(db.customers)
           ..orderBy([(t) => OrderingTerm.asc(t.name)]))

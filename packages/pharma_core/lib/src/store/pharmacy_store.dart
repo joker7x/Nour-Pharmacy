@@ -26,6 +26,17 @@ abstract class PharmacyStore {
   Future<List<ShortageNote>> shortageNotesBetween(String from, String to);
   Future<bool> insertShortageNoteIfAbsent(ShortageNote note);
 
+  /// Removes rows the demo seed wrote, named by their fixed ids and nothing
+  /// else. Returns how many rows went.
+  Future<int> removeSeedRows({
+    List<int> itemIds = const [],
+    List<int> vendorIds = const [],
+    List<String> ticketIds = const [],
+    List<String> invoiceIds = const [],
+    List<String> movementIds = const [],
+    List<int> customerIds = const [],
+  });
+
   Future<List<Customer>> customers();
   Future<void> upsertCustomer(Customer customer);
   Future<Customer?> customerById(int id);

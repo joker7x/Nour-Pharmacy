@@ -466,7 +466,9 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
                     GestureDetector(
                       onTap: _edit,
                       child: Text(
-                        '${kBoxes.of(input.packs)} × ${price.grouped} · صلاحية ${_expiryText(expiry)}',
+                        '${kBoxes.of(input.packs)} × ${_boxAfter(line, price, input.packs).grouped}'
+                        '${input.discount == null || input.discount!.isEmpty ? '' : ' بعد الخصم'}'
+                        ' · صلاحية ${_expiryText(expiry)}',
                         style: TextStyle(fontSize: 11.5, color: palette.muted),
                       ),
                     ),
@@ -567,6 +569,13 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
       builder: (_) =>
           _LineDiscountSheet(input: widget.input, index: widget.index),
     );
+  }
+
+  /// What the box costs this line after its own discount, the number he reads
+  /// back against the supplier's invoice.
+  Money _boxAfter(PurchaseLine line, Money listPrice, int packs) {
+    if (line.discountAmount.isZero || packs <= 0) return listPrice;
+    return Money(line.lineTotal.piasters ~/ packs);
   }
 
   String _expiryText(String raw) {

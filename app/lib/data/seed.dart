@@ -311,3 +311,114 @@ Future<void> seedIfEmpty(PharmacyStore store) async {
     boxes: 20,
   ));
 }
+
+
+/// The demo rows, named one by one. Nothing here is matched by shape: an item
+/// is only the seed's if it still carries the seed's id, code, name and cost,
+/// so anything he touched stays exactly where it is.
+const List<(int, String, String, String)> _seedItems = [
+  (1, '100001', 'أوجمنتين 1 جم', '62.00'),
+  (2, '100002', 'كتافلام 50 مجم', '17.50'),
+  (3, '100003', 'فولتارين إيمولجيل', '33.00'),
+  (4, '100004', 'سيتال 500 مجم', '8.50'),
+  (5, '100005', 'زوركال 10 مجم', '14.00'),
+  (6, '100006', 'أموكسيسيلين 500 مجم', '21.00'),
+  (7, '100007', 'كونجستال', '11.00'),
+  (8, '100008', 'بروفين 400 مجم', '9.00'),
+  (9, '100009', 'أوميبرازول 20 مجم', '18.00'),
+  (10, '100010', 'كلاريتين 10 مجم', '12.00'),
+  (11, '100011', 'نيوروتون 800', '95.00'),
+  (12, '100012', 'أوميجا 3', '48.00'),
+  (13, '100013', 'فيتامين د 5000', '42.00'),
+  (14, '100014', 'شراب حديد', '55.00'),
+  (15, '100015', 'لوسيون كالاميل', '30.00'),
+  (16, '100016', 'بيتادين مرهم', '20.00'),
+  (17, '100017', 'بنادول اكسترا', '15.00'),
+  (18, '100018', 'ديكلوفيناك جل', '26.00'),
+  (19, '100019', 'فيتامين سي فوار', '19.00'),
+  (20, '100020', 'مضاد حيوي شراب', '24.00'),
+];
+
+const List<(int, String)> _seedVendors = [
+  (1, 'ابن سينا للتوزيع'),
+  (2, 'النهدي للتوزيع'),
+  (3, 'المتحدة للأدوية'),
+  (4, 'فارما أوفرسيز'),
+  (5, 'الشفاء'),
+];
+
+const List<String> _seedTickets = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'];
+const List<String> _seedInvoices = ['seed-invoice-87774', 'seed-invoice-87701'];
+const List<int> _seedCustomers = [1, 2];
+
+/// Takes the demo shelf out of a phone that already has it, and leaves
+/// everything else alone. Returns the names of seed rows that were edited since
+/// they were written, which are kept.
+Future<List<String>> clearSeed(PharmacyStore store) async {
+  final kept = <String>[];
+
+  final items = await store.allItems();
+  final itemIds = <int>[];
+  for (final seed in _seedItems) {
+    Item? match;
+    for (final item in items) {
+      if (item.id == seed.$1) match = item;
+    }
+    if (match == null) continue;
+    if (match.itemCode == seed.$2 &&
+        match.name == seed.$3 &&
+        match.costPrice == Money.parse(seed.$4)) {
+      itemIds.add(seed.$1);
+    } else {
+      kept.add(match.name);
+    }
+  }
+
+  final vendors = await store.vendors();
+  final vendorIds = <int>[];
+  for (final seed in _seedVendors) {
+    Vendor? match;
+    for (final vendor in vendors) {
+      if (vendor.id == seed.$1) match = vendor;
+    }
+    if (match == null) continue;
+    if (match.name == seed.$2) {
+      vendorIds.add(seed.$1);
+    } else {
+      kept.add(match.name);
+    }
+  }
+
+  final customers = await store.customers();
+  final customerIds = <int>[];
+  for (final id in _seedCustomers) {
+    Customer? match;
+    for (final customer in customers) {
+      if (customer.id == id) match = customer;
+    }
+    if (match == null) continue;
+    final seeded = (id == 1 && match.name == 'أحمد سعيد') ||
+        (id == 2 && match.name == 'منى فتحي');
+    if (seeded) {
+      customerIds.add(id);
+    } else {
+      kept.add(match.name);
+    }
+  }
+
+  final movements = <String>[];
+  for (var i = 1; i <= 19; i++) {
+    movements.add('seed-m$i');
+  }
+  movements.addAll(['seed-m101', 'seed-m102', 'seed-m103', 'seed-m104']);
+
+  await store.removeSeedRows(
+    itemIds: itemIds,
+    vendorIds: vendorIds,
+    ticketIds: _seedTickets,
+    invoiceIds: _seedInvoices,
+    movementIds: movements,
+    customerIds: customerIds,
+  );
+  return kept;
+}

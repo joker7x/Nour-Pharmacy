@@ -86,6 +86,37 @@ class MemoryPharmacyStore implements PharmacyStore {
     return true;
   }
 
+  @override
+  Future<int> removeSeedRows({
+    List<int> itemIds = const [],
+    List<int> vendorIds = const [],
+    List<String> ticketIds = const [],
+    List<String> invoiceIds = const [],
+    List<String> movementIds = const [],
+    List<int> customerIds = const [],
+  }) async {
+    var removed = 0;
+    for (final id in itemIds) {
+      if (_items.remove(id) != null) removed++;
+    }
+    for (final id in vendorIds) {
+      if (_vendors.remove(id) != null) removed++;
+    }
+    for (final id in ticketIds) {
+      if (_tickets.remove(id) != null) removed++;
+    }
+    for (final id in invoiceIds) {
+      if (_purchases.remove(id) != null) removed++;
+    }
+    for (final id in movementIds) {
+      if (_movements.remove(id) != null) removed++;
+    }
+    for (final id in customerIds) {
+      if (_customers.remove(id) != null) removed++;
+    }
+    return removed;
+  }
+
   Future<List<Customer>> customers() async => _customers.values.toList();
 
   @override

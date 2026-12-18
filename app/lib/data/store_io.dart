@@ -10,7 +10,9 @@ Future<List<Override>> openStore() async {
   final directory = await getApplicationDocumentsDirectory();
   final database = PharmacyDatabase.open(directory.path);
   final store = DriftPharmacyStore(database);
-  await seedIfEmpty(store);
+  // The phone never gets the demo shelf. A build that already wrote it once
+  // has it cleared here, by the seed's own ids.
+  await clearSeed(store);
   return [
     databaseProvider.overrideWithValue(database),
     storeProvider.overrideWithValue(store),

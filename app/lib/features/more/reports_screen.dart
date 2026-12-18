@@ -40,6 +40,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   late Future<_Report> _totals;
   int _tab = 0;
 
+  /// A period he picks himself, on top of the four tabs. Set means the tabs
+  /// step aside and the report counts his own two dates.
+  DateTime? _from;
+  DateTime? _to;
+
   /// اليوم، الأسبوع، أسبوعين، الشهر: each one reaches back its own number of
   /// days, today included.
   static const List<String> _periods = [
@@ -57,29 +62,42 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     _totals = _load(0);
   }
 
-  DateTime get _from {
+  DateTime get _start {
+    final custom = _from;
+    if (custom != null) return custom;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     return today.subtract(Duration(days: _days[_tab] - 1));
   }
 
-  String get _range {
-    final from = _from;
+  DateTime get _end {
+    final custom = _to;
+    if (custom != null) return custom;
     final now = DateTime.now();
-    final to = DateTime(now.year, now.month, now.day);
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  bool get _isCustom => _from != null || _to != null;
+
+  String get _title => _isCustom ? 'فترة محددة · تقارير' : '${_periods[_tab]} · تقارير';
+
+  String get _range {
+    final from = _start;
+    final to = _end;
     String two(int value) => value.toString().padLeft(2, '0');
-    if (_days[_tab] == 1) return '${two(to.day)}/${two(to.month)}/${to.year}';
+    if (!_isCustom && _days[_tab] == 1) {
+      return '${two(to.day)}/${two(to.month)}/${to.year}';
+    }
     return 'من ${two(from.day)}/${two(from.month)} إلى '
         '${two(to.day)}/${two(to.month)}';
   }
 
   Future<_Report> _load(int tab) async {
     final store = ref.read(storeProvider);
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final from = today.subtract(Duration(days: _days[tab] - 1));
+    final from = _start;
+    final to = _end;
     final fromKey = todayKey(from);
-    final toKey = todayKey(now);
+    final toKey = todayKey(to);
     final tickets = await store.ticketsBetween(fromKey, toKey);
     final expenses = await store.expensesBetween(fromKey, toKey);
     final shifts = await store.closedShifts(limit: 120);
@@ -104,6 +122,59 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
   }
 
+  Future<void> _pickDate(bool from) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: (from ? _from : _to) ?? now,
+      firstDate: DateTime(2020),
+      lastDate: now,
+      locale: const Locale('ar', 'EG'),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (from) {
+        _from = picked;
+      } else {
+        _to = picked;
+      }
+      _totals = _load(_tab);
+    });
+  }
+
+  Widget _dateChip(String label, DateTime? date, VoidCallback onTap) {
+    final palette = kPalette;
+    final on = date != null;
+    String two(int value) => value.toString().padLeft(2, '0');
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Radii.pill),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: on ? palette.tint : palette.surface,
+          borderRadius: BorderRadius.circular(Radii.pill),
+          border: Border.all(color: on ? palette.accent : palette.line),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.event,
+                size: 14, color: on ? palette.accent : palette.muted),
+            const SizedBox(width: 4),
+            Text(
+              on ? '$label ${two(date.day)}/${two(date.month)}' : label,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: on ? palette.accent : palette.muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -121,7 +192,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             : '${(totals.profit.piasters * 1000 / totals.net.piasters).round() / 10}%';
 
         return SubPage(
-          title: '${_periods[_tab]} · تقارير',
+          title: _title,
           subtitle: '$_range · التقارير والأرباح',
           actionIcon: Icons.calendar_today_outlined,
           tabs: _periods,
@@ -129,12 +200,40 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           onTab: (value) {
             setState(() {
               _tab = value;
+              _from = null;
+              _to = null;
               _totals = _load(value);
             });
           },
           body: ListView(
             padding: EdgeInsets.zero,
             children: [
+              // Any period he wants, on top of the four tabs.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Row(
+                  children: [
+                    _dateChip('من', _from, () => _pickDate(true)),
+                    const SizedBox(width: 8),
+                    _dateChip('إلى', _to, () => _pickDate(false)),
+                    const Spacer(),
+                    if (_isCustom)
+                      InkWell(
+                        onTap: () => setState(() {
+                          _from = null;
+                          _to = null;
+                          _totals = _load(_tab);
+                        }),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(Icons.close,
+                              size: 16, color: palette.muted),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               Container(
                 width: double.infinity,
                 color: palette.tonal,
