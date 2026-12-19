@@ -31,6 +31,9 @@ flutter:
   assets:
     # His whole catalog, 14,183 rows, loaded once on first run.
     - assets/catalog_v5.json
+    # His PharmaFly history: 49,250 tickets, 1,718 supplier invoices and 584
+    # suppliers, gzipped and imported once on first run.
+    - assets/pharmafly-history-v1.json.gz
   fonts:
     - family: IBM Plex Sans Arabic
       fonts:

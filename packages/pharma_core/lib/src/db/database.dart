@@ -41,12 +41,27 @@ class PharmacyDatabase extends _$PharmacyDatabase {
       PharmacyDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
+
+  /// The ways he looks for an invoice: by its day, by its supplier, and by its
+  /// number. With 49,250 tickets and 1,718 supplier invoices in the table,
+  /// none of them may be a scan.
+  static const List<String> _indexes = [
+    'CREATE INDEX IF NOT EXISTS idx_tickets_date ON pos_tickets(date)',
+    'CREATE INDEX IF NOT EXISTS idx_tickets_number ON pos_tickets(ticket_number)',
+    'CREATE INDEX IF NOT EXISTS idx_tickets_type ON pos_tickets(type)',
+    'CREATE INDEX IF NOT EXISTS idx_purchases_date ON purchase_invoices(date)',
+    'CREATE INDEX IF NOT EXISTS idx_purchases_vendor ON purchase_invoices(vendor_id)',
+    'CREATE INDEX IF NOT EXISTS idx_purchases_number ON purchase_invoices(invoice_number)',
+  ];
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
+          for (final sql in _indexes) {
+            await customStatement(sql);
+          }
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) await m.createTable(expenses);
@@ -65,6 +80,11 @@ class PharmacyDatabase extends _$PharmacyDatabase {
           if (from < 8) {
             await m.addColumn(items, items.barcodes);
             await m.addColumn(items, items.nameAr);
+          }
+          if (from < 9) {
+            for (final sql in _indexes) {
+              await customStatement(sql);
+            }
           }
           if (from < 3) {
             await m.addColumn(shifts, shifts.date);
