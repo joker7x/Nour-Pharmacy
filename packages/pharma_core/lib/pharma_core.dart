@@ -4,6 +4,7 @@
 /// so the whole money path is testable on its own.
 library;
 
+export 'src/expiry.dart';
 export 'src/ids.dart';
 export 'src/importer/json_stream.dart';
 export 'src/importer/pharmafly_import.dart';

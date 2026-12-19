@@ -5,6 +5,7 @@ import '../models/item.dart';
 import '../models/purchase.dart';
 import '../models/stock.dart';
 import '../models/sync.dart';
+import '../expiry.dart';
 import '../money.dart';
 import '../store/pharmacy_store.dart';
 import 'save_sale.dart' show formatDate, formatTime;
@@ -204,7 +205,8 @@ class SavePurchase {
         unitsDelta: line.units,
         newSalesPrice: line.salesPrice,
         newCostPrice: line.costPrice,
-        newExpiryDate: line.expiryDate,
+        newExpiryDate:
+            line.expiryDate.isEmpty ? null : expiryAsDate(line.expiryDate),
       ));
     }
     await store.recordStockMovements(movements);

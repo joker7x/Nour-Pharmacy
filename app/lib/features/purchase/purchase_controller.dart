@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
-import '../../data/expiry_text.dart';
 import '../../data/providers.dart';
 
 /// One line being typed on the supplier invoice. The four fields the
@@ -36,8 +35,10 @@ class PurchaseLineInput {
         // less the line's percent, and is never a separate input.
         costPrice: publicPrice ?? item.salesPrice,
         discount: discount,
-        // The line holds the month; the item keeps the first day of it.
-        expiryDate: expiryToDate(expiryDate.isEmpty ? item.expiryDate : expiryDate),
+        // A date he typed is the line's date, as he typed it. An untouched
+        // field leaves the catalog's own date exactly as it is: the catalog is
+        // a fallback, never a replacement for a date he gave.
+        expiryDate: expiryDate.isEmpty ? item.expiryDate : expiryDate,
       );
 
   PurchaseLineInput copyWith({
