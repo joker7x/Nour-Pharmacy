@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
+import '../../data/invoice_filter.dart';
 import '../../data/providers.dart';
+import 'filter_sheet.dart';
 import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
@@ -20,7 +22,9 @@ class InvoicesScreen extends ConsumerStatefulWidget {
 
 class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
   late Future<List<PosTicket>> _tickets;
-  int _tab = 0;
+
+  /// What he is looking at: a stretch of days, a number, a state, an item.
+  InvoiceFilter _filter = const InvoiceFilter();
 
   @override
   void initState() {
@@ -28,27 +32,29 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     _tickets = _load();
   }
 
-  /// The week and the month come from the same store call per day, so the
-  /// totals on this screen are the tickets that were really saved.
+  /// One range of days straight from the store, then the filter on top of it.
   Future<List<PosTicket>> _load() async {
     final store = ref.read(storeProvider);
     final now = DateTime.now();
-    final days = _tab == 0 ? 1 : (_tab == 1 ? 7 : 30);
-    final all = <PosTicket>[];
-    for (var i = 0; i < days; i++) {
-      final day = now.subtract(Duration(days: i));
-      all.addAll(await store.ticketsForDate(todayKey(day)));
-    }
-    // A voided ticket stays in the archive but is not part of the day's money.
-    all.removeWhere((ticket) => ticket.status == 'voided');
-    all.sort((a, b) => b.ticketNumber.compareTo(a.ticketNumber));
-    return all;
+    final (from, to) = _filter.days(now);
+    final rows = await store.ticketsBetween(isoDay(from), isoDay(to));
+    final kept = rows
+        .where((ticket) => ticket.status != 'voided')
+        .where((ticket) => dayInRange(ticket.date, from, to))
+        .where(_filter.matchesTicket)
+        .toList()
+      ..sort((a, b) => b.ticketNumber.compareTo(a.ticketNumber));
+    return kept;
   }
 
-  void _pick(int tab) => setState(() {
-        _tab = tab;
-        _tickets = _load();
-      });
+  Future<void> _openFilter() async {
+    final picked = await showInvoiceFilter(context, filter: _filter);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _filter = picked;
+      _tickets = _load();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +74,33 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   child: Row(
                     children: [
-                      Icon(Icons.filter_list, size: 22, color: palette.ink),
+                      InkWell(
+                        onTap: _openFilter,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Row(
+                            children: [
+                              Icon(Icons.filter_list,
+                                  size: 22,
+                                  color: _filter.narrowed > 0
+                                      ? palette.accent
+                                      : palette.ink),
+                              const SizedBox(width: 4),
+                              Text(
+                                  _filter.narrowed > 0
+                                      ? 'فلتر ${_filter.narrowed}'
+                                      : 'فلتر',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: _filter.narrowed > 0
+                                          ? palette.accent
+                                          : palette.ink)),
+                            ],
+                          ),
+                        ),
+                      ),
                       const Spacer(),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -88,15 +120,30 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                   ),
                 ),
                 Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
                     border: Border.symmetric(
                         horizontal: BorderSide(color: palette.line)),
                   ),
                   child: Row(
                     children: [
-                      _tabButton('اليوم', 0),
-                      _tabButton('هذا الأسبوع', 1),
-                      _tabButton('الكل', 2),
+                      Text(_filter.periodLabel,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: palette.ink)),
+                      if (_filter.status != null) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                            _filter.status == 'returned' ? 'مرتجعة' : 'مكتملة',
+                            style: TextStyle(
+                                fontSize: 12, color: palette.muted)),
+                      ],
+                      const Spacer(),
+                      Text('الفلتر بيغيّر المدة والحالة',
+                          style:
+                              TextStyle(fontSize: 10.5, color: palette.muted)),
                     ],
                   ),
                 ),
@@ -362,31 +409,5 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     return answer == true;
   }
 
-  Widget _tabButton(String label, int index) {
-    final palette = kPalette;
-    final on = _tab == index;
-    return Expanded(
-      child: InkWell(
-        onTap: () => _pick(index),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                  color: on ? palette.accent : Colors.transparent, width: 2),
-            ),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: on ? FontWeight.w700 : FontWeight.w600,
-              color: on ? palette.ink : palette.muted,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+
 }
