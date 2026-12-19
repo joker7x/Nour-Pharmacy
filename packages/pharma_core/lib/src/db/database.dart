@@ -81,24 +81,29 @@ class PharmacyDatabase extends _$PharmacyDatabase {
             await m.addColumn(items, items.barcodes);
             await m.addColumn(items, items.nameAr);
           }
+          // The sortable day has to exist before the indexes that read it are
+          // built: a phone on 0.5.3 comes from 8, so both steps run in one go.
+          if (from < 10) {
+            await m.addColumn(posTickets, posTickets.dateIso);
+            await m.addColumn(purchaseInvoices, purchaseInvoices.dateIso);
+            // The day was already there, printed dd/MM/yyyy on a ticket and
+            // either dd/MM/yyyy or an ISO stamp on a supplier invoice: the
+            // sortable copy is built from whichever one the row carries, once.
+            for (final table in ['pos_tickets', 'purchase_invoices']) {
+              await customStatement(
+                  "UPDATE $table SET date_iso = CASE "
+                  "WHEN length(date) = 10 AND substr(date, 3, 1) = '/' "
+                  "THEN substr(date, 7, 4) || '-' || substr(date, 4, 2) || '-' || substr(date, 1, 2) "
+                  "WHEN length(date) >= 10 AND substr(date, 5, 1) = '-' "
+                  "THEN substr(date, 1, 10) "
+                  "ELSE NULL END "
+                  "WHERE date IS NOT NULL AND length(date) >= 10");
+            }
+          }
           if (from < 9) {
             for (final sql in _indexes) {
               await customStatement(sql);
             }
-          }
-          if (from < 10) {
-            await m.addColumn(posTickets, posTickets.dateIso);
-            await m.addColumn(purchaseInvoices, purchaseInvoices.dateIso);
-            // The day was already there, printed dd/MM/yyyy: the sortable copy
-            // is built from it, once.
-            await customStatement(
-                "UPDATE pos_tickets SET date_iso = substr(date, 7, 4) || '-' || "
-                "substr(date, 4, 2) || '-' || substr(date, 1, 2) "
-                "WHERE date IS NOT NULL AND length(date) = 10");
-            await customStatement(
-                "UPDATE purchase_invoices SET date_iso = substr(date, 7, 4) || '-' || "
-                "substr(date, 4, 2) || '-' || substr(date, 1, 2) "
-                "WHERE date IS NOT NULL AND length(date) = 10");
           }
           if (from < 3) {
             await m.addColumn(shifts, shifts.date);
