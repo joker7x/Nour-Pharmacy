@@ -56,7 +56,7 @@ Widget frame(Widget child, ProviderContainer container) =>
     );
 
 void main() {
-  final file = File('/downloads/pharmafly-history-v1.json-18ec3090.gz');
+  final file = File('assets/pharmafly-history-v2.tsv.gz');
   late MemoryPharmacyStore store;
 
   setUpAll(() async {

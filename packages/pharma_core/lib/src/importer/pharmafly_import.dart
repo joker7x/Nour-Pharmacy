@@ -3,7 +3,7 @@ import '../models/purchase.dart';
 import '../models/sale.dart';
 import '../money.dart';
 import '../store/pharmacy_store.dart';
-import 'json_stream.dart';
+import 'tsv_stream.dart';
 
 /// What the import did, counted from the rows it actually wrote.
 class PharmaFlyImportResult {
@@ -32,12 +32,15 @@ class PharmaFlyImportResult {
   final int duplicateRows;
 }
 
-/// Reads the PharmaFly export into his own tables.
+/// Reads his old PharmaFly invoices into his own tables.
 ///
-/// Every row is written as it came: the totals, the prices and the dates are
-/// his numbers from the file, never worked out again from the catalog. Running
-/// it twice writes nothing the second time, so a half-finished import can be
-/// started again without touching what is already there.
+/// The payload is the export turned into one line per record, with every amount
+/// already the piasters the app stores, every date its own digits, and the item
+/// names and codes in one table at the top. Nothing is worked out again from
+/// the catalog: the totals, the prices and the dates are his numbers.
+///
+/// Running it twice writes nothing the second time, so a half-finished import
+/// can be started again without touching what is already there.
 class PharmaFlyImporter {
   PharmaFlyImporter({
     required this.store,
@@ -77,19 +80,60 @@ class PharmaFlyImporter {
     final tickets = <PosTicket>[];
     final purchases = <PurchaseInvoice>[];
     final done = <String, int>{};
+    final names = <String>[];
 
-    final parser = JsonObjectStream((section, object) {
-      switch (section) {
+    // The row whose lines are still arriving, held until the next record starts.
+    List<String>? ticketFields;
+    var ticketLines = <SaleLine>[];
+    List<String>? purchaseFields;
+    var purchaseLines = <PurchaseLine>[];
+
+    void closeTicket() {
+      if (ticketFields == null) return;
+      final ticket = _ticket(ticketFields!, ticketLines, names);
+      if (ticket.type == 'cash') _sales = _sales + ticket.grandTotal;
+      tickets.add(ticket);
+      ticketFields = null;
+      ticketLines = <SaleLine>[];
+    }
+
+    void closePurchase() {
+      if (purchaseFields == null) return;
+      final invoice = _purchase(purchaseFields!, purchaseLines, names);
+      _purchases = _purchases + invoice.grandTotal;
+      purchases.add(invoice);
+      purchaseFields = null;
+      purchaseLines = <PurchaseLine>[];
+    }
+
+    final parser = TsvStream((fields) {
+      switch (fields.first) {
+        case 'N':
+          names.add(unescapeField(fields.length > 1 ? fields[1] : ''));
         case 'v':
-          vendors.add(_vendor(object));
+          closeTicket();
+          closePurchase();
+          vendors.add(_vendor(fields, names));
         case 't':
-          final ticket = _ticket(object);
-          if (ticket.type == 'cash') _sales = _sales + ticket.grandTotal;
-          tickets.add(ticket);
+          closeTicket();
+          closePurchase();
+          ticketFields = fields;
+        case 'L':
+          if (ticketFields != null) {
+            ticketLines.add(_saleLine(ticketFields![1], ticketLines.length,
+                fields, names));
+          }
         case 'p':
-          final invoice = _purchase(object);
-          _purchases = _purchases + invoice.grandTotal;
-          purchases.add(invoice);
+          closeTicket();
+          closePurchase();
+          purchaseFields = fields;
+        case 'P':
+          if (purchaseFields != null) {
+            purchaseLines.add(_purchaseLine(purchaseFields![1],
+                purchaseLines.length, fields, names));
+          }
+        case 'H':
+          break;
       }
     });
 
@@ -98,6 +142,8 @@ class PharmaFlyImporter {
       if (vendors.length >= batchSize) {
         await _flushVendors(vendors, done, onProgress);
       }
+      // Only rows that are already complete are flushed: the ticket whose
+      // lines are still arriving keeps its place until its last line is in.
       if (tickets.length >= batchSize) {
         await _flushTickets(tickets, done, onProgress);
       }
@@ -105,6 +151,9 @@ class PharmaFlyImporter {
         await _flushPurchases(purchases, done, onProgress);
       }
     }
+    parser.close();
+    closeTicket();
+    closePurchase();
     await _flushVendors(vendors, done, onProgress);
     await _flushTickets(tickets, done, onProgress);
     await _flushPurchases(purchases, done, onProgress);
@@ -147,63 +196,68 @@ class PharmaFlyImporter {
     rows.clear();
   }
 
-  Vendor _vendor(Map<String, dynamic> row) => Vendor(
-        id: (row['id'] as num).toInt(),
-        name: (row['n'] as String?)?.trim() ?? '',
-        telephone: (row['tel'] as String?) ?? '',
-        tradeDiscountBasisPoints: _basisPoints(row['td']),
-        extraDiscountBasisPoints: _basisPoints(row['ed']),
-        active: (row['a'] as num?)?.toInt() == 1,
+  static String _field(List<String> fields, int index) =>
+      index < fields.length ? fields[index] : '';
+
+  static String _name(List<String> names, String index) {
+    final i = int.tryParse(index);
+    if (i == null || i < 0 || i >= names.length) return '';
+    return names[i];
+  }
+
+  Vendor _vendor(List<String> fields, List<String> names) => Vendor(
+        id: int.parse(_field(fields, 1)),
+        name: _name(names, _field(fields, 2)).trim(),
+        telephone: _name(names, _field(fields, 3)),
+        tradeDiscountBasisPoints: _basisPoints(_field(fields, 4)),
+        extraDiscountBasisPoints: _basisPoints(_field(fields, 5)),
+        active: _field(fields, 6) == '1',
       );
 
-  PosTicket _ticket(Map<String, dynamic> row) {
-    final number = '${row['no']}';
-    final createdAt = '${row['dt'] ?? ''}';
-    final when = DateTime.tryParse(createdAt);
-    final lines = <SaleLine>[];
-    var index = 0;
-    for (final raw in (row['l'] as List? ?? const [])) {
-      if (raw is! Map) continue;
-      lines.add(_saleLine(number, index++, raw));
-    }
-    final customer = (row['cu'] as String?)?.trim() ?? '';
+  PosTicket _ticket(
+      List<String> fields, List<SaleLine> lines, List<String> names) {
+    final number = _field(fields, 1);
+    final when = _When.parse(_field(fields, 2));
+    final customer = _name(names, _field(fields, 12)).trim();
     return PosTicket(
       id: _idFor('pf', number),
       ticketNumber: number,
-      type: row['ty'] == 'return' ? 'return' : 'cash',
-      date: when == null ? '' : _dmy(when),
-      time: when == null ? '' : _hm(when),
-      createdAt: createdAt,
-      shiftId: (row['sh'] as num?)?.toInt() ?? 1,
-      cashierName: (row['ca'] as String?) ?? '',
+      type: _field(fields, 3) == 'R' ? 'return' : 'cash',
+      date: when.date,
+      time: when.time,
+      createdAt: when.createdAt,
+      shiftId: _int(_field(fields, 4), 1),
+      cashierName: _name(names, _field(fields, 5)),
       lines: lines,
-      subtotal: _money(row['sub']),
-      discount: _money(row['dis']),
-      grandTotal: _money(row['gt']),
-      paidAmount: _money(row['pd']),
-      changeAmount: _money(row['ch']),
+      subtotal: _money(_field(fields, 6)),
+      discount: _money(_field(fields, 7)),
+      grandTotal: _money(_field(fields, 8)),
+      paidAmount: _money(_field(fields, 9)),
+      changeAmount: _money(_field(fields, 10)),
       paymentMethod: 'cash',
-      status: row['st'] == 'returned' ? 'returned' : 'completed',
+      status: _field(fields, 11) == 'R' ? 'returned' : 'completed',
       customerName: customer.isEmpty ? null : customer,
-      deliveryFee: _money(row['df']),
+      deliveryFee: _money(_field(fields, 13)),
     );
   }
 
-  SaleLine _saleLine(String ticket, int index, Map<dynamic, dynamic> raw) {
-    final code = '${raw['c'] ?? ''}';
+  SaleLine _saleLine(
+      String ticket, int index, List<String> fields, List<String> names) {
+    final code = _name(names, _field(fields, 1));
     final item = _byCode[code];
     if (item == null) _unmatched++;
-    final lineTotal = _money(raw['t']);
-    final discount = _money(raw['d']);
-    final unit = _money(raw['up']);
+    final lineTotal = _money(_field(fields, 6));
+    final discount = _money(_field(fields, 7));
+    final unit = _money(_field(fields, 8));
+    final name = _name(names, _field(fields, 2));
     return SaleLine(
       id: 'pf-$ticket-$index',
       itemId: item?.id ?? 0,
-      name: (raw['n'] as String?) ?? item?.name ?? '',
+      name: name.isEmpty ? (item?.name ?? '') : name,
       itemCode: code,
-      parts: (raw['pt'] as num?)?.toInt() ?? 1,
-      packs: (raw['p'] as num?)?.toInt() ?? 0,
-      units: (raw['u'] as num?)?.toInt() ?? 0,
+      parts: _int(_field(fields, 3), 1),
+      packs: _int(_field(fields, 4), 0),
+      units: _int(_field(fields, 5), 0),
       salesPrice: unit,
       unitPrice: unit,
       discountBasisPoints: 0,
@@ -215,71 +269,115 @@ class PharmaFlyImporter {
     );
   }
 
-  PurchaseInvoice _purchase(Map<String, dynamic> row) {
-    final number = '${row['no']}';
-    final lines = <PurchaseLine>[];
-    var index = 0;
-    for (final raw in (row['l'] as List? ?? const [])) {
-      if (raw is! Map) continue;
-      lines.add(_purchaseLine(number, index++, raw));
-    }
-    final received = '${row['r'] ?? ''}';
-    final notes = (row['notes'] as String?)?.trim() ?? '';
+  PurchaseInvoice _purchase(
+      List<String> fields, List<PurchaseLine> lines, List<String> names) {
+    final number = _field(fields, 1);
+    final received = _field(fields, 5);
+    final notes = _name(names, _field(fields, 12)).trim();
     return PurchaseInvoice(
       id: _idFor('pf-p', number),
       invoiceCode: number,
-      vendorId: (row['vid'] as num?)?.toInt() ?? 0,
-      vendorName: (row['vn'] as String?) ?? '',
-      invoiceDate: '${row['dt'] ?? ''}',
-      time: received.length >= 16 ? received.substring(11, 16) : '',
+      vendorId: _int(_field(fields, 3), 0),
+      vendorName: _name(names, _field(fields, 4)),
+      invoiceDate: _When.parse(_field(fields, 2)).rawDate,
+      time: _When.parse(received).time,
       lines: lines,
-      subtotal: _money(row['sub']),
-      taxTotal: _money(row['tax']),
-      discountTotal: _money(row['ed']),
-      grandTotal: _money(row['gt']),
-      status: row['st'] == 'returned' ? 'returned' : 'received',
-      extraCosts: _money(row['ec']),
+      subtotal: _money(_field(fields, 6)),
+      taxTotal: _money(_field(fields, 7)),
+      discountTotal: _money(_field(fields, 8)),
+      grandTotal: _money(_field(fields, 9)),
+      status: _field(fields, 10) == 'R' ? 'returned' : 'received',
+      extraCosts: _money(_field(fields, 11)),
       notes: notes.isEmpty ? null : notes,
     );
   }
 
   PurchaseLine _purchaseLine(
-      String invoice, int index, Map<dynamic, dynamic> raw) {
-    final code = '${raw['c'] ?? ''}';
+      String invoice, int index, List<String> fields, List<String> names) {
+    final code = _name(names, _field(fields, 1));
     final item = _byCode[code];
     if (item == null) _unmatched++;
-    final lineTotal = _money(raw['t']);
+    final lineTotal = _money(_field(fields, 12));
+    final name = _name(names, _field(fields, 2));
     return PurchaseLine(
       id: 'pf-p$invoice-$index',
       itemId: item?.id ?? 0,
-      name: (raw['n'] as String?) ?? item?.name ?? '',
+      name: name.isEmpty ? (item?.name ?? '') : name,
       itemCode: code,
-      parts: (raw['pt'] as num?)?.toInt() ?? 1,
-      packs: (raw['p'] as num?)?.toInt() ?? 0,
-      units: (raw['u'] as num?)?.toInt() ?? 0,
-      bonus: (raw['b'] as num?)?.toInt() ?? 0,
-      salesPrice: _money(raw['sp']),
-      costPrice: _money(raw['cp']),
-      tradeDiscountBasisPoints: _basisPoints(raw['td']),
-      extraDiscountBasisPoints: _basisPoints(raw['ed']),
-      tax: _money(raw['tx']),
+      parts: _int(_field(fields, 3), 1),
+      packs: _int(_field(fields, 4), 0),
+      units: _int(_field(fields, 5), 0),
+      bonus: _int(_field(fields, 6), 0),
+      salesPrice: _money(_field(fields, 7)),
+      costPrice: _moneyText(_name(names, _field(fields, 8))),
+      tradeDiscountBasisPoints: _basisPoints(_field(fields, 9)),
+      extraDiscountBasisPoints: _basisPoints(_field(fields, 10)),
+      tax: _money(_field(fields, 11)),
       lineTotal: lineTotal,
-      expiryDate: (raw['ex'] as String?) ?? '',
+      expiryDate: _name(names, _field(fields, 13)),
       discountAmount: Money.zero,
       grossValue: lineTotal,
     );
   }
 
-  static Money _money(Object? value) {
-    if (value is num) return Money.parse(value.toStringAsFixed(2));
-    return Money.tryParse(value?.toString() ?? '') ?? Money.zero;
+  static int _int(String text, int fallback) =>
+      int.tryParse(text.trim()) ?? fallback;
+
+  static Money _money(String text) => Money(_int(text, 0));
+
+  /// The one place the file wrote more than two decimals. It is rounded the
+  /// same way the app rounded it before, on the value the file carries.
+  static Money _moneyText(String text) {
+    final value = double.tryParse(text.trim());
+    if (value == null) return Money.zero;
+    return Money.parse(value.toStringAsFixed(2));
   }
 
   /// The file carries a discount as a percent number; the app keeps hundredths
   /// of a percent.
-  static int _basisPoints(Object? value) {
-    final number = value is num ? value.toDouble() : 0.0;
+  static int _basisPoints(String text) {
+    final number = double.tryParse(text.trim()) ?? 0.0;
     return (number * 100).round();
+  }
+}
+
+/// A date in the payload: fourteen digits, eight for a date with no time, or a
+/// `Z` followed by the row's original text when the export wrote something
+/// unusual (one ticket carries a UTC stamp).
+class _When {
+  const _When(this.date, this.time, this.createdAt, this.rawDate);
+
+  final String date;
+  final String time;
+  final String createdAt;
+  final String rawDate;
+
+  static const _empty = _When('', '', '', '');
+
+  static _When parse(String field) {
+    if (field.isEmpty || field == '0') return _empty;
+    if (field.startsWith('Z')) {
+      final raw = field.substring(1);
+      final when = DateTime.tryParse(raw);
+      if (when == null) return _When('', '', raw, raw);
+      return _When(_dmy(when), _hm(when), raw, raw);
+    }
+    if (field.length == 8) {
+      final y = field.substring(0, 4);
+      final m = field.substring(4, 6);
+      final d = field.substring(6, 8);
+      return _When('$d/$m/$y', '', '$y-$m-${d}T00:00:00', '$y-$m-$d');
+    }
+    if (field.length == 14) {
+      final y = field.substring(0, 4);
+      final m = field.substring(4, 6);
+      final d = field.substring(6, 8);
+      final h = field.substring(8, 10);
+      final mi = field.substring(10, 12);
+      final s = field.substring(12, 14);
+      return _When('$d/$m/$y', '$h:$mi', '$y-$m-${d}T$h:$mi:$s', '$y-$m-$d');
+    }
+    return _empty;
   }
 
   static String _dmy(DateTime when) =>

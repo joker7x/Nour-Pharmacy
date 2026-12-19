@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 /// The asset his history shipped as, gzipped so the install stays small.
-const String kHistoryAsset = 'assets/pharmafly-history-v1.json.gz';
+const String kHistoryAsset = 'assets/pharmafly-history-v2.tsv.gz';
 
 /// Unpacks the export as it reads it and writes it in batches, so the 24.6 MB
 /// never sits in memory as one string.

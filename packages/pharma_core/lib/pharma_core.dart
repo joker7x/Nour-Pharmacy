@@ -6,7 +6,7 @@ library;
 
 export 'src/expiry.dart';
 export 'src/ids.dart';
-export 'src/importer/json_stream.dart';
+export 'src/importer/tsv_stream.dart';
 export 'src/importer/pharmafly_import.dart';
 export 'src/models/customer.dart';
 export 'src/models/expense.dart';
