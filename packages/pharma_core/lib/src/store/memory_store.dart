@@ -1,5 +1,7 @@
 import '../models/customer.dart';
 import '../models/expense.dart';
+import '../models/import_totals.dart';
+import '../money.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
 import '../models/sale.dart';
@@ -158,6 +160,64 @@ class MemoryPharmacyStore implements PharmacyStore {
 
   @override
   Future<List<Vendor>> vendors() async => _vendors.values.toList();
+
+  @override
+  Future<int> insertVendors(List<Vendor> vendors) async {
+    var skipped = 0;
+    for (final vendor in vendors) {
+      if (_vendors.containsKey(vendor.id)) {
+        skipped++;
+        continue;
+      }
+      _vendors[vendor.id] = vendor;
+    }
+    return skipped;
+  }
+
+  @override
+  Future<int> insertTickets(List<PosTicket> tickets) async {
+    var skipped = 0;
+    for (final ticket in tickets) {
+      if (_tickets.containsKey(ticket.id)) {
+        skipped++;
+        continue;
+      }
+      _tickets[ticket.id] = ticket;
+    }
+    return skipped;
+  }
+
+  @override
+  Future<int> insertPurchases(List<PurchaseInvoice> purchases) async {
+    var skipped = 0;
+    for (final invoice in purchases) {
+      if (_purchases.containsKey(invoice.id)) {
+        skipped++;
+        continue;
+      }
+      _purchases[invoice.id] = invoice;
+    }
+    return skipped;
+  }
+
+  @override
+  Future<ImportTotals> importTotals() async {
+    var sales = Money.zero;
+    for (final ticket in _tickets.values) {
+      if (ticket.type == 'cash') sales = sales + ticket.grandTotal;
+    }
+    var purchases = Money.zero;
+    for (final invoice in _purchases.values) {
+      purchases = purchases + invoice.grandTotal;
+    }
+    return ImportTotals(
+      vendors: _vendors.length,
+      tickets: _tickets.length,
+      purchases: _purchases.length,
+      salesCashTotal: sales,
+      purchaseTotal: purchases,
+    );
+  }
 
   @override
   Future<void> upsertVendor(Vendor vendor) async {

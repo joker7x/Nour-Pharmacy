@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
+import '../../data/expiry_text.dart';
 import '../../data/providers.dart';
 
 /// One line being typed on the supplier invoice. The four fields the
@@ -35,7 +36,8 @@ class PurchaseLineInput {
         // less the line's percent, and is never a separate input.
         costPrice: publicPrice ?? item.salesPrice,
         discount: discount,
-        expiryDate: expiryDate.isEmpty ? item.expiryDate : expiryDate,
+        // The line holds the month; the item keeps the first day of it.
+        expiryDate: expiryToDate(expiryDate.isEmpty ? item.expiryDate : expiryDate),
       );
 
   PurchaseLineInput copyWith({

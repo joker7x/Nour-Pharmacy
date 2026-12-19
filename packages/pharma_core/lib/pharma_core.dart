@@ -5,8 +5,11 @@
 library;
 
 export 'src/ids.dart';
+export 'src/importer/json_stream.dart';
+export 'src/importer/pharmafly_import.dart';
 export 'src/models/customer.dart';
 export 'src/models/expense.dart';
+export 'src/models/import_totals.dart';
 export 'src/models/item.dart';
 export 'src/models/purchase.dart';
 export 'src/models/shortage_note.dart';

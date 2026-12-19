@@ -1,50 +1,157 @@
+import 'package:flutter/services.dart';
+
 /// Expiry dates as his invoices and his shelf write them: MM/YYYY.
 ///
-/// The catalog and the database keep them as yyyy-MM-dd, so this is the one
-/// place that turns one into the other. Typing is faster than tapping: 0128,
-/// 012028, 1/28 and 15/06/2027 all read as a month, and no calendar sheet
-/// stands between him and the field.
+/// The store keeps the month and the year only — `2027-06` — because a day has
+/// no meaning for an expiry. The catalog's own dates carry a day; it is dropped
+/// the moment one of them reaches a line.
+
+/// MM/YYYY, from any shape the store or the catalog keeps. An empty string
+/// stays empty: unknown is not a date.
 String expiryLabel(String raw) {
-  final iso = _isoFrom(raw);
-  if (iso == null) return raw;
-  final parts = iso.split('-');
-  if (parts.length < 2) return raw;
+  final ym = _ymFrom(raw);
+  if (ym == null) return '';
+  final parts = ym.split('-');
   return '${parts[1]}/${parts[0]}';
 }
 
-/// Reads what he typed into the ISO date the store keeps, or null when it
-/// cannot be read as a month.
-String? parseExpiry(String typed) => _isoFrom(typed);
+/// Reads what he typed into `YYYY-MM`, or null when it cannot be read as a
+/// month. `0128`, `012028`, `1/28` and `15/06/2027` all read as a month.
+String? parseExpiry(String typed) => _ymFrom(typed);
 
-String? _isoFrom(String raw) {
-  var text = raw.trim();
+/// The date the item keeps, from a month: the first day of that month, which
+/// is how the catalog's own dates are shaped.
+String expiryToDate(String raw) {
+  final ym = _ymFrom(raw);
+  return ym == null ? raw : '$ym-01';
+}
+
+/// Typing a month and a year into one field.
+///
+/// He can type the slash himself: the digits before it are the month and the
+/// digits after it are the year. Without a slash the month takes two digits
+/// and the year takes the rest. The month is padded to two digits as soon as
+/// the year has two, a two-digit year becomes 20YY, and the total never passes
+/// six digits, so a day has nowhere to go.
+class ExpiryInputFormatter extends TextInputFormatter {
+  ExpiryInputFormatter({String initial = ''}) {
+    final ym = _ymFrom(initial);
+    if (ym != null) {
+      final parts = ym.split('-');
+      _year = parts[0];
+      _month = parts[1];
+    }
+  }
+
+  String _month = '';
+  String _year = '';
+  bool _slash = false;
+
+  /// What the field holds right now.
+  String get text => _render();
+
+  /// Called when the field loses focus: a year of two digits becomes 20YY.
+  String complete() {
+    if (_year.length == 2) _year = '20$_year';
+    return _render();
+  }
+
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    if (newValue.text.startsWith(oldValue.text)) {
+      _type(newValue.text.substring(oldValue.text.length));
+    } else if (oldValue.text.startsWith(newValue.text)) {
+      _back(oldValue.text.length - newValue.text.length);
+    } else {
+      _reset(newValue.text);
+    }
+    final shown = _render();
+    return TextEditingValue(
+      text: shown,
+      selection: TextSelection.collapsed(offset: shown.length),
+    );
+  }
+
+  void _type(String added) {
+    for (final char in added.split('')) {
+      if (char == '/') {
+        if (_month.isNotEmpty && _year.isEmpty) _slash = true;
+        continue;
+      }
+      if (!RegExp(r'[0-9]').hasMatch(char)) continue;
+      if (_slash || _month.length >= 2) {
+        if (_year.length < 4) _year += char;
+      } else {
+        _month += char;
+      }
+    }
+  }
+
+  void _back(int removed) {
+    for (var i = 0; i < removed; i++) {
+      if (_year.isNotEmpty) {
+        _year = _year.substring(0, _year.length - 1);
+      } else if (_slash) {
+        _slash = false;
+      } else if (_month.isNotEmpty) {
+        _month = _month.substring(0, _month.length - 1);
+      }
+    }
+  }
+
+  void _reset(String raw) {
+    _month = '';
+    _year = '';
+    _slash = false;
+    final ym = _ymFrom(raw);
+    if (ym != null) {
+      final parts = ym.split('-');
+      _year = parts[0];
+      _month = parts[1];
+      return;
+    }
+    _type(raw);
+  }
+
+  String _render() {
+    if (_month.isEmpty) return '';
+    final monthShown = _year.length >= 2 ? _month.padLeft(2, '0') : _month;
+    if (_year.isEmpty) return _slash ? '$monthShown/' : monthShown;
+    final yearShown =
+        (_year.length == 2 && _month.length == 2) ? '20$_year' : _year;
+    return '$monthShown/$yearShown';
+  }
+}
+
+String? _ymFrom(String raw) {
+  var text = _asciiDigits(raw).trim();
   if (text.isEmpty) return null;
-  text = _asciiDigits(text).replaceAll(RegExp(r'\s+'), '');
+  text = text.replaceAll(RegExp(r'\s+'), '');
 
-  // What the catalog and the database already keep.
-  final iso = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(text);
+  // 2027-06, 2027-6, 2027-06-15 — what the catalog and the database keep.
+  final iso = RegExp(r'^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$').firstMatch(text);
   if (iso != null) {
     final month = int.parse(iso.group(2)!);
     if (month < 1 || month > 12) return null;
-    return _iso(int.parse(iso.group(1)!), month);
+    return _ym(int.parse(iso.group(1)!), month);
   }
 
-  // 15/06/2027, 15-6-2027, 06/2027, 6-2027
+  // 15/06/2027, 06/2027, 1/28
   if (text.contains('/') || text.contains('-')) {
-    final parts = text.split(RegExp(r'[/-]')).where((p) => p.isNotEmpty).toList();
+    final parts =
+        text.split(RegExp(r'[/-]')).where((p) => p.isNotEmpty).toList();
     if (parts.length == 3) {
-      final day = int.tryParse(parts[0]);
       final month = int.tryParse(parts[1]);
       final year = _year(parts[2]);
-      if (day == null || month == null || year == null) return null;
-      if (day < 1 || day > 31 || month < 1 || month > 12) return null;
-      return _iso(year, month);
+      if (month == null || year == null || month < 1 || month > 12) return null;
+      return _ym(year, month);
     }
     if (parts.length == 2) {
       final month = int.tryParse(parts[0]);
       final year = _year(parts[1]);
       if (month == null || year == null || month < 1 || month > 12) return null;
-      return _iso(year, month);
+      return _ym(year, month);
     }
     return null;
   }
@@ -55,22 +162,21 @@ String? _isoFrom(String raw) {
     final month = int.parse(text.substring(0, 2));
     final year = 2000 + int.parse(text.substring(2));
     if (month < 1 || month > 12) return null;
-    return _iso(year, month);
+    return _ym(year, month);
   }
   if (text.length == 6) {
     // 012028 → January 2028
     final month = int.parse(text.substring(0, 2));
     final year = int.parse(text.substring(2));
     if (month < 1 || month > 12) return null;
-    return _iso(year, month);
+    return _ym(year, month);
   }
   if (text.length == 8) {
     // 15062027 → June 2027
-    final day = int.parse(text.substring(0, 2));
     final month = int.parse(text.substring(2, 4));
     final year = int.parse(text.substring(4));
-    if (day < 1 || day > 31 || month < 1 || month > 12) return null;
-    return _iso(year, month);
+    if (month < 1 || month > 12) return null;
+    return _ym(year, month);
   }
   return null;
 }
@@ -83,8 +189,8 @@ int? _year(String raw) {
   return value;
 }
 
-String _iso(int year, int month) =>
-    '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-01';
+String _ym(int year, int month) =>
+    '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}';
 
 String _asciiDigits(String text) {
   const arabic = '٠١٢٣٤٥٦٧٨٩';

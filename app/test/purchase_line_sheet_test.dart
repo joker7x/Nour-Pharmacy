@@ -101,6 +101,13 @@ void main() {
     expect(done.bottom, lessThan(850), reason: '«تم» inside the screen');
     expect(clear.bottom, lessThan(850), reason: '«مسح الصنف» inside the screen');
 
+    // What he types is a month and a year, and the field says so while the
+    // digits are still going in.
+    await tester.enterText(find.byType(TextField).last, '1/2029');
+    await tester.pumpAndSettle();
+    expect(find.text('01/2029'), findsOneWidget);
+    expect(find.text('من الكتالوج'), findsNothing);
+
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('screens/purchase-line-sheet.png'),
@@ -109,7 +116,7 @@ void main() {
     await tester.tap(find.text('تم'));
     await tester.pumpAndSettle();
     expect(saved, Money.parse('24.00'));
-    expect(savedExpiry, '');
+    expect(savedExpiry, '2029-01');
     expect(removed, isFalse);
   });
 

@@ -1,5 +1,6 @@
 import '../models/customer.dart';
 import '../models/expense.dart';
+import '../models/import_totals.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
 import '../models/sale.dart';
@@ -57,6 +58,22 @@ abstract class PharmacyStore {
   Future<Vendor?> vendorById(int id);
   Future<List<Vendor>> vendors();
   Future<void> upsertVendor(Vendor vendor);
+
+  /// Writes a shelf of suppliers in one go, and reports how many were already
+  /// there. Used by the history import, which must be safe to run twice.
+  Future<int> insertVendors(List<Vendor> vendors);
+
+  /// Writes whole tickets in one go, ignoring the ones already stored, and
+  /// reports how many were skipped.
+  Future<int> insertTickets(List<PosTicket> tickets);
+
+  /// Writes whole supplier invoices in one go, ignoring the ones already
+  /// stored, and reports how many were skipped.
+  Future<int> insertPurchases(List<PurchaseInvoice> purchases);
+
+  /// The counts and the two sums the import is checked against, read from the
+  /// tables themselves.
+  Future<ImportTotals> importTotals();
 
   Future<int> nextTicketNumber(String date);
   Future<bool> insertTicketIfAbsent(PosTicket ticket);

@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../db/database.dart' hide StockMovement;
 import '../models/customer.dart';
 import '../models/expense.dart';
+import '../models/import_totals.dart';
 import '../models/item.dart';
 import '../models/purchase.dart';
 import '../models/sale.dart';
@@ -292,6 +293,87 @@ class DriftPharmacyStore implements PharmacyStore {
     await db.into(db.vendors).insertOnConflictUpdate(_vendorRow(vendor));
   }
 
+  @override
+  Future<int> insertVendors(List<Vendor> vendors) async {
+    if (vendors.isEmpty) return 0;
+    final existing = await db.select(db.vendors).get();
+    final known = {for (final row in existing) row.id};
+    final fresh = vendors.where((v) => !known.contains(v.id)).toList();
+    await db.transaction(() async {
+      await db.batch((batch) {
+        for (final vendor in fresh) {
+          batch.insert(db.vendors, _vendorRow(vendor),
+              mode: InsertMode.insertOrIgnore);
+        }
+      });
+    });
+    return vendors.length - fresh.length;
+  }
+
+  @override
+  Future<int> insertTickets(List<PosTicket> tickets) async {
+    if (tickets.isEmpty) return 0;
+    final existing = await db.select(db.posTickets).get();
+    final known = {for (final row in existing) row.id};
+    final fresh = tickets.where((t) => !known.contains(t.id)).toList();
+    await db.transaction(() async {
+      await db.batch((batch) {
+        for (final ticket in fresh) {
+          batch.insert(db.posTickets, _ticketRow(ticket),
+              mode: InsertMode.insertOrIgnore);
+        }
+      });
+    });
+    return tickets.length - fresh.length;
+  }
+
+  @override
+  Future<int> insertPurchases(List<PurchaseInvoice> purchases) async {
+    if (purchases.isEmpty) return 0;
+    final existing = await db.select(db.purchaseInvoices).get();
+    final known = {for (final row in existing) row.id};
+    final fresh = purchases.where((p) => !known.contains(p.id)).toList();
+    await db.transaction(() async {
+      await db.batch((batch) {
+        for (final invoice in fresh) {
+          batch.insert(db.purchaseInvoices, _purchaseRow(invoice),
+              mode: InsertMode.insertOrIgnore);
+        }
+      });
+    });
+    return purchases.length - fresh.length;
+  }
+
+  @override
+  Future<ImportTotals> importTotals() async {
+    final vendorCount = db.vendors.id.count();
+    final vendorRow =
+        await (db.selectOnly(db.vendors)..addColumns([vendorCount]))
+            .getSingle();
+    final ticketCount = db.posTickets.id.count();
+    final ticketRow =
+        await (db.selectOnly(db.posTickets)..addColumns([ticketCount]))
+            .getSingle();
+    final cashCount = db.posTickets.id.count();
+    final sales = db.posTickets.grandTotal.sum();
+    final salesRow = await (db.selectOnly(db.posTickets)
+          ..addColumns([cashCount, sales])
+          ..where(db.posTickets.type.equals('cash')))
+        .getSingle();
+    final purchaseCount = db.purchaseInvoices.id.count();
+    final purchaseSum = db.purchaseInvoices.grandTotal.sum();
+    final purchaseRow = await (db.selectOnly(db.purchaseInvoices)
+          ..addColumns([purchaseCount, purchaseSum]))
+        .getSingle();
+    return ImportTotals(
+      vendors: vendorRow.read(vendorCount) ?? 0,
+      tickets: ticketRow.read(ticketCount) ?? 0,
+      purchases: purchaseRow.read(purchaseCount) ?? 0,
+      salesCashTotal: Money(salesRow.read(sales) ?? 0),
+      purchaseTotal: Money(purchaseRow.read(purchaseSum) ?? 0),
+    );
+  }
+
   // ---------------------------------------------------------------- tickets
 
   @override
@@ -312,33 +394,36 @@ class DriftPharmacyStore implements PharmacyStore {
             ..where((t) => t.id.equals(ticket.id)))
           .getSingleOrNull();
       if (existing != null) return false;
-      await db.into(db.posTickets).insert(PosTicketsCompanion.insert(
-            id: ticket.id,
-            ticketNumber: Value(ticket.ticketNumber),
-            date: Value(ticket.date),
-            time: Value(ticket.time),
-            type: Value(ticket.type),
-            cashier: Value(ticket.cashierName),
-            shiftId: Value(ticket.shiftId),
-            customerName: Value(ticket.customerName),
-            customerPhone: Value(ticket.customerPhone),
-            deliveryAddress: Value(ticket.deliveryAddress),
-            deliveryFee: Value(ticket.deliveryFee),
-            subtotal: Value(ticket.subtotal),
-            discount: Value(ticket.discount),
-            grandTotal: Value(ticket.grandTotal),
-            paidAmount: Value(ticket.paidAmount),
-            changeAmount: Value(ticket.changeAmount),
-            paymentMethod: Value(ticket.paymentMethod),
-            status: Value(ticket.status),
-            lines: Value(jsonEncode(
-                ticket.lines.map((line) => line.toJson()).toList())),
-            createdAt: Value(ticket.createdAt),
-            rev: Value(ticket.rev),
-          ));
+      await db.into(db.posTickets).insert(_ticketRow(ticket));
       return true;
     });
   }
+
+  PosTicketsCompanion _ticketRow(PosTicket ticket) =>
+      PosTicketsCompanion.insert(
+        id: ticket.id,
+        ticketNumber: Value(ticket.ticketNumber),
+        date: Value(ticket.date),
+        time: Value(ticket.time),
+        type: Value(ticket.type),
+        cashier: Value(ticket.cashierName),
+        shiftId: Value(ticket.shiftId),
+        customerName: Value(ticket.customerName),
+        customerPhone: Value(ticket.customerPhone),
+        deliveryAddress: Value(ticket.deliveryAddress),
+        deliveryFee: Value(ticket.deliveryFee),
+        subtotal: Value(ticket.subtotal),
+        discount: Value(ticket.discount),
+        grandTotal: Value(ticket.grandTotal),
+        paidAmount: Value(ticket.paidAmount),
+        changeAmount: Value(ticket.changeAmount),
+        paymentMethod: Value(ticket.paymentMethod),
+        status: Value(ticket.status),
+        lines:
+            Value(jsonEncode(ticket.lines.map((line) => line.toJson()).toList())),
+        createdAt: Value(ticket.createdAt),
+        rev: Value(ticket.rev),
+      );
 
   @override
   Future<void> saveTicket(PosTicket ticket) async {
@@ -476,28 +561,29 @@ class DriftPharmacyStore implements PharmacyStore {
             ..where((t) => t.id.equals(invoice.id)))
           .getSingleOrNull();
       if (existing != null) return false;
-      await db.into(db.purchaseInvoices).insert(
-            PurchaseInvoicesCompanion.insert(
-              id: invoice.id,
-              invoiceNumber: Value(invoice.invoiceCode),
-              vendorId: Value(invoice.vendorId),
-              vendorName: Value(invoice.vendorName),
-              date: Value(invoice.invoiceDate),
-              time: Value(invoice.time),
-              subtotal: Value(invoice.subtotal),
-              taxAmount: Value(invoice.taxTotal),
-              discountAmount: Value(invoice.discountTotal),
-              grandTotal: Value(invoice.grandTotal),
-              status: Value(invoice.status),
-              lines: Value(jsonEncode(
-                  invoice.lines.map((line) => line.toJson()).toList())),
-              notes: Value(invoice.notes),
-              rev: Value(invoice.rev),
-            ),
-          );
+      await db.into(db.purchaseInvoices).insert(_purchaseRow(invoice));
       return true;
     });
   }
+
+  PurchaseInvoicesCompanion _purchaseRow(PurchaseInvoice invoice) =>
+      PurchaseInvoicesCompanion.insert(
+        id: invoice.id,
+        invoiceNumber: Value(invoice.invoiceCode),
+        vendorId: Value(invoice.vendorId),
+        vendorName: Value(invoice.vendorName),
+        date: Value(invoice.invoiceDate),
+        time: Value(invoice.time),
+        subtotal: Value(invoice.subtotal),
+        taxAmount: Value(invoice.taxTotal),
+        discountAmount: Value(invoice.discountTotal),
+        grandTotal: Value(invoice.grandTotal),
+        status: Value(invoice.status),
+        lines: Value(
+            jsonEncode(invoice.lines.map((line) => line.toJson()).toList())),
+        notes: Value(invoice.notes),
+        rev: Value(invoice.rev),
+      );
 
   @override
   Future<void> savePurchase(PurchaseInvoice invoice) async {

@@ -34,6 +34,15 @@ class _PurchaseLineSheetState extends State<PurchaseLineSheet> {
   /// True while the expiry in the field is the catalog's own, untouched.
   late bool _fromCatalog;
 
+  /// The field's own formatter, seeded with whatever the field starts with, so
+  /// the catalog's month is not lost on his first keystroke.
+  late final ExpiryInputFormatter _formatter;
+
+  /// While the field still holds the catalog's own date it is selected the
+  /// moment he taps it, so his first digit replaces the date instead of being
+  /// added to the end of it.
+  final FocusNode _expiryFocus = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -48,12 +57,26 @@ class _PurchaseLineSheetState extends State<PurchaseLineSheet> {
             : input.expiryDate));
     _fromCatalog =
         input.expiryDate.isEmpty && input.item.expiryDate.isNotEmpty;
+    _formatter = ExpiryInputFormatter(initial: _expiry.text);
+    _expiryFocus.addListener(() {
+      if (!_expiryFocus.hasFocus) {
+        // A year of two digits becomes 20YY once he leaves the field: 9/27 is
+        // September 2027.
+        final done = _formatter.complete();
+        if (done != _expiry.text) _expiry.text = done;
+        return;
+      }
+      if (!_fromCatalog) return;
+      _expiry.selection = TextSelection(
+          baseOffset: 0, extentOffset: _expiry.text.length);
+    });
   }
 
   @override
   void dispose() {
     _public.dispose();
     _expiry.dispose();
+    _expiryFocus.dispose();
     super.dispose();
   }
 
@@ -196,38 +219,17 @@ class _PurchaseLineSheetState extends State<PurchaseLineSheet> {
         const SizedBox(height: 4),
         TextField(
           controller: _expiry,
-          keyboardType: TextInputType.datetime,
+          focusNode: _expiryFocus,
+          keyboardType: TextInputType.number,
+          inputFormatters: [_formatter],
           style: TextStyle(fontSize: 14, color: kPalette.ink),
           onChanged: (_) {
             if (_fromCatalog) setState(() => _fromCatalog = false);
           },
-          decoration: InputDecoration(
+          decoration: const InputDecoration(
             isDense: true,
             hintText: 'MM/YYYY',
-            suffixIcon: IconButton(
-              tooltip: 'التقويم',
-              icon: Icon(Icons.calendar_today_outlined,
-                  size: 18, color: kPalette.muted),
-              onPressed: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate:
-                      DateTime.tryParse(parseExpiry(_expiry.text) ?? '') ??
-                          DateTime.now(),
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime(2100),
-                );
-                if (picked == null) return;
-                setState(() {
-                  _expiry.text = expiryLabel(
-                      '${picked.year.toString().padLeft(4, '0')}-'
-                      '${picked.month.toString().padLeft(2, '0')}-01');
-                  _fromCatalog = false;
-                });
-              },
-            ),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           ),
         ),
       ],
