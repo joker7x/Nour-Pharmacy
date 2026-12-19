@@ -212,8 +212,8 @@ void main() {
     ));
     await mount(tester, const PurchaseArchiveScreen(), store: store);
     await tester.pumpAndSettle();
-    // Tapping the row is what opens تعديل / إلغاء for a saved invoice.
-    await tester.tap(find.textContaining('فاتورة رقم 87774'));
+    // Tapping the row opens its lines; a long press still brings up تعديل / إلغاء.
+    await tester.longPress(find.textContaining('فاتورة رقم 87774'));
     await tester.pumpAndSettle();
     await shot(tester, 'new-purchase-archive-menu');
   });

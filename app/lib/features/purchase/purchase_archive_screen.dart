@@ -9,6 +9,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sub_page.dart';
 import '../../widgets/range_sheet.dart';
+import 'purchase_invoice_sheet.dart';
 
 /// Every supplier invoice the shop has saved, searched the way he looks for
 /// one: by the supplier's name, by the invoice number, or by the day it was
@@ -32,6 +33,11 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
   /// all dates: the date chips step aside and the header says how much of that
   /// item was bought and what it cost.
   Item? _item;
+
+  /// Which supplier, and which state: the two things he narrows a supplier
+  /// invoice by when he is looking for one in particular.
+  Vendor? _vendor;
+  String? _status;
 
   @override
   void initState() {
@@ -206,6 +212,90 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
   }
 
 
+  Widget _vendorChip() {
+    final palette = kPalette;
+    final on = _vendor != null;
+    return InkWell(
+      onTap: _pickVendor,
+      borderRadius: BorderRadius.circular(Radii.pill),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: on ? palette.tint : palette.surface,
+          borderRadius: BorderRadius.circular(Radii.pill),
+          border: Border.all(color: on ? palette.accent : palette.line),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.local_shipping_outlined,
+                size: 14, color: on ? palette.accent : palette.muted),
+            const SizedBox(width: 4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 140),
+              child: Text(_vendor?.name ?? 'المورد',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: on ? palette.accent : palette.muted)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statusChip() {
+    final palette = kPalette;
+    final on = _status != null;
+    final label = switch (_status) {
+      'returned' => 'مرتجعة',
+      'received' => 'مستلمة',
+      _ => 'الحالة',
+    };
+    return InkWell(
+      onTap: () => setState(() {
+        _status = switch (_status) {
+          null => 'received',
+          'received' => 'returned',
+          _ => null,
+        };
+      }),
+      borderRadius: BorderRadius.circular(Radii.pill),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: on ? palette.tint : palette.surface,
+          borderRadius: BorderRadius.circular(Radii.pill),
+          border: Border.all(color: on ? palette.accent : palette.line),
+        ),
+        child: Text(label,
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: on ? palette.accent : palette.muted)),
+      ),
+    );
+  }
+
+  Future<void> _pickVendor() async {
+    final vendors = await ref.read(storeProvider).vendors();
+    if (!mounted) return;
+    final picked = await showModalBottomSheet<Vendor>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kPalette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (_) => _VendorList(vendors: vendors),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _vendor = picked.id == 0 ? null : picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -216,6 +306,8 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
         final query = _query.text.trim();
         final rows = all
             .where(_hasItem)
+            .where((invoice) => _vendor == null || invoice.vendorId == _vendor!.id)
+            .where((invoice) => _status == null || invoice.status == _status)
             .where((invoice) => _inRange(invoice))
             .where((invoice) => _matches(invoice, query))
             .toList();
@@ -263,6 +355,8 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                   children: [
                     _itemChip(),
                     _rangeChipPick(),
+                    _vendorChip(),
+                    _statusChip(),
                   ],
                 ),
               ),
@@ -291,7 +385,8 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                         itemBuilder: (context, index) {
                           final invoice = rows[index];
                           return InkWell(
-                            onTap: () => _actions(invoice),
+                            onTap: () => showPurchaseInvoice(context, invoice),
+                            onLongPress: () => _actions(invoice),
                             child: Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 20, vertical: 12),
@@ -635,6 +730,66 @@ class _ItemPickerSheetState extends State<_ItemPickerSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The suppliers he has, searched by name, with «كل الموردين» at the top.
+class _VendorList extends StatefulWidget {
+  const _VendorList({required this.vendors});
+
+  final List<Vendor> vendors;
+
+  @override
+  State<_VendorList> createState() => _VendorListState();
+}
+
+class _VendorListState extends State<_VendorList> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = widget.vendors
+        .where((v) => _query.trim().isEmpty || v.name.contains(_query.trim()))
+        .toList();
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+          16, 14, 16, MediaQuery.of(context).viewInsets.bottom + 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            onChanged: (v) => setState(() => _query = v),
+            style: TextStyle(fontSize: 14, color: kPalette.ink),
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: 'ابحث باسم المورد',
+              contentPadding:
+                  EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            dense: true,
+            title: Text('كل الموردين',
+                style: TextStyle(fontSize: 13.5, color: kPalette.accent)),
+            onTap: () => Navigator.of(context)
+                .pop(const Vendor(id: 0, name: 'كل الموردين')),
+          ),
+          Flexible(
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: rows.length,
+              itemBuilder: (context, i) => ListTile(
+                dense: true,
+                title: Text(rows[i].name,
+                    style: TextStyle(fontSize: 13.5, color: kPalette.ink)),
+                onTap: () => Navigator.of(context).pop(rows[i]),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

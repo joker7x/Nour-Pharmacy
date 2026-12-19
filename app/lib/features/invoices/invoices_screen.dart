@@ -14,7 +14,11 @@ import '../../widgets/nav.dart';
 /// الفواتير — every ticket that was saved, newest first. Cash only: the only
 /// payment label in the app is كاش, so the row never asks which method.
 class InvoicesScreen extends ConsumerStatefulWidget {
-  const InvoicesScreen({super.key});
+  const InvoicesScreen({super.key, this.initialFilter});
+
+  /// The filter the screen opens on. The counter opens it on the last week;
+  /// a picture of an old stretch of days sets it here.
+  final InvoiceFilter? initialFilter;
 
   @override
   ConsumerState<InvoicesScreen> createState() => _InvoicesScreenState();
@@ -24,7 +28,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
   late Future<List<PosTicket>> _tickets;
 
   /// What he is looking at: a stretch of days, a number, a state, an item.
-  InvoiceFilter _filter = const InvoiceFilter();
+  late InvoiceFilter _filter = widget.initialFilter ?? const InvoiceFilter();
 
   @override
   void initState() {
