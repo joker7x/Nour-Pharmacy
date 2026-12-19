@@ -248,20 +248,29 @@ class MemoryPharmacyStore implements PharmacyStore {
 
   @override
   Future<List<PosTicket>> ticketsForDate(String date) async => _tickets.values
-      .where((ticket) => ticket.date == date)
+      .where((ticket) => _isoDay(ticket.date) == _isoDay(date))
       .toList()
     ..sort((a, b) => b.time.compareTo(a.time));
+
+  /// dd/MM/yyyy or yyyy-MM-dd, whichever the caller or the row carries.
+  static String _isoDay(String printed) {
+    if (printed.length >= 10 && printed[2] == '/' && printed[5] == '/') {
+      return '${printed.substring(6, 10)}-${printed.substring(3, 5)}-'
+          '${printed.substring(0, 2)}';
+    }
+    return printed;
+  }
 
   @override
   Future<List<PosTicket>> ticketsBetween(String fromDate, String toDate) async =>
       _tickets.values
           .where((ticket) =>
-              ticket.date.compareTo(fromDate) >= 0 &&
-              ticket.date.compareTo(toDate) <= 0)
+              _isoDay(ticket.date).compareTo(_isoDay(fromDate)) >= 0 &&
+              _isoDay(ticket.date).compareTo(_isoDay(toDate)) <= 0)
           .toList()
         ..sort((a, b) => b.date == a.date
             ? b.time.compareTo(a.time)
-            : b.date.compareTo(a.date));
+            : _isoDay(b.date).compareTo(_isoDay(a.date)));
 
   @override
   Future<int> ticketCount({String? date}) async => date == null
@@ -291,10 +300,11 @@ class MemoryPharmacyStore implements PharmacyStore {
           String fromDate, String toDate) async =>
       _purchases.values
           .where((invoice) =>
-              invoice.invoiceDate.compareTo(fromDate) >= 0 &&
-              invoice.invoiceDate.compareTo(toDate) <= 0)
+              _isoDay(invoice.invoiceDate).compareTo(_isoDay(fromDate)) >= 0 &&
+              _isoDay(invoice.invoiceDate).compareTo(_isoDay(toDate)) <= 0)
           .toList()
-        ..sort((a, b) => b.invoiceDate.compareTo(a.invoiceDate));
+        ..sort((a, b) =>
+            _isoDay(b.invoiceDate).compareTo(_isoDay(a.invoiceDate)));
 
   @override
   Future<List<Expense>> expensesBetween(String fromDate, String toDate) async =>

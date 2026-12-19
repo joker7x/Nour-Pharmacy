@@ -41,16 +41,16 @@ class PharmacyDatabase extends _$PharmacyDatabase {
       PharmacyDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   /// The ways he looks for an invoice: by its day, by its supplier, and by its
   /// number. With 49,250 tickets and 1,718 supplier invoices in the table,
   /// none of them may be a scan.
   static const List<String> _indexes = [
-    'CREATE INDEX IF NOT EXISTS idx_tickets_date ON pos_tickets(date)',
+    'CREATE INDEX IF NOT EXISTS idx_tickets_date ON pos_tickets(date_iso)',
     'CREATE INDEX IF NOT EXISTS idx_tickets_number ON pos_tickets(ticket_number)',
     'CREATE INDEX IF NOT EXISTS idx_tickets_type ON pos_tickets(type)',
-    'CREATE INDEX IF NOT EXISTS idx_purchases_date ON purchase_invoices(date)',
+    'CREATE INDEX IF NOT EXISTS idx_purchases_date ON purchase_invoices(date_iso)',
     'CREATE INDEX IF NOT EXISTS idx_purchases_vendor ON purchase_invoices(vendor_id)',
     'CREATE INDEX IF NOT EXISTS idx_purchases_number ON purchase_invoices(invoice_number)',
   ];
@@ -85,6 +85,20 @@ class PharmacyDatabase extends _$PharmacyDatabase {
             for (final sql in _indexes) {
               await customStatement(sql);
             }
+          }
+          if (from < 10) {
+            await m.addColumn(posTickets, posTickets.dateIso);
+            await m.addColumn(purchaseInvoices, purchaseInvoices.dateIso);
+            // The day was already there, printed dd/MM/yyyy: the sortable copy
+            // is built from it, once.
+            await customStatement(
+                "UPDATE pos_tickets SET date_iso = substr(date, 7, 4) || '-' || "
+                "substr(date, 4, 2) || '-' || substr(date, 1, 2) "
+                "WHERE date IS NOT NULL AND length(date) = 10");
+            await customStatement(
+                "UPDATE purchase_invoices SET date_iso = substr(date, 7, 4) || '-' || "
+                "substr(date, 4, 2) || '-' || substr(date, 1, 2) "
+                "WHERE date IS NOT NULL AND length(date) = 10");
           }
           if (from < 3) {
             await m.addColumn(shifts, shifts.date);

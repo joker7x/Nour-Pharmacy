@@ -1819,6 +1819,12 @@ class $PosTicketsTable extends PosTickets
   late final GeneratedColumn<String> date = GeneratedColumn<String>(
       'date', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _dateIsoMeta =
+      const VerificationMeta('dateIso');
+  @override
+  late final GeneratedColumn<String> dateIso = GeneratedColumn<String>(
+      'date_iso', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _timeMeta = const VerificationMeta('time');
   @override
   late final GeneratedColumn<String> time = GeneratedColumn<String>(
@@ -1949,6 +1955,7 @@ class $PosTicketsTable extends PosTickets
         id,
         ticketNumber,
         date,
+        dateIso,
         time,
         type,
         cashier,
@@ -1993,6 +2000,10 @@ class $PosTicketsTable extends PosTickets
     if (data.containsKey('date')) {
       context.handle(
           _dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
+    }
+    if (data.containsKey('date_iso')) {
+      context.handle(_dateIsoMeta,
+          dateIso.isAcceptableOrUnknown(data['date_iso']!, _dateIsoMeta));
     }
     if (data.containsKey('time')) {
       context.handle(
@@ -2069,6 +2080,8 @@ class $PosTicketsTable extends PosTickets
           .read(DriftSqlType.string, data['${effectivePrefix}ticket_number']),
       date: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}date']),
+      dateIso: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}date_iso']),
       time: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}time']),
       type: attachedDatabase.typeMapping
@@ -2136,7 +2149,13 @@ class $PosTicketsTable extends PosTickets
 class TicketRow extends DataClass implements Insertable<TicketRow> {
   final String id;
   final String? ticketNumber;
+
+  /// The day as it is printed, dd/MM/yyyy.
   final String? date;
+
+  /// The same day as yyyy-MM-dd, so a range of days is a range of strings and
+  /// not a walk through every row.
+  final String? dateIso;
   final String? time;
   final String type;
   final String? cashier;
@@ -2160,6 +2179,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
       {required this.id,
       this.ticketNumber,
       this.date,
+      this.dateIso,
       this.time,
       required this.type,
       this.cashier,
@@ -2188,6 +2208,9 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
     }
     if (!nullToAbsent || date != null) {
       map['date'] = Variable<String>(date);
+    }
+    if (!nullToAbsent || dateIso != null) {
+      map['date_iso'] = Variable<String>(dateIso);
     }
     if (!nullToAbsent || time != null) {
       map['time'] = Variable<String>(time);
@@ -2252,6 +2275,9 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
           ? const Value.absent()
           : Value(ticketNumber),
       date: date == null && nullToAbsent ? const Value.absent() : Value(date),
+      dateIso: dateIso == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dateIso),
       time: time == null && nullToAbsent ? const Value.absent() : Value(time),
       type: Value(type),
       cashier: cashier == null && nullToAbsent
@@ -2295,6 +2321,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
       id: serializer.fromJson<String>(json['id']),
       ticketNumber: serializer.fromJson<String?>(json['ticketNumber']),
       date: serializer.fromJson<String?>(json['date']),
+      dateIso: serializer.fromJson<String?>(json['dateIso']),
       time: serializer.fromJson<String?>(json['time']),
       type: serializer.fromJson<String>(json['type']),
       cashier: serializer.fromJson<String?>(json['cashier']),
@@ -2323,6 +2350,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
       'id': serializer.toJson<String>(id),
       'ticketNumber': serializer.toJson<String?>(ticketNumber),
       'date': serializer.toJson<String?>(date),
+      'dateIso': serializer.toJson<String?>(dateIso),
       'time': serializer.toJson<String?>(time),
       'type': serializer.toJson<String>(type),
       'cashier': serializer.toJson<String?>(cashier),
@@ -2349,6 +2377,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
           {String? id,
           Value<String?> ticketNumber = const Value.absent(),
           Value<String?> date = const Value.absent(),
+          Value<String?> dateIso = const Value.absent(),
           Value<String?> time = const Value.absent(),
           String? type,
           Value<String?> cashier = const Value.absent(),
@@ -2373,6 +2402,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
         ticketNumber:
             ticketNumber.present ? ticketNumber.value : this.ticketNumber,
         date: date.present ? date.value : this.date,
+        dateIso: dateIso.present ? dateIso.value : this.dateIso,
         time: time.present ? time.value : this.time,
         type: type ?? this.type,
         cashier: cashier.present ? cashier.value : this.cashier,
@@ -2404,6 +2434,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
           ? data.ticketNumber.value
           : this.ticketNumber,
       date: data.date.present ? data.date.value : this.date,
+      dateIso: data.dateIso.present ? data.dateIso.value : this.dateIso,
       time: data.time.present ? data.time.value : this.time,
       type: data.type.present ? data.type.value : this.type,
       cashier: data.cashier.present ? data.cashier.value : this.cashier,
@@ -2445,6 +2476,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
           ..write('id: $id, ')
           ..write('ticketNumber: $ticketNumber, ')
           ..write('date: $date, ')
+          ..write('dateIso: $dateIso, ')
           ..write('time: $time, ')
           ..write('type: $type, ')
           ..write('cashier: $cashier, ')
@@ -2473,6 +2505,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
         id,
         ticketNumber,
         date,
+        dateIso,
         time,
         type,
         cashier,
@@ -2500,6 +2533,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
           other.id == this.id &&
           other.ticketNumber == this.ticketNumber &&
           other.date == this.date &&
+          other.dateIso == this.dateIso &&
           other.time == this.time &&
           other.type == this.type &&
           other.cashier == this.cashier &&
@@ -2525,6 +2559,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
   final Value<String> id;
   final Value<String?> ticketNumber;
   final Value<String?> date;
+  final Value<String?> dateIso;
   final Value<String?> time;
   final Value<String> type;
   final Value<String?> cashier;
@@ -2549,6 +2584,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
     this.id = const Value.absent(),
     this.ticketNumber = const Value.absent(),
     this.date = const Value.absent(),
+    this.dateIso = const Value.absent(),
     this.time = const Value.absent(),
     this.type = const Value.absent(),
     this.cashier = const Value.absent(),
@@ -2574,6 +2610,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
     required String id,
     this.ticketNumber = const Value.absent(),
     this.date = const Value.absent(),
+    this.dateIso = const Value.absent(),
     this.time = const Value.absent(),
     this.type = const Value.absent(),
     this.cashier = const Value.absent(),
@@ -2599,6 +2636,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
     Expression<String>? id,
     Expression<String>? ticketNumber,
     Expression<String>? date,
+    Expression<String>? dateIso,
     Expression<String>? time,
     Expression<String>? type,
     Expression<String>? cashier,
@@ -2624,6 +2662,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
       if (id != null) 'id': id,
       if (ticketNumber != null) 'ticket_number': ticketNumber,
       if (date != null) 'date': date,
+      if (dateIso != null) 'date_iso': dateIso,
       if (time != null) 'time': time,
       if (type != null) 'type': type,
       if (cashier != null) 'cashier': cashier,
@@ -2651,6 +2690,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
       {Value<String>? id,
       Value<String?>? ticketNumber,
       Value<String?>? date,
+      Value<String?>? dateIso,
       Value<String?>? time,
       Value<String>? type,
       Value<String?>? cashier,
@@ -2675,6 +2715,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
       id: id ?? this.id,
       ticketNumber: ticketNumber ?? this.ticketNumber,
       date: date ?? this.date,
+      dateIso: dateIso ?? this.dateIso,
       time: time ?? this.time,
       type: type ?? this.type,
       cashier: cashier ?? this.cashier,
@@ -2709,6 +2750,9 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
     }
     if (date.present) {
       map['date'] = Variable<String>(date.value);
+    }
+    if (dateIso.present) {
+      map['date_iso'] = Variable<String>(dateIso.value);
     }
     if (time.present) {
       map['time'] = Variable<String>(time.value);
@@ -2785,6 +2829,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
           ..write('id: $id, ')
           ..write('ticketNumber: $ticketNumber, ')
           ..write('date: $date, ')
+          ..write('dateIso: $dateIso, ')
           ..write('time: $time, ')
           ..write('type: $type, ')
           ..write('cashier: $cashier, ')
@@ -2849,6 +2894,12 @@ class $PurchaseInvoicesTable extends PurchaseInvoices
   @override
   late final GeneratedColumn<String> date = GeneratedColumn<String>(
       'date', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _dateIsoMeta =
+      const VerificationMeta('dateIso');
+  @override
+  late final GeneratedColumn<String> dateIso = GeneratedColumn<String>(
+      'date_iso', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _timeMeta = const VerificationMeta('time');
   @override
@@ -2940,6 +2991,7 @@ class $PurchaseInvoicesTable extends PurchaseInvoices
         vendorName,
         vendorPhone,
         date,
+        dateIso,
         time,
         subtotal,
         taxAmount,
@@ -2993,6 +3045,10 @@ class $PurchaseInvoicesTable extends PurchaseInvoices
     if (data.containsKey('date')) {
       context.handle(
           _dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
+    }
+    if (data.containsKey('date_iso')) {
+      context.handle(_dateIsoMeta,
+          dateIso.isAcceptableOrUnknown(data['date_iso']!, _dateIsoMeta));
     }
     if (data.containsKey('time')) {
       context.handle(
@@ -3049,6 +3105,8 @@ class $PurchaseInvoicesTable extends PurchaseInvoices
           .read(DriftSqlType.string, data['${effectivePrefix}vendor_phone']),
       date: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}date']),
+      dateIso: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}date_iso']),
       time: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}time']),
       subtotal: $PurchaseInvoicesTable.$convertersubtotal.fromSql(
@@ -3100,6 +3158,7 @@ class PurchaseRow extends DataClass implements Insertable<PurchaseRow> {
   final String? vendorName;
   final String? vendorPhone;
   final String? date;
+  final String? dateIso;
   final String? time;
   final Money subtotal;
   final Money taxAmount;
@@ -3119,6 +3178,7 @@ class PurchaseRow extends DataClass implements Insertable<PurchaseRow> {
       this.vendorName,
       this.vendorPhone,
       this.date,
+      this.dateIso,
       this.time,
       required this.subtotal,
       required this.taxAmount,
@@ -3149,6 +3209,9 @@ class PurchaseRow extends DataClass implements Insertable<PurchaseRow> {
     }
     if (!nullToAbsent || date != null) {
       map['date'] = Variable<String>(date);
+    }
+    if (!nullToAbsent || dateIso != null) {
+      map['date_iso'] = Variable<String>(dateIso);
     }
     if (!nullToAbsent || time != null) {
       map['time'] = Variable<String>(time);
@@ -3202,6 +3265,9 @@ class PurchaseRow extends DataClass implements Insertable<PurchaseRow> {
           ? const Value.absent()
           : Value(vendorPhone),
       date: date == null && nullToAbsent ? const Value.absent() : Value(date),
+      dateIso: dateIso == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dateIso),
       time: time == null && nullToAbsent ? const Value.absent() : Value(time),
       subtotal: Value(subtotal),
       taxAmount: Value(taxAmount),
@@ -3232,6 +3298,7 @@ class PurchaseRow extends DataClass implements Insertable<PurchaseRow> {
       vendorName: serializer.fromJson<String?>(json['vendorName']),
       vendorPhone: serializer.fromJson<String?>(json['vendorPhone']),
       date: serializer.fromJson<String?>(json['date']),
+      dateIso: serializer.fromJson<String?>(json['dateIso']),
       time: serializer.fromJson<String?>(json['time']),
       subtotal: serializer.fromJson<Money>(json['subtotal']),
       taxAmount: serializer.fromJson<Money>(json['taxAmount']),
@@ -3256,6 +3323,7 @@ class PurchaseRow extends DataClass implements Insertable<PurchaseRow> {
       'vendorName': serializer.toJson<String?>(vendorName),
       'vendorPhone': serializer.toJson<String?>(vendorPhone),
       'date': serializer.toJson<String?>(date),
+      'dateIso': serializer.toJson<String?>(dateIso),
       'time': serializer.toJson<String?>(time),
       'subtotal': serializer.toJson<Money>(subtotal),
       'taxAmount': serializer.toJson<Money>(taxAmount),
@@ -3278,6 +3346,7 @@ class PurchaseRow extends DataClass implements Insertable<PurchaseRow> {
           Value<String?> vendorName = const Value.absent(),
           Value<String?> vendorPhone = const Value.absent(),
           Value<String?> date = const Value.absent(),
+          Value<String?> dateIso = const Value.absent(),
           Value<String?> time = const Value.absent(),
           Money? subtotal,
           Money? taxAmount,
@@ -3298,6 +3367,7 @@ class PurchaseRow extends DataClass implements Insertable<PurchaseRow> {
         vendorName: vendorName.present ? vendorName.value : this.vendorName,
         vendorPhone: vendorPhone.present ? vendorPhone.value : this.vendorPhone,
         date: date.present ? date.value : this.date,
+        dateIso: dateIso.present ? dateIso.value : this.dateIso,
         time: time.present ? time.value : this.time,
         subtotal: subtotal ?? this.subtotal,
         taxAmount: taxAmount ?? this.taxAmount,
@@ -3323,6 +3393,7 @@ class PurchaseRow extends DataClass implements Insertable<PurchaseRow> {
       vendorPhone:
           data.vendorPhone.present ? data.vendorPhone.value : this.vendorPhone,
       date: data.date.present ? data.date.value : this.date,
+      dateIso: data.dateIso.present ? data.dateIso.value : this.dateIso,
       time: data.time.present ? data.time.value : this.time,
       subtotal: data.subtotal.present ? data.subtotal.value : this.subtotal,
       taxAmount: data.taxAmount.present ? data.taxAmount.value : this.taxAmount,
@@ -3351,6 +3422,7 @@ class PurchaseRow extends DataClass implements Insertable<PurchaseRow> {
           ..write('vendorName: $vendorName, ')
           ..write('vendorPhone: $vendorPhone, ')
           ..write('date: $date, ')
+          ..write('dateIso: $dateIso, ')
           ..write('time: $time, ')
           ..write('subtotal: $subtotal, ')
           ..write('taxAmount: $taxAmount, ')
@@ -3375,6 +3447,7 @@ class PurchaseRow extends DataClass implements Insertable<PurchaseRow> {
       vendorName,
       vendorPhone,
       date,
+      dateIso,
       time,
       subtotal,
       taxAmount,
@@ -3397,6 +3470,7 @@ class PurchaseRow extends DataClass implements Insertable<PurchaseRow> {
           other.vendorName == this.vendorName &&
           other.vendorPhone == this.vendorPhone &&
           other.date == this.date &&
+          other.dateIso == this.dateIso &&
           other.time == this.time &&
           other.subtotal == this.subtotal &&
           other.taxAmount == this.taxAmount &&
@@ -3418,6 +3492,7 @@ class PurchaseInvoicesCompanion extends UpdateCompanion<PurchaseRow> {
   final Value<String?> vendorName;
   final Value<String?> vendorPhone;
   final Value<String?> date;
+  final Value<String?> dateIso;
   final Value<String?> time;
   final Value<Money> subtotal;
   final Value<Money> taxAmount;
@@ -3438,6 +3513,7 @@ class PurchaseInvoicesCompanion extends UpdateCompanion<PurchaseRow> {
     this.vendorName = const Value.absent(),
     this.vendorPhone = const Value.absent(),
     this.date = const Value.absent(),
+    this.dateIso = const Value.absent(),
     this.time = const Value.absent(),
     this.subtotal = const Value.absent(),
     this.taxAmount = const Value.absent(),
@@ -3459,6 +3535,7 @@ class PurchaseInvoicesCompanion extends UpdateCompanion<PurchaseRow> {
     this.vendorName = const Value.absent(),
     this.vendorPhone = const Value.absent(),
     this.date = const Value.absent(),
+    this.dateIso = const Value.absent(),
     this.time = const Value.absent(),
     this.subtotal = const Value.absent(),
     this.taxAmount = const Value.absent(),
@@ -3480,6 +3557,7 @@ class PurchaseInvoicesCompanion extends UpdateCompanion<PurchaseRow> {
     Expression<String>? vendorName,
     Expression<String>? vendorPhone,
     Expression<String>? date,
+    Expression<String>? dateIso,
     Expression<String>? time,
     Expression<int>? subtotal,
     Expression<int>? taxAmount,
@@ -3501,6 +3579,7 @@ class PurchaseInvoicesCompanion extends UpdateCompanion<PurchaseRow> {
       if (vendorName != null) 'vendor_name': vendorName,
       if (vendorPhone != null) 'vendor_phone': vendorPhone,
       if (date != null) 'date': date,
+      if (dateIso != null) 'date_iso': dateIso,
       if (time != null) 'time': time,
       if (subtotal != null) 'subtotal': subtotal,
       if (taxAmount != null) 'tax_amount': taxAmount,
@@ -3524,6 +3603,7 @@ class PurchaseInvoicesCompanion extends UpdateCompanion<PurchaseRow> {
       Value<String?>? vendorName,
       Value<String?>? vendorPhone,
       Value<String?>? date,
+      Value<String?>? dateIso,
       Value<String?>? time,
       Value<Money>? subtotal,
       Value<Money>? taxAmount,
@@ -3544,6 +3624,7 @@ class PurchaseInvoicesCompanion extends UpdateCompanion<PurchaseRow> {
       vendorName: vendorName ?? this.vendorName,
       vendorPhone: vendorPhone ?? this.vendorPhone,
       date: date ?? this.date,
+      dateIso: dateIso ?? this.dateIso,
       time: time ?? this.time,
       subtotal: subtotal ?? this.subtotal,
       taxAmount: taxAmount ?? this.taxAmount,
@@ -3580,6 +3661,9 @@ class PurchaseInvoicesCompanion extends UpdateCompanion<PurchaseRow> {
     }
     if (date.present) {
       map['date'] = Variable<String>(date.value);
+    }
+    if (dateIso.present) {
+      map['date_iso'] = Variable<String>(dateIso.value);
     }
     if (time.present) {
       map['time'] = Variable<String>(time.value);
@@ -3637,6 +3721,7 @@ class PurchaseInvoicesCompanion extends UpdateCompanion<PurchaseRow> {
           ..write('vendorName: $vendorName, ')
           ..write('vendorPhone: $vendorPhone, ')
           ..write('date: $date, ')
+          ..write('dateIso: $dateIso, ')
           ..write('time: $time, ')
           ..write('subtotal: $subtotal, ')
           ..write('taxAmount: $taxAmount, ')
@@ -7651,6 +7736,7 @@ typedef $$PosTicketsTableCreateCompanionBuilder = PosTicketsCompanion Function({
   required String id,
   Value<String?> ticketNumber,
   Value<String?> date,
+  Value<String?> dateIso,
   Value<String?> time,
   Value<String> type,
   Value<String?> cashier,
@@ -7676,6 +7762,7 @@ typedef $$PosTicketsTableUpdateCompanionBuilder = PosTicketsCompanion Function({
   Value<String> id,
   Value<String?> ticketNumber,
   Value<String?> date,
+  Value<String?> dateIso,
   Value<String?> time,
   Value<String> type,
   Value<String?> cashier,
@@ -7715,6 +7802,9 @@ class $$PosTicketsTableFilterComposer
 
   ColumnFilters<String> get date => $composableBuilder(
       column: $table.date, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get dateIso => $composableBuilder(
+      column: $table.dateIso, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get time => $composableBuilder(
       column: $table.time, builder: (column) => ColumnFilters(column));
@@ -7806,6 +7896,9 @@ class $$PosTicketsTableOrderingComposer
   ColumnOrderings<String> get date => $composableBuilder(
       column: $table.date, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get dateIso => $composableBuilder(
+      column: $table.dateIso, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get time => $composableBuilder(
       column: $table.time, builder: (column) => ColumnOrderings(column));
 
@@ -7886,6 +7979,9 @@ class $$PosTicketsTableAnnotationComposer
 
   GeneratedColumn<String> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get dateIso =>
+      $composableBuilder(column: $table.dateIso, builder: (column) => column);
 
   GeneratedColumn<String> get time =>
       $composableBuilder(column: $table.time, builder: (column) => column);
@@ -7978,6 +8074,7 @@ class $$PosTicketsTableTableManager extends RootTableManager<
             Value<String> id = const Value.absent(),
             Value<String?> ticketNumber = const Value.absent(),
             Value<String?> date = const Value.absent(),
+            Value<String?> dateIso = const Value.absent(),
             Value<String?> time = const Value.absent(),
             Value<String> type = const Value.absent(),
             Value<String?> cashier = const Value.absent(),
@@ -8003,6 +8100,7 @@ class $$PosTicketsTableTableManager extends RootTableManager<
             id: id,
             ticketNumber: ticketNumber,
             date: date,
+            dateIso: dateIso,
             time: time,
             type: type,
             cashier: cashier,
@@ -8028,6 +8126,7 @@ class $$PosTicketsTableTableManager extends RootTableManager<
             required String id,
             Value<String?> ticketNumber = const Value.absent(),
             Value<String?> date = const Value.absent(),
+            Value<String?> dateIso = const Value.absent(),
             Value<String?> time = const Value.absent(),
             Value<String> type = const Value.absent(),
             Value<String?> cashier = const Value.absent(),
@@ -8053,6 +8152,7 @@ class $$PosTicketsTableTableManager extends RootTableManager<
             id: id,
             ticketNumber: ticketNumber,
             date: date,
+            dateIso: dateIso,
             time: time,
             type: type,
             cashier: cashier,
@@ -8104,6 +8204,7 @@ typedef $$PurchaseInvoicesTableCreateCompanionBuilder
   Value<String?> vendorName,
   Value<String?> vendorPhone,
   Value<String?> date,
+  Value<String?> dateIso,
   Value<String?> time,
   Value<Money> subtotal,
   Value<Money> taxAmount,
@@ -8126,6 +8227,7 @@ typedef $$PurchaseInvoicesTableUpdateCompanionBuilder
   Value<String?> vendorName,
   Value<String?> vendorPhone,
   Value<String?> date,
+  Value<String?> dateIso,
   Value<String?> time,
   Value<Money> subtotal,
   Value<Money> taxAmount,
@@ -8167,6 +8269,9 @@ class $$PurchaseInvoicesTableFilterComposer
 
   ColumnFilters<String> get date => $composableBuilder(
       column: $table.date, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get dateIso => $composableBuilder(
+      column: $table.dateIso, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get time => $composableBuilder(
       column: $table.time, builder: (column) => ColumnFilters(column));
@@ -8241,6 +8346,9 @@ class $$PurchaseInvoicesTableOrderingComposer
   ColumnOrderings<String> get date => $composableBuilder(
       column: $table.date, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get dateIso => $composableBuilder(
+      column: $table.dateIso, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get time => $composableBuilder(
       column: $table.time, builder: (column) => ColumnOrderings(column));
 
@@ -8305,6 +8413,9 @@ class $$PurchaseInvoicesTableAnnotationComposer
 
   GeneratedColumn<String> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get dateIso =>
+      $composableBuilder(column: $table.dateIso, builder: (column) => column);
 
   GeneratedColumn<String> get time =>
       $composableBuilder(column: $table.time, builder: (column) => column);
@@ -8378,6 +8489,7 @@ class $$PurchaseInvoicesTableTableManager extends RootTableManager<
             Value<String?> vendorName = const Value.absent(),
             Value<String?> vendorPhone = const Value.absent(),
             Value<String?> date = const Value.absent(),
+            Value<String?> dateIso = const Value.absent(),
             Value<String?> time = const Value.absent(),
             Value<Money> subtotal = const Value.absent(),
             Value<Money> taxAmount = const Value.absent(),
@@ -8399,6 +8511,7 @@ class $$PurchaseInvoicesTableTableManager extends RootTableManager<
             vendorName: vendorName,
             vendorPhone: vendorPhone,
             date: date,
+            dateIso: dateIso,
             time: time,
             subtotal: subtotal,
             taxAmount: taxAmount,
@@ -8420,6 +8533,7 @@ class $$PurchaseInvoicesTableTableManager extends RootTableManager<
             Value<String?> vendorName = const Value.absent(),
             Value<String?> vendorPhone = const Value.absent(),
             Value<String?> date = const Value.absent(),
+            Value<String?> dateIso = const Value.absent(),
             Value<String?> time = const Value.absent(),
             Value<Money> subtotal = const Value.absent(),
             Value<Money> taxAmount = const Value.absent(),
@@ -8441,6 +8555,7 @@ class $$PurchaseInvoicesTableTableManager extends RootTableManager<
             vendorName: vendorName,
             vendorPhone: vendorPhone,
             date: date,
+            dateIso: dateIso,
             time: time,
             subtotal: subtotal,
             taxAmount: taxAmount,

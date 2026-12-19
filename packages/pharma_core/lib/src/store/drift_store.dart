@@ -399,11 +399,21 @@ class DriftPharmacyStore implements PharmacyStore {
     });
   }
 
+  /// The day as it is printed, dd/MM/yyyy, or as it sorts, yyyy-MM-dd.
+  static String isoDay(String printed) {
+    if (printed.length >= 10 && printed[2] == '/' && printed[5] == '/') {
+      return '${printed.substring(6, 10)}-${printed.substring(3, 5)}-'
+          '${printed.substring(0, 2)}';
+    }
+    return printed;
+  }
+
   PosTicketsCompanion _ticketRow(PosTicket ticket) =>
       PosTicketsCompanion.insert(
         id: ticket.id,
         ticketNumber: Value(ticket.ticketNumber),
         date: Value(ticket.date),
+        dateIso: Value(isoDay(ticket.date)),
         time: Value(ticket.time),
         type: Value(ticket.type),
         cashier: Value(ticket.cashierName),
@@ -432,6 +442,7 @@ class DriftPharmacyStore implements PharmacyStore {
             id: ticket.id,
             ticketNumber: Value(ticket.ticketNumber),
             date: Value(ticket.date),
+            dateIso: Value(isoDay(ticket.date)),
             time: Value(ticket.time),
             type: Value(ticket.type),
             cashier: Value(ticket.cashierName),
@@ -488,7 +499,7 @@ class DriftPharmacyStore implements PharmacyStore {
   @override
   Future<List<PosTicket>> ticketsForDate(String date) async {
     final rows = await (db.select(db.posTickets)
-          ..where((t) => t.date.equals(date))
+          ..where((t) => t.dateIso.equals(isoDay(date)))
           ..orderBy([(t) => OrderingTerm.desc(t.time)]))
         .get();
     final tickets = <PosTicket>[];
@@ -504,8 +515,8 @@ class DriftPharmacyStore implements PharmacyStore {
       String fromDate, String toDate) async {
     final rows = await (db.select(db.posTickets)
           ..where((t) =>
-              t.date.isBiggerOrEqualValue(fromDate) &
-              t.date.isSmallerOrEqualValue(toDate))
+              t.dateIso.isBiggerOrEqualValue(isoDay(fromDate)) &
+              t.dateIso.isSmallerOrEqualValue(isoDay(toDate)))
           ..orderBy([
             (t) => OrderingTerm.desc(t.date),
             (t) => OrderingTerm.desc(t.time),
@@ -573,6 +584,7 @@ class DriftPharmacyStore implements PharmacyStore {
         vendorId: Value(invoice.vendorId),
         vendorName: Value(invoice.vendorName),
         date: Value(invoice.invoiceDate),
+        dateIso: Value(isoDay(invoice.invoiceDate)),
         time: Value(invoice.time),
         subtotal: Value(invoice.subtotal),
         taxAmount: Value(invoice.taxTotal),
@@ -594,6 +606,7 @@ class DriftPharmacyStore implements PharmacyStore {
             vendorId: Value(invoice.vendorId),
             vendorName: Value(invoice.vendorName),
             date: Value(invoice.invoiceDate),
+            dateIso: Value(isoDay(invoice.invoiceDate)),
             time: Value(invoice.time),
             subtotal: Value(invoice.subtotal),
             taxAmount: Value(invoice.taxTotal),
@@ -688,8 +701,8 @@ class DriftPharmacyStore implements PharmacyStore {
       String fromDate, String toDate) async {
     final rows = await (db.select(db.purchaseInvoices)
           ..where((t) =>
-              t.date.isBiggerOrEqualValue(fromDate) &
-              t.date.isSmallerOrEqualValue(toDate))
+              t.dateIso.isBiggerOrEqualValue(isoDay(fromDate)) &
+              t.dateIso.isSmallerOrEqualValue(isoDay(toDate)))
           ..orderBy([(t) => OrderingTerm.desc(t.date)]))
         .get();
     final invoices = <PurchaseInvoice>[];

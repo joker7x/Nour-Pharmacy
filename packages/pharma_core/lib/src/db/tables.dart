@@ -101,7 +101,13 @@ class Vendors extends Table {
 class PosTickets extends Table {
   TextColumn get id => text()();
   TextColumn get ticketNumber => text().named('ticket_number').nullable()();
+
+  /// The day as it is printed, dd/MM/yyyy.
   TextColumn get date => text().nullable()();
+
+  /// The same day as yyyy-MM-dd, so a range of days is a range of strings and
+  /// not a walk through every row.
+  TextColumn get dateIso => text().named('date_iso').nullable()();
   TextColumn get time => text().nullable()();
   TextColumn get type => text().withDefault(const Constant('cash'))();
   TextColumn get cashier => text().nullable()();
@@ -151,6 +157,7 @@ class PurchaseInvoices extends Table {
   TextColumn get vendorName => text().named('vendor_name').nullable()();
   TextColumn get vendorPhone => text().named('vendor_phone').nullable()();
   TextColumn get date => text().nullable()();
+  TextColumn get dateIso => text().named('date_iso').nullable()();
   TextColumn get time => text().nullable()();
   IntColumn get subtotal =>
       integer().map(const MoneyConverter()).withDefault(const Constant(0))();
