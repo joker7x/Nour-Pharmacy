@@ -1,0 +1,168 @@
+import 'dart:typed_data';
+
+import 'package:pharma_core/pharma_core.dart';
+
+import 'label_bitmap.dart';
+import 'label_png.dart';
+import 'label_tspl.dart';
+import 'printer_usb.dart';
+
+/// What came of one tap on طباعة: either the bytes that went down the cable, or
+/// one short Arabic sentence saying why nothing did.
+class LabelPrintResult {
+  const LabelPrintResult.sent(this.written, this.device, this.bytes)
+      : message = null;
+  const LabelPrintResult.failed(this.message)
+      : written = 0,
+        device = '',
+        bytes = 0;
+
+  final String? message;
+  final int written;
+  final String device;
+  final int bytes;
+
+  bool get ok => message == null;
+}
+
+/// Prints a label on the USB printer, with no dialog and no choice of device.
+///
+/// The device he printed on last time is remembered and used again whenever it
+/// is attached; the only thing that ever stops a print is no printer at all,
+/// two of them at once, or the printer answering with paper or a lid.
+class LabelPrinter {
+  const LabelPrinter({this.usb = const UsbPrinter()});
+
+  final UsbPrinter usb;
+
+  static const String _remembered = 'printer.device';
+
+  Future<List<UsbDeviceInfo>> attached() async =>
+      (await usb.devices()).where((device) => device.canPrint).toList();
+
+  Future<LabelPrintResult> print({
+    required PharmacyStore store,
+    required Item item,
+    required int copies,
+    required String pharmacy,
+  }) async {
+    final devices = await attached();
+    if (devices.isEmpty) {
+      return const LabelPrintResult.failed(
+          'الطابعة مش متوصلة. اتأكد إن كابل USB راكب في الموبايل والطابعة مولعة، وبعدين جرّب تاني.');
+    }
+    final settings = await store.appSettings();
+    final wanted = settings[_remembered];
+    final remembered = devices
+        .where((device) => device.key == wanted)
+        .toList();
+    if (remembered.isEmpty && devices.length > 1) {
+      return const LabelPrintResult.failed(
+          'فيه أكتر من طابعة متوصلة. سيب واحدة بس على الكابل وجرّب تاني.');
+    }
+    final device = remembered.isNotEmpty ? remembered.first : devices.first;
+
+    final dots = await labelDots(
+      pharmacy: pharmacy,
+      name: _labelName(item),
+      price: '${item.salesPrice.grouped} جم',
+      expiry: _expiry(item.expiryDate),
+    );
+    final job = labelJob(
+      dots: dots,
+      code: item.itemCode,
+      copies: copies,
+    );
+    final outcome = await usb.print(
+      vendorId: device.vendorId,
+      productId: device.productId,
+      bytes: job,
+    );
+    if (outcome.ok) {
+      await store.setAppSetting(_remembered, device.key);
+      return LabelPrintResult.sent(outcome.written, device.name, job.length);
+    }
+    final status = await usb.status(
+      vendorId: device.vendorId,
+      productId: device.productId,
+    );
+    final reason = printerStatusMessage(status);
+    return LabelPrintResult.failed(
+        reason ?? outcome.error ?? 'الطابعة ماردتش. اتأكد إن الكابل بيوصّل بيانات مش شحن بس.');
+  }
+
+  /// The label he printed himself at the pharmacy: the shop, the box that is
+  /// not stock, and a one-pound item. One tap, no dialog.
+  Future<LabelPrintResult> printTestLabel({
+    required PharmacyStore store,
+    required String pharmacy,
+  }) async {
+    final devices = await attached();
+    if (devices.isEmpty) {
+      return const LabelPrintResult.failed(
+          'الطابعة مش متوصلة. اتأكد إن كابل USB راكب في الموبايل والطابعة مولعة، وبعدين جرّب تاني.');
+    }
+    final settings = await store.appSettings();
+    final wanted = settings[_remembered];
+    final remembered = devices.where((device) => device.key == wanted).toList();
+    if (remembered.isEmpty && devices.length > 1) {
+      return const LabelPrintResult.failed(
+          'فيه أكتر من طابعة متوصلة. سيب واحدة بس على الكابل وجرّب تاني.');
+    }
+    final device = remembered.isNotEmpty ? remembered.first : devices.first;
+    final dots = await labelDots(
+      pharmacy: pharmacy,
+      name: 'مبيعات غير مكودة',
+      price: '1.00 جم',
+    );
+    final job = labelJob(dots: dots, code: 'I1');
+    final outcome = await usb.print(
+      vendorId: device.vendorId,
+      productId: device.productId,
+      bytes: job,
+    );
+    if (outcome.ok) {
+      await store.setAppSetting(_remembered, device.key);
+      return LabelPrintResult.sent(outcome.written, device.name, job.length);
+    }
+    final status = await usb.status(
+      vendorId: device.vendorId,
+      productId: device.productId,
+    );
+    return LabelPrintResult.failed(printerStatusMessage(status) ??
+        outcome.error ??
+        'الطابعة ماردتش. اتأكد إن الكابل بيوصّل بيانات مش شحن بس.');
+  }
+
+  /// His own words for the box, with the count in front of it.
+  static String _labelName(Item item) => item.name;
+
+  static String _expiry(String iso) {
+    final parts = iso.split('-');
+    if (parts.length >= 2) return '${parts[1]}/${parts[0]}';
+    return iso;
+  }
+}
+
+/// The byte a TSPL printer answers with, read into something he can act on.
+String? printerStatusMessage(int? status) {
+  if (status == null) return null;
+  if (status & 0x01 != 0) return 'غطا الطابعة مفتوح. اقفل الغطا وجرّب تاني.';
+  if (status & 0x04 != 0) return 'الورق خلص. حط رول ليبل جديد وجرّب تاني.';
+  if (status & 0x02 != 0) return 'الورق متعلق جوه الطابعة. افتح الغطا وشده.';
+  return null;
+}
+
+/// One label as a PNG, for looking at what the printer will print.
+Future<Uint8List> labelPreviewPng({
+  required String pharmacy,
+  required String name,
+  required String price,
+  String expiry = '',
+}) async =>
+    dotsToPng(await labelDots(
+      pharmacy: pharmacy,
+      name: name,
+      price: price,
+      expiry: expiry,
+    ));

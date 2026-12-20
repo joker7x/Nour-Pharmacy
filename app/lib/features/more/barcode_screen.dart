@@ -4,6 +4,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
+import '../../data/label_printer.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/sub_page.dart';
@@ -269,12 +270,28 @@ class _BarcodeScreenState extends ConsumerState<BarcodeScreen> {
         onPressed: item == null
             ? null
             : () async {
-                final problem =
-                    await printLabels(
-                        item: item, copies: _copies, pharmacy: _shop);
-                if (problem == null || !context.mounted) return;
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text(problem)));
+                // Straight down the USB cable: no Android dialog, no picker.
+                final result = await const LabelPrinter().print(
+                  store: ref.read(storeProvider),
+                  item: item,
+                  copies: _copies,
+                  pharmacy: _shop,
+                );
+                if (!context.mounted) return;
+                final messenger = ScaffoldMessenger.of(context);
+                if (result.ok) {
+                  messenger.showSnackBar(SnackBar(
+                      content: Text('الليبل طلع على ${result.device}')));
+                  return;
+                }
+                messenger.showSnackBar(SnackBar(
+                  content: Text(result.message ?? ''),
+                  action: SnackBarAction(
+                    label: 'اطبع من أندرويد',
+                    onPressed: () => printLabels(
+                        item: item, copies: _copies, pharmacy: _shop),
+                  ),
+                ));
               },
       ),
     );

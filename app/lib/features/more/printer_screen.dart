@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/arabic_counts.dart';
-import '../../data/label_tspl.dart';
+import '../../data/label_printer.dart';
 import '../../data/printer_usb.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
@@ -49,15 +49,6 @@ class _PrinterScreenState extends ConsumerState<PrinterScreen> {
 
   /// A real barcode off his own shelf, so the test label is something the
   /// scanner at the counter can read back.
-  Future<String> _sampleBarcode() async {
-    final items = await ref.read(storeProvider).allItems();
-    for (final item in items) {
-      final barcode = item.barcode;
-      if (barcode != null && barcode.isNotEmpty) return barcode;
-    }
-    return '1234567890128';
-  }
-
   Future<void> _printTest() async {
     final device = _printer;
     if (device == null) return;
@@ -65,19 +56,18 @@ class _PrinterScreenState extends ConsumerState<PrinterScreen> {
       _sending = true;
       _outcome = null;
     });
-    final barcode = await _sampleBarcode();
-    final job = labelJob(barcode: barcode, line: 'NOUR PHARMACY');
-    final outcome = await widget.printer.print(
-      vendorId: device.vendorId,
-      productId: device.productId,
-      bytes: job,
+    final settings = await ref.read(storeProvider).appSettings();
+    final shop = (settings['shop_name'] ?? '').trim();
+    final result = await const LabelPrinter().printTestLabel(
+      store: ref.read(storeProvider),
+      pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
     );
     if (!mounted) return;
     setState(() {
       _sending = false;
-      _outcome = outcome.ok
-          ? 'اتبعت للطابعة: ${groupDigits(outcome.written)} بايت · باركود $barcode'
-          : 'مقدرتش أطبع: ${outcome.error ?? 'مفيش رد'}';
+      _outcome = result.ok
+          ? 'اتبعت للطابعة: ${groupDigits(result.bytes)} بايت على ${result.device}'
+          : 'مقدرتش أطبع: ${result.message ?? 'مفيش رد'}';
     });
   }
 

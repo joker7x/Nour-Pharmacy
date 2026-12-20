@@ -27,6 +27,17 @@ class MainActivity : FlutterActivity() {
             try {
                 when (call.method) {
                     "list" -> usbPrinter.list(result)
+                    "status" -> {
+                        val vendorId = call.argument<Int>("vendorId")
+                        val productId = call.argument<Int>("productId")
+                        if (vendorId == null || productId == null) {
+                            result.success(
+                                mapOf("error" to "printer gone", "code" to "bad_request"),
+                            )
+                        } else {
+                            usbPrinter.status(vendorId, productId, result)
+                        }
+                    }
                     "print" -> {
                         val vendorId = call.argument<Int>("vendorId")
                         val productId = call.argument<Int>("productId")

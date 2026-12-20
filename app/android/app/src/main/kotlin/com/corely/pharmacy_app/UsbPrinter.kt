@@ -135,6 +135,84 @@ class UsbPrinter(private val activity: MainActivity, private val channel: Method
         }
     }
 
+    /// Asks the printer for its status byte. An unplugged cable, a closed lid
+    /// and an empty roll all look like silence here, which the screen says in
+    /// his words instead of printing nothing.
+    fun status(vendorId: Int, productId: Int, result: MethodChannel.Result) {
+        var connection: android.hardware.usb.UsbDeviceConnection? = null
+        try {
+            val usb = manager
+            if (usb == null) {
+                fail(result, "no_usb_service", "الموبايل مش بيدي خدمة USB.")
+                return
+            }
+            val device = usb.deviceList.values.firstOrNull {
+                it.vendorId == vendorId && it.productId == productId
+            }
+            if (device == null) {
+                fail(result, "no_device", "printer gone")
+                return
+            }
+            if (!usb.hasPermission(device)) {
+                fail(result, "no_permission", "الموبايل رفض الإذن للطابعة.")
+                return
+            }
+            connection = usb.openDevice(device)
+            if (connection == null) {
+                fail(result, "open_failed", "مقدرتش أفتح الاتصال بالطابعة.")
+                return
+            }
+            var out: UsbEndpoint? = null
+            var input: UsbEndpoint? = null
+            var claimed: UsbInterface? = null
+            for (index in 0 until device.interfaceCount) {
+                val iface = device.getInterface(index)
+                val candidate = bulkOut(iface)
+                if (candidate != null) {
+                    claimed = iface
+                    out = candidate
+                    for (e in 0 until iface.endpointCount) {
+                        val endpoint = iface.getEndpoint(e)
+                        if (endpoint.direction == UsbConstants.USB_DIR_IN &&
+                            endpoint.type == UsbConstants.USB_ENDPOINT_XFER_BULK
+                        ) {
+                            input = endpoint
+                        }
+                    }
+                    break
+                }
+            }
+            if (out == null || claimed == null) {
+                fail(result, "no_endpoint", "الجهاز ده مش طابعة: مفيش مسار كتابة فيه.")
+                return
+            }
+            if (!connection.claimInterface(claimed, true)) {
+                fail(result, "claim_failed", "الجهاز مش راضي يتسلم للكتابة.")
+                return
+            }
+            val query = byteArrayOf(0x1B, 0x21, 0x3F)
+            connection.bulkTransfer(out, query, query.size, 2000)
+            if (input == null) {
+                result.success(mapOf("status" to null))
+                return
+            }
+            val buffer = ByteArray(16)
+            val read = connection.bulkTransfer(input, buffer, buffer.size, 2000)
+            if (read <= 0) {
+                result.success(mapOf("status" to null))
+                return
+            }
+            result.success(mapOf("status" to (buffer[0].toInt() and 0xFF)))
+        } catch (error: Exception) {
+            fail(result, "status_failed", error.toString())
+        } finally {
+            try {
+                connection?.close()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun send(device: UsbDevice, payload: ByteArray, result: MethodChannel.Result) {
         var connection: android.hardware.usb.UsbDeviceConnection? = null
         try {

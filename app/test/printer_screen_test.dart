@@ -120,7 +120,12 @@ void main() {
     await mount(tester);
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('screens/printer-attached.png'));
-    await tester.tap(find.text('اطبع ليبل تجربة'));
+    // Drawing the label asks for a real frame, so the tap runs outside the
+    // fake clock the rest of the test uses.
+    await tester.runAsync(() async {
+      await tester.tap(find.text('اطبع ليبل تجربة'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
     await tester.pumpAndSettle();
     expect(find.textContaining('اتبعت للطابعة'), findsOneWidget);
     await expectLater(find.byType(MaterialApp),

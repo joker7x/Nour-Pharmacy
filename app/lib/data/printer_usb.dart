@@ -27,6 +27,9 @@ class UsbDeviceInfo {
 
   bool get canPrint => bulkOut >= 0;
 
+  /// The pair that names this printer across launches.
+  String get key => '$vendorId:$productId';
+
   String get vendorHex => vendorId.toRadixString(16).padLeft(4, '0').toUpperCase();
   String get productHex => productId.toRadixString(16).padLeft(4, '0').toUpperCase();
 
@@ -84,6 +87,25 @@ class UsbPrinter {
       return const [];
     } catch (_) {
       return const [];
+    }
+  }
+
+  /// The printer's own status byte, asked for with the TSPL query. Null when
+  /// it does not answer, which is what an unplugged cable looks like.
+  Future<int?> status({
+    required int vendorId,
+    required int productId,
+  }) async {
+    try {
+      final raw = await _channel.invokeMethod<Map<dynamic, dynamic>>('status', {
+        'vendorId': vendorId,
+        'productId': productId,
+      });
+      return (raw?['status'] as num?)?.toInt();
+    } on MissingPluginException {
+      return null;
+    } catch (_) {
+      return null;
     }
   }
 
