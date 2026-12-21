@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../theme/tokens.dart';
+import 'swipe_back.dart';
 
 /// The frame every second-level screen wears, taken from the design pages: a
 /// top row with the way back, the count as a line of small type over the page
@@ -40,7 +41,8 @@ class SubPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
-    return Scaffold(
+    return SwipeBack(
+      child: Scaffold(
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -151,6 +153,7 @@ class SubPage extends StatelessWidget {
               ),
           ],
         ),
+      ),
       ),
     );
   }

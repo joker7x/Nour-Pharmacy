@@ -71,20 +71,23 @@ class LabelPrinter {
     final device = remembered.isNotEmpty ? remembered.first : devices.first;
 
     final chosen = (template ?? _template(settings)).copyWith(copies: copies);
-    final label = await renderLabel(
-      chosen,
-      LabelValues(
-        pharmacy: pharmacy,
-        itemName: _labelName(item),
-        price: '${item.salesPrice.grouped} جم',
-        code: item.itemCode,
-        barcode: item.barcodes.isEmpty ? '' : item.barcodes.first,
-        expiry: _expiry(item.expiryDate),
-      ),
+    final values = LabelValues(
+      pharmacy: pharmacy,
+      itemName: _labelName(item),
+      price: '${item.salesPrice.grouped} جم',
+      code: item.itemCode,
+      barcode: item.barcodes.isEmpty ? '' : item.barcodes.first,
+      expiry: _expiry(item.expiryDate),
     );
+    final label = await renderLabel(chosen, values);
+    // The bar the printer draws carries what he told the bar to carry: the
+    // box's own barcode when it has one, not the app's internal code.
+    final bar = chosen.fields
+        .where((field) => field.kind == LabelFieldKind.barcode && field.visible)
+        .firstOrNull;
     final job = labelJob(
       label: label,
-      code: item.itemCode,
+      code: bar == null ? item.itemCode : values.forField(bar),
       template: chosen,
     );
     final result = await _deliver(device, job);
