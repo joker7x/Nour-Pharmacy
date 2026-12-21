@@ -77,6 +77,33 @@ class MemoryPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<int> itemsInStockCount() async => _items.values
+      .where((item) =>
+          !item.hidden && (item.stockPacks != 0 || item.stockUnits != 0))
+      .length;
+
+  @override
+  Future<int> shortageCount() async {
+    final moved = await movedItemIds();
+    return _items.values
+        .where((item) => !item.hidden && moved.contains(item.id) && item.isBelowMin)
+        .length;
+  }
+
+  @override
+  Future<int> expiringCount({int days = 30}) async {
+    final now = DateTime.now();
+    final limit = now.add(Duration(days: days));
+    return _items.values.where((item) {
+      if (item.hidden || item.stockPacks <= 0) return false;
+      final when = DateTime.tryParse(item.expiryDate);
+      if (when == null) return false;
+      return !when.isBefore(DateTime(now.year, now.month, now.day)) &&
+          !when.isAfter(limit);
+    }).length;
+  }
+
+  @override
   Future<List<Item>> allItems() async => _items.values.toList();
 
   @override

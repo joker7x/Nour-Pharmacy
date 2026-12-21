@@ -28,7 +28,7 @@ void main() {
         .customSelect('PRAGMA user_version')
         .getSingle()
         .then((row) => row.data.values.first as int);
-    expect(version, 10, reason: 'the file was upgraded, not recreated');
+    expect(version, 11, reason: 'the file was upgraded, not recreated');
 
     final items = await store.allItems();
     expect(items.map((i) => i.itemCode).toSet(), containsAll(['HIS-1', 'HIS-2']));

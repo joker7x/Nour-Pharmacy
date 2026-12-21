@@ -21,6 +21,20 @@ abstract class PharmacyStore {
   Future<Item?> itemByCode(String code);
   Future<List<Item>> searchItems(String query, {int limit = 20});
   Future<List<Item>> allItems();
+
+  /// How many items are on the shelf as المخزون opens it: not deleted, and
+  /// with something in stock. One count instead of decoding the whole catalog.
+  Future<int> itemsInStockCount();
+
+  /// How many items are short: touched by an operation and under their own
+  /// limit, the same rule the shortage screens use. Counted in SQL so the home
+  /// screen does not load the catalog and the whole movement ledger to add it
+  /// up.
+  Future<int> shortageCount();
+
+  /// How many items run out within [days]: in stock, and dated on or before
+  /// that day. Counted in SQL for the same reason.
+  Future<int> expiringCount({int days = 30});
   Future<void> upsertItem(Item item);
 
   /// Writes a whole shelf in one go: the shop's own list is 2,243 rows, and

@@ -88,6 +88,15 @@ class _BootState extends State<Boot> {
     final container = ProviderContainer(overrides: overrides);
     try {
       final store = container.read(storeProvider);
+      // Nothing to import on a shop that already has its history: the counter
+      // opens now instead of passing through the import screen to find out.
+      final settings = await store.appSettings();
+      if (settings['history.v1'] == 'done') {
+        if (!mounted) return;
+        _watchdog?.cancel();
+        setState(() => _ready = true);
+        return;
+      }
       await importHistory(store, onProgress: (section, done) {
         if (!mounted) return;
         setState(() {

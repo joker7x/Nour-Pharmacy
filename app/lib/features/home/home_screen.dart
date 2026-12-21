@@ -5,7 +5,6 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/arabic_counts.dart';
 import '../../data/providers.dart';
-import '../../data/shortages.dart';
 import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
@@ -61,24 +60,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final store = ref.read(storeProvider);
     final now = DateTime.now();
     final tickets = liveTickets(await store.ticketsForDate(todayKey(now)));
-    final items = await store.allItems();
-    final moved = await store.movedItemIds();
+    // Two counts, not the catalog and the whole ledger: this is the screen the
+    // app opens on, and it may not wait for 14,000 rows to be decoded.
+    final itemsInStock = await store.itemsInStockCount();
+    final short = await store.shortageCount();
+    final expiring = await store.expiringCount();
     final total = tickets.fold(
         Money.zero, (Money sum, PosTicket ticket) => sum + ticket.grandTotal);
     return _DaySummary(
       total: total,
       count: tickets.length,
       tickets: tickets,
-      lowStock: items.where((item) => isShortage(item, moved)).length,
-      expiring:
-          items.where((item) => daysToExpiry(item.expiryDate, now) <= 30).length,
-      // Exactly the shelf المخزون opens on: the items with a balance, and a
-      // deleted one is off it. Two screens that count the same shelf have to
-      // print the same number.
-      items: items
-          .where((item) =>
-              !item.hidden && (item.stockPacks != 0 || item.stockUnits != 0))
-          .length,
+      lowStock: short,
+      expiring: expiring,
+      // The same shelf المخزون opens on, from the same count.
+      items: itemsInStock,
     );
   }
 

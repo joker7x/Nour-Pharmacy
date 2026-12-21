@@ -158,6 +158,38 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<int> itemsInStockCount() async {
+    final row = await db.customSelect(
+      'SELECT COUNT(*) AS n FROM items WHERE hidden = 0 '
+      'AND (stock_packs != 0 OR stock_units != 0)',
+    ).getSingle();
+    return row.read<int>('n');
+  }
+
+  @override
+  Future<int> shortageCount() async {
+    final row = await db.customSelect(
+      'SELECT COUNT(*) AS n FROM items i '
+      'WHERE i.hidden = 0 '
+      'AND (i.stock_packs * i.parts + i.stock_units) < (i.min_stock_alert * i.parts) '
+      'AND EXISTS (SELECT 1 FROM stock_movements m '
+      'WHERE m.item_id = i.id AND m.ref_type != \'open\')',
+    ).getSingle();
+    return row.read<int>('n');
+  }
+
+  @override
+  Future<int> expiringCount({int days = 30}) async {
+    final row = await db.customSelect(
+      'SELECT COUNT(*) AS n FROM items WHERE hidden = 0 '
+      "AND stock_packs > 0 AND expiry_date IS NOT NULL AND expiry_date != '' "
+      'AND date(substr(expiry_date, 1, 10)) '
+      "BETWEEN date('now') AND date('now', '+$days day')",
+    ).getSingle();
+    return row.read<int>('n');
+  }
+
+  @override
   Future<List<Item>> allItems() async =>
       (await db.select(db.items).get()).map(_item).toList();
 

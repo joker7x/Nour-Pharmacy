@@ -121,6 +121,15 @@ class PharmacyDatabase extends _$PharmacyDatabase {
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
           await customStatement('PRAGMA journal_mode = WAL');
+          // The counters the first screen asks for: an item's movements and
+          // the shelf by stock. Without these, a shop with 49,000 tickets
+          // makes the app sit and count before it can draw the counter.
+          await customStatement('CREATE INDEX IF NOT EXISTS '
+              'idx_movements_item ON stock_movements (item_id, ref_type)');
+          await customStatement('CREATE INDEX IF NOT EXISTS '
+              'idx_items_stock ON items (hidden, stock_packs, stock_units)');
+          await customStatement('CREATE INDEX IF NOT EXISTS '
+              'idx_tickets_day ON pos_tickets (date_iso, status)');
         },
       );
 }
