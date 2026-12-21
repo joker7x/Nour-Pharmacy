@@ -35,6 +35,9 @@ flutter:
     # His PharmaFly history: 49,250 tickets, 1,718 supplier invoices and 584
     # suppliers, gzipped and imported once on first run.
     - assets/pharmafly-history-v2.tsv.gz
+    # His shelf and history as a database built at build time, so the first run
+    # is a file copy instead of 49,250 inserts.
+    - assets/pharmacy-base.sqlite.gz
   fonts:
     - family: IBM Plex Sans Arabic
       fonts:

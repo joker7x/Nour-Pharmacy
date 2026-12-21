@@ -18,7 +18,7 @@ void main() {
     // Storage has not answered, and the screen is already there.
     expect(never.isCompleted, isFalse);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(find.text('بنستورد فواتيرك القديمة'), findsOneWidget);
+    expect(find.text('بنفتح دفاتر الصيدلية'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
   });
 

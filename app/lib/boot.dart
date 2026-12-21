@@ -142,16 +142,20 @@ class _BootState extends State<Boot> {
   }
 
   Widget _progress() {
+    final importing = _tickets > 0 || _purchases > 0 || _vendors > 0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('بنستورد فواتيرك القديمة',
+        Text(importing ? 'بنستورد فواتيرك القديمة' : 'بنفتح دفاتر الصيدلية',
             style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
                 color: kPalette.ink)),
         const SizedBox(height: 8),
-        Text('مرة واحدة بس، وبعدها التطبيق يفتح على طول',
+        Text(
+            importing
+                ? 'مرة واحدة بس، وبعدها التطبيق يفتح على طول'
+                : 'لحظة واحدة، وبعدها كل حاجة زي ما سيبتها',
             style: TextStyle(fontSize: 13, color: kPalette.muted)),
         if (_slow)
           Padding(
@@ -162,14 +166,16 @@ class _BootState extends State<Boot> {
         const SizedBox(height: 22),
         LinearProgressIndicator(
           minHeight: 6,
-          value: _fractionDone,
+          value: importing ? _fractionDone : null,
           backgroundColor: kPalette.tint,
           color: kPalette.accent,
         ),
-        const SizedBox(height: 14),
-        _line('فواتير البيع', _tickets, 49250),
-        _line('فواتير المشتريات', _purchases, 1718),
-        _line('الموردين', _vendors, 584),
+        if (importing) ...[
+          const SizedBox(height: 14),
+          _line('فواتير البيع', _tickets, 49250),
+          _line('فواتير المشتريات', _purchases, 1718),
+          _line('الموردين', _vendors, 584),
+        ],
       ],
     );
   }
