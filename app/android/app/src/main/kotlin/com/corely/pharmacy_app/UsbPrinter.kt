@@ -213,6 +213,34 @@ class UsbPrinter(private val activity: MainActivity, private val channel: Method
         }
     }
 
+    /// The second way to the same printer: hand the identical bytes to RawBT,
+    /// which owns the USB device itself and writes them straight through. Used
+    /// only when Android will not let this app claim the printer.
+    fun rawbt(payload: ByteArray, result: MethodChannel.Result) {
+        try {
+            val pm = activity.packageManager
+            val installed = try {
+                pm.getPackageInfo("ru.a402d.rawbtprinter", 0)
+                true
+            } catch (_: Exception) {
+                false
+            }
+            if (!installed) {
+                fail(result, "rawbt_missing", "RawBT not installed")
+                return
+            }
+            val base64 = android.util.Base64.encodeToString(payload, android.util.Base64.NO_WRAP)
+            val uri = android.net.Uri.parse("rawbt:base64,$base64")
+            val intent = Intent(Intent.ACTION_VIEW, uri)
+            intent.setPackage("ru.a402d.rawbtprinter")
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            activity.startActivity(intent)
+            result.success(mapOf("sent" to true, "bytes" to payload.size))
+        } catch (error: Exception) {
+            fail(result, "rawbt_failed", error.toString())
+        }
+    }
+
     private fun send(device: UsbDevice, payload: ByteArray, result: MethodChannel.Result) {
         var connection: android.hardware.usb.UsbDeviceConnection? = null
         try {

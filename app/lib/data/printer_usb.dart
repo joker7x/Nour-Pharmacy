@@ -109,6 +109,28 @@ class UsbPrinter {
     }
   }
 
+  /// Hands the same bytes to RawBT, which talks to the printer itself. The
+  /// answer says whether it took them; a missing RawBT is its own answer.
+  Future<PrintOutcome> printThroughRawBt(Uint8List bytes) async {
+    try {
+      final raw = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+          'rawbt', {'bytes': bytes});
+      if (raw == null) {
+        return const PrintOutcome(error: 'مفيش رد من الموبايل.', code: 'no_reply');
+      }
+      final error = raw['error'] as String?;
+      if (error != null) {
+        return PrintOutcome(error: error, code: (raw['code'] as String?) ?? '');
+      }
+      return PrintOutcome(written: (raw['bytes'] as num?)?.toInt() ?? 0);
+    } on MissingPluginException {
+      return const PrintOutcome(
+          error: 'الطابعة بتشتغل على الأندرويد بس.', code: 'no_plugin');
+    } catch (error) {
+      return PrintOutcome(error: '$error', code: 'threw');
+    }
+  }
+
   Future<PrintOutcome> print({
     required int vendorId,
     required int productId,

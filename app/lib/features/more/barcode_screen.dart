@@ -281,7 +281,8 @@ class _BarcodeScreenState extends ConsumerState<BarcodeScreen> {
                 final messenger = ScaffoldMessenger.of(context);
                 if (result.ok) {
                   messenger.showSnackBar(SnackBar(
-                      content: Text('الليبل طلع على ${result.device}')));
+                      content: Text(result.note ??
+                          'الليبل طلع على ${result.device}')));
                   return;
                 }
                 messenger.showSnackBar(SnackBar(

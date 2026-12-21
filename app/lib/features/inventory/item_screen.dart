@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
+import '../../data/label_printer.dart';
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
 import '../../data/balance_text.dart';
@@ -86,6 +87,26 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
     _reload(updated);
   }
 
+  /// One tap from the item to a label on the printer: no dialog, no picker.
+  Future<void> _printLabel() async {
+    final store = ref.read(storeProvider);
+    final settings = await store.appSettings();
+    final shop = (settings['shop_name'] ?? '').trim();
+    final result = await const LabelPrinter().print(
+      store: store,
+      item: _item,
+      copies: 1,
+      pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
+    );
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(
+      content: Text(result.ok
+          ? (result.note ?? 'الليبل طلع على ${result.device}')
+          : (result.message ?? '')),
+    ));
+  }
+
   void _order() {
     ref.read(purchaseControllerProvider.notifier).addItem(_item);
     context.go('/purchase');
@@ -110,6 +131,11 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       actionIcon: Icons.edit_outlined,
       onAction: _edit,
       extraActions: [
+        IconButton(
+          tooltip: 'اطبع ليبل',
+          icon: Icon(Icons.print_outlined, size: 20, color: palette.ink),
+          onPressed: _printLabel,
+        ),
         PopupMenuButton<int>(
           icon: Icon(Icons.more_vert, size: 20, color: palette.ink),
           onSelected: (_) => _toggleHidden(),

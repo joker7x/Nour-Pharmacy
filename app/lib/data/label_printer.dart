@@ -10,14 +10,20 @@ import 'printer_usb.dart';
 /// What came of one tap on طباعة: either the bytes that went down the cable, or
 /// one short Arabic sentence saying why nothing did.
 class LabelPrintResult {
-  const LabelPrintResult.sent(this.written, this.device, this.bytes)
+  const LabelPrintResult.sent(this.written, this.device, this.bytes,
+      {this.note})
       : message = null;
   const LabelPrintResult.failed(this.message)
-      : written = 0,
+      : note = null,
+        written = 0,
         device = '',
         bytes = 0;
 
   final String? message;
+
+  /// Said only when the bytes took a different road than the app's own USB
+  /// claim, so he is never left wondering which one printed.
+  final String? note;
   final int written;
   final String device;
   final int bytes;
@@ -73,22 +79,47 @@ class LabelPrinter {
       code: item.itemCode,
       copies: copies,
     );
+    final result = await _deliver(device, job);
+    if (result.ok) await store.setAppSetting(_remembered, device.key);
+    return result;
+  }
+
+  /// The app's own USB claim first; when Android will not give up the device,
+  /// the identical bytes go to RawBT with a line saying so.
+  Future<LabelPrintResult> _deliver(UsbDeviceInfo device, Uint8List job) async {
     final outcome = await usb.print(
       vendorId: device.vendorId,
       productId: device.productId,
       bytes: job,
     );
     if (outcome.ok) {
-      await store.setAppSetting(_remembered, device.key);
       return LabelPrintResult.sent(outcome.written, device.name, job.length);
+    }
+    const deviceLevel = {
+      'no_endpoint',
+      'claim_failed',
+      'open_failed',
+      'permission_denied',
+      'no_plugin',
+    };
+    if (deviceLevel.contains(outcome.code)) {
+      final fallback = await usb.printThroughRawBt(job);
+      if (fallback.ok) {
+        return LabelPrintResult.sent(fallback.written, 'RawBT', job.length,
+            note: 'أندرويد مش ساب التطبيق يمسك الطابعة، فالليبل اتبعت عن طريق RawBT بنفس الأوامر.');
+      }
+      if (fallback.code == 'rawbt_missing') {
+        return LabelPrintResult.failed(
+            '${outcome.error ?? ''} وكمان RawBT مش متسطب على الموبايل.');
+      }
     }
     final status = await usb.status(
       vendorId: device.vendorId,
       productId: device.productId,
     );
-    final reason = printerStatusMessage(status);
-    return LabelPrintResult.failed(
-        reason ?? outcome.error ?? 'الطابعة ماردتش. اتأكد إن الكابل بيوصّل بيانات مش شحن بس.');
+    return LabelPrintResult.failed(printerStatusMessage(status) ??
+        outcome.error ??
+        'الطابعة ماردتش. اتأكد إن الكابل بيوصّل بيانات مش شحن بس.');
   }
 
   /// The label he printed himself at the pharmacy: the shop, the box that is
@@ -116,22 +147,9 @@ class LabelPrinter {
       price: '1.00 جم',
     );
     final job = labelJob(dots: dots, code: 'I1');
-    final outcome = await usb.print(
-      vendorId: device.vendorId,
-      productId: device.productId,
-      bytes: job,
-    );
-    if (outcome.ok) {
-      await store.setAppSetting(_remembered, device.key);
-      return LabelPrintResult.sent(outcome.written, device.name, job.length);
-    }
-    final status = await usb.status(
-      vendorId: device.vendorId,
-      productId: device.productId,
-    );
-    return LabelPrintResult.failed(printerStatusMessage(status) ??
-        outcome.error ??
-        'الطابعة ماردتش. اتأكد إن الكابل بيوصّل بيانات مش شحن بس.');
+    final result = await _deliver(device, job);
+    if (result.ok) await store.setAppSetting(_remembered, device.key);
+    return result;
   }
 
   /// His own words for the box, with the count in front of it.

@@ -27,6 +27,16 @@ class MainActivity : FlutterActivity() {
             try {
                 when (call.method) {
                     "list" -> usbPrinter.list(result)
+                    "rawbt" -> {
+                        val payload = call.argument<ByteArray>("bytes")
+                        if (payload == null) {
+                            result.success(
+                                mapOf("error" to "bad request", "code" to "bad_request"),
+                            )
+                        } else {
+                            usbPrinter.rawbt(payload, result)
+                        }
+                    }
                     "status" -> {
                         val vendorId = call.argument<Int>("vendorId")
                         val productId = call.argument<Int>("productId")
