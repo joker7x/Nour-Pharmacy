@@ -73,7 +73,7 @@ void main() {
     expect(ascii, contains('BITMAP 0,0,38,200,0,'));
     expect(ascii, contains('DENSITY 8\r\n'));
     expect(ascii, contains('SPEED 4\r\n'));
-    final bar = RegExp(r'BARCODE [0-9]+,[0-9]+,"128",[0-9]+,1,0,2,2,"I1"')
+    final bar = RegExp(r'BARCODE [0-9]+,[0-9]+,"128",[0-9]+,1,0,3,3,"I1"')
         .firstMatch(ascii);
     expect(bar, isNotNull);
     expect(ascii, contains('PRINT 1,1\r\n'));
@@ -130,17 +130,21 @@ void main() {
         template: const LabelTemplate(name: 't', copies: 3));
     final ascii = latin1.decode(job.where((b) => b < 128).toList());
     expect(ascii, contains('PRINT 3,1\r\n'));
-    expect(barcodeModules('I1'), 57);
-    expect(barcodeX(label, 'I1', 2), 95);
+    // A start, two characters, a check and a stop: five symbols of eleven
+    // modules, and thirteen for the stop.
+    expect(barcodeModules('I1'), 68);
+    expect(barcodeX(label, 'I1', 2), 84);
   });
 
   test('a code too long for the label gets no bar instead of a thin one',
       () async {
     final label = await labelDots(
         pharmacy: 'صيدلية النور', name: 'أوجمنتين 1 جم', price: '87.50 جم');
-    // Sixteen digits fit, because Code 128 pairs them up.
-    expect(barcodeFits(label, '0100707387769383'), isTrue);
-    // A GS1 code of that length does not, and neither does Arabic.
+    // Twelve digits fit, because Code 128 pairs them up.
+    expect(barcodeFits(label, '010070738776'), isTrue);
+    // Sixteen digits are 268 dots at two dots a module, wider than the band
+    // with a quiet zone either side, so there is no bar.
+    expect(barcodeFits(label, '0100707387769383'), isFalse);
     expect(barcodeFits(label, ']C16224008407430'), isFalse);
     expect(barcodeFits(label, 'د}16225000052949'), isFalse);
     final job = labelJob(

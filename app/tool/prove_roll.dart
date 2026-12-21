@@ -56,6 +56,16 @@ void main() {
     print('PROOF bar=$bar');
     print('PROOF last=${text.split('\r\n').lastWhere((l) => l.isNotEmpty)}');
 
-    File('/tmp/roll-proof.png').writeAsBytesSync(await dotsToPng(preview));
+    File('/tmp/roll-fixed-proof.png')
+        .writeAsBytesSync(await dotsToPng(preview));
+
+    // The same code, asked for a turn on square paper: the turn still works,
+    // it is only refused where it cannot fit.
+    final square = LabelTemplate.ringzRoll
+        .copyWith(rotation: 90, heightMm: 38);
+    final squareLabel = await renderLabel(square, values, drawBars: true);
+    File('/tmp/roll-square-turn.png')
+        .writeAsBytesSync(await dotsToPng(squareLabel));
+    print('PROOF square=${squareLabel.width}x${squareLabel.height}');
   });
 }

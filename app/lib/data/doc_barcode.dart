@@ -4,6 +4,7 @@ import 'package:barcode/barcode.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'barcode_fit.dart';
 import 'label_template.dart' show BarcodeSymbology;
 
 /// What the bar on a document carries. Different from the label's list because
@@ -118,6 +119,9 @@ String _latin(String text) =>
 /// cannot be carried — a bar no scanner can read is worse than no bar.
 Barcode? docBarcodeType(BarcodeSymbology symbology, String value) {
   if (value.isEmpty) return null;
+  // A real EAN-13 is drawn as EAN-13 whatever was asked for: it fits the paper
+  // where a Code 128 of the same digits would not.
+  symbology = symbologyFor(value, symbology);
   switch (symbology) {
     case BarcodeSymbology.code128:
       return Barcode.code128();

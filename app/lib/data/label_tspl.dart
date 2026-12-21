@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'barcode_fit.dart';
+
+export 'barcode_fit.dart' show symbologyAccepts;
 import 'label_bitmap.dart';
 import 'label_template.dart';
 
@@ -49,7 +52,6 @@ Uint8List labelJob({
   // draws lands in the band the bitmap left for it.
   template = template.autoFitLayout();
   final copies = template.copies;
-  final narrow = template.narrow;
   final job = BytesBuilder(copy: false)
     ..add(utf8.encode('${_sizeLine(template, label)}\r\n'
         'GAP ${template.gapMm} mm, 0 mm\r\n'
@@ -63,20 +65,32 @@ Uint8List labelJob({
   final field = template.fields
       .where((f) => f.kind == LabelFieldKind.barcode && f.visible)
       .firstOrNull;
-  if (field != null &&
-      barcodeFits(label, code,
-          narrow: narrow,
-          quietZone: field.quietZone,
-          symbology: field.symbology)) {
-    final bar = barPlacement(label, code, narrow: narrow);
-    final type = switch (field.symbology) {
+  // The bar is fitted to the band it has: the widest module that keeps the
+  // whole bar, quiet zone included, inside the label. A bar that would not fit
+  // is not split across two bars; it is left off, and the caller says why.
+  final fit = field == null
+      ? null
+      : fitBarcode(code,
+          room: barRoom(label),
+          quiet: field.quietZone,
+          asked: field.symbology,
+          // The composite payload is digits, and a 13-digit one could pass for
+          // an EAN by accident: it is a payload, not a box code, so it stays
+          // a Code 128.
+          allowEan: field.encode != BarcodeEncode.composite);
+  if (field != null && fit != null) {
+    final bar = barPlacement(label, fit.value,
+        narrow: fit.module,
+        quietZone: field.quietZone,
+        symbology: fit.symbology);
+    final type = switch (fit.symbology) {
       BarcodeSymbology.code128 => '128',
       BarcodeSymbology.ean13 => 'EAN13',
       BarcodeSymbology.code39 => '39',
     };
     job.add(utf8.encode('BARCODE ${bar.x},${bar.y},"$type",'
         '${label.barcodeHeight},${field.showText ? 1 : 0},${bar.rotation},'
-        '$narrow,$narrow,"$code"\r\n'));
+        '${fit.module},${fit.module},"${fit.value}"\r\n'));
   }
   job.add(utf8.encode('PRINT $copies,1\r\n'));
   return job.toBytes();
@@ -104,8 +118,10 @@ class BarPlacement {
 /// bar runs down the page from that point, at 180° it runs back to the left,
 /// and at 270° it runs up. The band is centred along its long side either way.
 BarPlacement barPlacement(LabelBitmap label, String code,
-    {int narrow = 2, int quietZone = kLabelQuietDots}) {
-  final length = barcodeModules(code) * narrow;
+    {int narrow = 2,
+    int quietZone = kLabelQuietDots,
+    BarcodeSymbology symbology = BarcodeSymbology.code128}) {
+  final length = barcodeModules(code, symbology: symbology) * narrow;
   final room = barRoom(label);
   final slack = room - length;
   final offset = slack > 0 ? slack ~/ 2 : 0;
@@ -154,29 +170,12 @@ Uint8List tsplBits(Uint8List dots) {
   return out;
 }
 
-/// How wide a Code 128 of [code] is, in modules: a start, the data, a check and
-/// a stop of thirteen. Digits pair up into code set C, so a run of digits is
-/// half the symbols.
+/// How wide a bar of [code] is, in modules. One answer for the whole app: the
+/// fit, the placement and the printer's own command all read it here, so the
+/// bar cannot be one width in the picture and another on the paper.
 int barcodeModules(String code,
-    {BarcodeSymbology symbology = BarcodeSymbology.code128}) {
-  switch (symbology) {
-    case BarcodeSymbology.ean13:
-      // 95 modules: guards and twelve digits of six, a fixed width.
-      return 95;
-    case BarcodeSymbology.code39:
-      // Nine elements a character, three of them wide: about thirteen modules
-      // a character, and the printer adds the start and stop itself.
-      return (code.length + 2) * 13;
-    case BarcodeSymbology.code128:
-      break;
-  }
-  final digits =
-      code.isNotEmpty && code.codeUnits.every((c) => c >= 48 && c <= 57);
-  final data = digits
-      ? (code.length.isEven ? code.length ~/ 2 : 1 + (code.length - 1) ~/ 2)
-      : code.length;
-  return 11 * (data + 2) + 13;
-}
+        {BarcodeSymbology symbology = BarcodeSymbology.code128}) =>
+    modulesFor(code, symbology);
 
 /// Whether the bar can be printed across its band at [narrow] dots a module
 /// with a quiet zone either side. Code 128 carries no Arabic and no bytes over
@@ -190,22 +189,12 @@ bool barcodeFits(LabelBitmap label, String code,
   if (code.codeUnits.any((c) => c > 126)) return false;
   if (!label.hasBarcode) return false;
   if (!symbologyAccepts(symbology, code)) return false;
-  final width = barcodeModules(code, symbology: symbology) * narrow;
-  return width + quietZone * 2 <= barRoom(label);
-}
-
-/// What each symbology will and will not carry. A bar the printer draws but no
-/// scanner can read is worse than no bar, so a code that does not fit the
-/// symbology is refused before the job is built.
-bool symbologyAccepts(BarcodeSymbology symbology, String code) {
-  switch (symbology) {
-    case BarcodeSymbology.code128:
-      return true;
-    case BarcodeSymbology.ean13:
-      return RegExp(r'^\d{12,13}$').hasMatch(code);
-    case BarcodeSymbology.code39:
-      return RegExp(r'^[0-9A-Z\-\. \$/+%]+$').hasMatch(code);
-  }
+  final fit = fitBarcode(code,
+      room: barRoom(label),
+      quiet: quietZone,
+      minModule: narrow,
+      asked: symbology);
+  return fit != null;
 }
 
 /// Where the bar starts so that it sits in the middle of the label, at a label

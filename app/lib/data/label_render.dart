@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:barcode/barcode.dart' as bc;
 
+import 'barcode_fit.dart';
 import 'label_bitmap.dart';
 import 'label_template.dart';
 
@@ -63,7 +64,8 @@ Future<LabelBitmap> renderLabel(
     if (!field.visible) continue;
     if (field.kind == LabelFieldKind.barcode) {
       final band = field.height.toDouble();
-      final code = values.forField(field);
+      final code =
+          values.barPayload(field, room: (dotsWide - margin * 2).round());
       // The bar goes on the label whatever the lines above it did: a run of
       // labels where the last one came out without its bar is worse than one
       // line losing a letter.
@@ -177,14 +179,26 @@ void _drawBars(Canvas canvas, String code, LabelField field, double margin,
     double top, int dotsWide, double band) {
   final width = dotsWide - margin * 2;
   if (width <= 0 || band <= 0) return;
-  final type = switch (field.symbology) {
+  // The same choice the printer is given: EAN-13 for a real 13-digit code,
+  // Code 128 otherwise, so the preview shows the bar that will be printed.
+  final fit = fitBarcode(code,
+      room: width.round(),
+      quiet: field.quietZone,
+      asked: field.symbology,
+      allowEan: field.encode != BarcodeEncode.composite);
+  if (fit == null) return;
+  final type = switch (fit.symbology) {
     BarcodeSymbology.code128 => bc.Barcode.code128(),
     BarcodeSymbology.ean13 => bc.Barcode.ean13(),
     BarcodeSymbology.code39 => bc.Barcode.code39(),
   };
+  // Drawn at the width it will really print at, not stretched across the band:
+  // the picture must show a bar that leaves white either side of it.
+  final drawn = fit.dots.toDouble();
+  final left = margin + ((width - drawn) / 2).clamp(0.0, width);
   final Iterable<bc.BarcodeElement> bars;
   try {
-    bars = type.make(code, width: width, height: band);
+    bars = type.make(fit.value, width: drawn, height: band);
   } catch (_) {
     return;
   }
@@ -192,7 +206,7 @@ void _drawBars(Canvas canvas, String code, LabelField field, double margin,
   for (final element in bars) {
     if (element is! bc.BarcodeBar || !element.black) continue;
     canvas.drawRect(
-      Rect.fromLTWH(margin + element.left, top + element.top,
+      Rect.fromLTWH(left + element.left, top + element.top,
           element.width <= 0 ? 1 : element.width, element.height),
       ink,
     );

@@ -87,7 +87,11 @@ class LabelPrinter {
         .firstOrNull;
     final job = labelJob(
       label: label,
-      code: bar == null ? item.itemCode : values.forField(bar),
+      // The bar carries what it can fit on the paper: the composite payload
+      // keeps its expiry only where there is room for it.
+      code: bar == null
+          ? item.itemCode
+          : values.barPayload(bar, room: label.barcodeWidth),
       template: chosen,
     );
     final result = await _deliver(device, job);

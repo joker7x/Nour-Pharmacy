@@ -91,11 +91,13 @@ void main() {
         code: 'ABC123');
     expect(c39, contains('"39"'));
 
-    // A code that is not an EAN is refused rather than printed unreadable.
+    // A code that is not an EAN cannot be an EAN13, so it goes out as a
+    // Code 128 rather than as a bar no scanner can read.
     final notEan = await jobOf(
         withBar(symbology: BarcodeSymbology.ean13),
         code: 'I1');
-    expect(notEan.contains('BARCODE'), isFalse);
+    expect(notEan, contains('"128"'));
+    expect(notEan, isNot(contains('"EAN13"')));
     final notC39 = await jobOf(
         withBar(symbology: BarcodeSymbology.code39),
         code: 'abc-1');
@@ -115,7 +117,7 @@ void main() {
     // does not, and no bar is printed at all.
     final narrow = await jobOf(withBar(quietZone: 10));
     expect(narrow.contains('BARCODE'), isTrue);
-    final wide = await jobOf(withBar(quietZone: 40));
+    final wide = await jobOf(withBar(quietZone: 60));
     expect(wide.contains('BARCODE'), isFalse);
   });
 

@@ -576,6 +576,7 @@ class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
                           switch (encode) {
                             BarcodeEncode.itemBarcode => 'باركود الصنف',
                             BarcodeEncode.itemCode => 'كود الصنف',
+                            BarcodeEncode.composite => 'الكل في البار',
                             BarcodeEncode.price => 'السعر',
                             BarcodeEncode.name => 'الاسم',
                             BarcodeEncode.custom => 'من عندك',
@@ -584,6 +585,8 @@ class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
                           () => _setField(index, field.copyWith(encode: encode)),
                         ),
                     ]),
+                    if (field.encode == BarcodeEncode.composite)
+                      _compositeNote(palette, field),
                     if (field.encode == BarcodeEncode.custom)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
@@ -973,6 +976,58 @@ class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
   }
 
   /// A row of choices, one on: the same chip he already knows from the filter.
+  /// What the composite bar really carries on the paper in front of him, and
+  /// what to do when it carries nothing: he should not have to guess why a bar
+  /// is missing from a label.
+  Widget _compositeNote(Palette palette, LabelField field) {
+    final room = (_template.widthMm * 8).round() -
+        LabelTemplate.marginFor(_template.widthMm) * 2;
+    final full = _values.forField(field);
+    final carried = _values.barPayload(field, room: room);
+    final String note;
+    final bool bad;
+    if (carried.isEmpty) {
+      bad = true;
+      note = full.isEmpty
+          ? 'البار ده محتاج كود أرقام وسعر. الكود اللي على اللازقة مش أرقام، '
+              'فالبار مش هيتطبع — سيب «باركود الصنف».'
+          : 'الكود والسعر والصلاحية مش داخلين في ${_template.widthMm} مم '
+              'على بعض. سيب «كود الصنف» بدل «الكل في البار» عشان البار يطلع.';
+    } else if (carried != full) {
+      bad = false;
+      note = 'البار شايل الكود والسعر بس: مفيش مكان للصلاحية على المقاس ده. '
+          'أول رقم في البار بيقول للكاسة: 1 يعني كود وسعر وصلاحية، 2 يعني كود وسعر.';
+    } else {
+      bad = false;
+      note = 'البار شايل الكل — الكود والسعر والصلاحية — وأول رقم 1 بيقول '
+          'للكاسة إيه اللي جاي.';
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (carried.isNotEmpty)
+            Text('اللي البار بيشيله: $carried',
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: palette.ink)),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(note,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                    fontSize: 11,
+                    color: bad ? palette.onHot : palette.muted,
+                    height: 1.4)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _chipsRow(
       Palette palette, String title, List<(String, bool, VoidCallback)> chips) {
     return Padding(

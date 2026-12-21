@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'barcode_fit.dart';
+
 /// One line on the label: what it is, how big, where it sits, and whether it
 /// prints at all. He asked for full control over the label, so the label is
 /// this list rather than a fixed drawing.
@@ -9,7 +11,7 @@ enum LabelAlign { start, center, end }
 
 /// What the bar carries, and which way it is drawn. He asked for radical
 /// control over the barcode, so it is not one fixed thing any more.
-enum BarcodeEncode { itemBarcode, itemCode, price, name, custom }
+enum BarcodeEncode { itemBarcode, itemCode, composite, price, name, custom }
 
 enum BarcodeSymbology { code128, ean13, code39 }
 
@@ -379,6 +381,34 @@ class LabelValues {
   final String expiry;
   final String batch;
 
+  /// What the bar will actually carry in [room] dots. The composite bar keeps
+  /// its expiry only when the paper has room for it: the first digit of the
+  /// payload says which of the two shapes it is, so the till always parses it.
+  String barPayload(LabelField field, {required int room}) {
+    final full = forField(field);
+    if (full.isEmpty || field.kind != LabelFieldKind.barcode) return full;
+    if (field.encode != BarcodeEncode.composite) return full;
+    if (fitBarcode(full,
+            room: room, quiet: field.quietZone, allowEan: false) !=
+        null) {
+      return full;
+    }
+    final short = compositePayload(code: code, price: price, withExpiry: false);
+    final other = compositePayload(
+        code: barcode.isEmpty ? code : barcode,
+        price: price,
+        withExpiry: false);
+    for (final candidate in [short, other]) {
+      if (candidate == null) continue;
+      if (fitBarcode(candidate,
+              room: room, quiet: field.quietZone, allowEan: false) !=
+          null) {
+        return candidate;
+      }
+    }
+    return '';
+  }
+
   String forField(LabelField field) => switch (field.kind) {
         LabelFieldKind.pharmacy => pharmacy,
         LabelFieldKind.itemName => itemName,
@@ -386,6 +416,15 @@ class LabelValues {
         LabelFieldKind.barcode => switch (field.encode) {
             BarcodeEncode.itemBarcode => barcode.isEmpty ? code : barcode,
             BarcodeEncode.itemCode => code,
+            // Everything on the label in one bar: the code, the price and the
+            // expiry, in a fixed order the till can read back.
+            BarcodeEncode.composite => compositePayload(
+                  code: barcode.isEmpty ? code : barcode,
+                  price: price,
+                  expiry: expiry,
+                ) ??
+                compositePayload(code: code, price: price, expiry: expiry) ??
+                '',
             // The bar carries the number; the currency is Arabic and no bar
             // can hold it.
             BarcodeEncode.price => price.replaceAll(RegExp(r"[^0-9.]"), ""),
