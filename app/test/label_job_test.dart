@@ -170,4 +170,48 @@ void main() {
       expect(png.length, greaterThan(500));
     }
   });
+
+  test('the printer is sent one picture and nothing to interpret', () async {
+    // The label software he was shown rasterizes the sticker in the browser
+    // and the driver prints the image. The app does the same: the bars are
+    // drawn into the bitmap, and no BARCODE command goes on the wire.
+    final template = const LabelTemplate(name: 't').autoFitLayout();
+    final label = await renderLabel(
+        template,
+        const LabelValues(
+          pharmacy: 'صيدلية النور',
+          itemName: 'ABIMOL 500MG 20TAB',
+          price: '87.50 جم',
+          code: '6224000437435',
+          barcode: '6224000437435',
+        ),
+        drawBars: true);
+    final job = labelJob(
+        label: label,
+        code: '6224000437435',
+        template: template,
+        barsInBitmap: true);
+    final ascii = latin1.decode(job.where((b) => b < 128).toList());
+    expect(ascii, isNot(contains('BARCODE')));
+    expect(ascii, isNot(contains('TEXT')));
+    expect(ascii, contains('CLS\r\n'));
+    expect(ascii, contains('BITMAP 0,0,38,200,0,'));
+    expect(ascii, contains('PRINT 1,1\r\n'));
+
+    // The bars are in the picture: the band is not blank.
+    var ink = 0;
+    for (var y = label.barcodeTop;
+        y < label.barcodeTop + label.barcodeHeight;
+        y++) {
+      for (var x = label.barcodeLeft;
+          x < label.barcodeLeft + label.barcodeWidth;
+          x++) {
+        if (label.rows[y * label.rowBytes + (x >> 3)] & (0x80 >> (x & 7)) !=
+            0) {
+          ink++;
+        }
+      }
+    }
+    expect(ink, greaterThan(1000), reason: 'the bars are drawn in the bitmap');
+  });
 }

@@ -79,9 +79,13 @@ class LabelPrinter {
       barcode: item.barcodes.isEmpty ? '' : item.barcodes.first,
       expiry: _expiry(item.expiryDate),
     );
-    final label = await renderLabel(chosen, values);
-    // The bar the printer draws carries what he told the bar to carry: the
-    // box's own barcode when it has one, not the app's internal code.
+    // The whole sticker is drawn here, bars included, and the printer is sent
+    // nothing but the picture: the same model as the label software he was
+    // shown, where the browser rasterized the sticker and the driver printed
+    // the image. Nothing printer-side draws a bar.
+    final label = await renderLabel(chosen, values, drawBars: true);
+    // The bar the sticker carries is the one he told it to carry: the box's
+    // own barcode when it has one, not the app's internal code.
     final bar = chosen.fields
         .where((field) => field.kind == LabelFieldKind.barcode && field.visible)
         .firstOrNull;
@@ -95,6 +99,7 @@ class LabelPrinter {
       code: choice.value,
       template: chosen,
       allowEan: choice.allowEan,
+      barsInBitmap: true,
     );
     final result = await _deliver(device, job);
     if (result.ok) await store.setAppSetting(_remembered, device.key);

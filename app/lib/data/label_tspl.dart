@@ -48,6 +48,10 @@ Uint8List labelJob({
   required LabelTemplate template,
   int quietZone = kLabelQuietDots,
   bool allowEan = true,
+  /// True when the bars are already drawn in [label]: then the printer is sent
+  /// nothing but the picture, exactly as a browser prints a sticker. No
+  /// BARCODE, no TEXT, nothing for the printer to interpret.
+  bool barsInBitmap = false,
 }) {
   // The same fitted layout the bitmap was drawn from, so the bar the printer
   // draws lands in the band the bitmap left for it.
@@ -79,7 +83,7 @@ Uint8List labelJob({
           // an EAN by accident: it is a payload, not a box code, so it stays
           // a Code 128.
           allowEan: allowEan);
-  if (field != null && fit != null) {
+  if (field != null && fit != null && !barsInBitmap) {
     final bar = barPlacement(label, fit.value,
         narrow: fit.module,
         quietZone: field.quietZone,
