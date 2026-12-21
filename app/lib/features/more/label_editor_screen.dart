@@ -332,17 +332,22 @@ class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
   }
 
   int get _dotsWide =>
-      (_deviceRotation % 180 != 0 ? _template.heightMm : _template.widthMm) * 8;
+      ((_deviceRotation % 180 != 0 ? _template.heightMm : _template.widthMm) * 8)
+          .round();
   int get _dotsHigh =>
-      (_deviceRotation % 180 != 0 ? _template.widthMm : _template.heightMm) * 8;
+      ((_deviceRotation % 180 != 0 ? _template.widthMm : _template.heightMm) * 8)
+          .round();
 
   // ------------------------------------------------------------------ paper
 
   Widget _paperSection(Palette palette) {
-    const presets = [
+    const presets = <(int, double, String)>[
       (38, 25, '38 × 25'),
       (40, 25, '40 × 25'),
       (50, 30, '50 × 30'),
+      // His own roll, from the label software he set up by hand: a 41 × 28 mm
+      // page carrying two 38 × 12.5 mm labels with no gaps.
+      (38, 12.5, '38 × 12.5 (رول ركنززن)'),
     ];
     final onPreset = presets.any((p) =>
         _template.widthMm == p.$1 && _template.heightMm == p.$2);
@@ -353,7 +358,7 @@ class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
             preset.$3,
             _template.widthMm == preset.$1 && _template.heightMm == preset.$2,
             () => _set(_template.copyWith(
-                widthMm: preset.$1, heightMm: preset.$2)),
+                widthMm: preset.$1, heightMm: preset.$2, gapMm: 0)),
           ),
         (
           'مقاس من عندك',

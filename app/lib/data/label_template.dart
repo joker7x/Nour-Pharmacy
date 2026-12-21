@@ -134,7 +134,9 @@ class LabelTemplate {
 
   final String name;
   final int widthMm;
-  final int heightMm;
+  /// The label's height in millimetres. A roll can be 12.5 mm to the label,
+  /// so this is not a whole number.
+  final double heightMm;
   final int gapMm;
   final int copies;
 
@@ -186,13 +188,27 @@ class LabelTemplate {
   }
 
   /// The share of the paper the bar gets when the label lays itself out.
-  static int barcodeBandFor(int widthMm, int heightMm) {
+  static int barcodeBandFor(int widthMm, double heightMm) {
     final usable = heightMm * 8 - marginFor(widthMm) * 2;
     final band = (usable * 0.34).round();
     if (band < 24) return 24;
     final most = (usable * 0.55).round();
     return band > most ? most : band;
   }
+
+  /// His own roll, from the label software he set up by hand: a 41 × 28 mm
+  /// page carrying two 38 × 12.5 mm labels, no gaps.
+  static const LabelTemplate ringzRoll = LabelTemplate(
+    name: 'رول ركنززن 38 × 12.5',
+    widthMm: 38,
+    heightMm: 12.5,
+    gapMm: 0,
+  );
+
+  /// Below this height there is no room for five lines and a bar: the bar, the
+  /// price and the item name stay, and the pharmacy's own name, the expiry and
+  /// the batch give way.
+  static const double shortLabelMm = 18;
 
   /// The label laid out on the paper he picked: every line's type size and the
   /// bar's height come from the width and height alone, the lines add up to the
@@ -202,13 +218,27 @@ class LabelTemplate {
   /// by hand prints exactly as he tuned it.
   LabelTemplate autoFitLayout() {
     if (!autoFit) return this;
-    final visible = fields.where((field) => field.visible).toList();
+    // A short roll: only what he must read at the counter fits.
+    final short = heightMm < shortLabelMm;
+    bool fits(LabelField field) => switch (field.kind) {
+          LabelFieldKind.pharmacy ||
+          LabelFieldKind.expiry ||
+          LabelFieldKind.batch =>
+            !short,
+          _ => true,
+        };
+    final visible =
+        fields.where((field) => field.visible && fits(field)).toList();
     if (visible.isEmpty) return this;
 
     final margin = marginFor(widthMm);
     final usable = heightMm * 8 - margin * 2;
     final hasBar = visible.any((field) => field.kind == LabelFieldKind.barcode);
-    final band = hasBar ? barcodeBandFor(widthMm, heightMm) : 0;
+    // On a short roll the bar takes the room: a bar a scanner can read is
+    // worth more than a bigger item name.
+    final band = hasBar
+        ? (short ? (usable * 0.5).round() : barcodeBandFor(widthMm, heightMm))
+        : 0;
     final textFields =
         visible.where((field) => field.kind != LabelFieldKind.barcode).toList();
     // The renderer leaves one dot between two lines; the type sizes are worked
@@ -228,8 +258,8 @@ class LabelTemplate {
         0, (sum, field) => sum + weightOf(field.kind));
     final fitted = <LabelField>[];
     for (final field in fields) {
-      if (!field.visible) {
-        fitted.add(field);
+      if (!field.visible || !fits(field)) {
+        fitted.add(field.copyWith(visible: false));
         continue;
       }
       if (field.kind == LabelFieldKind.barcode) {
@@ -255,7 +285,7 @@ class LabelTemplate {
   LabelTemplate copyWith({
     String? name,
     int? widthMm,
-    int? heightMm,
+    double? heightMm,
     int? gapMm,
     int? copies,
     int? density,
@@ -296,7 +326,7 @@ class LabelTemplate {
   static LabelTemplate fromJson(Map<String, dynamic> json) => LabelTemplate(
         name: (json['name'] as String?) ?? 'ليبل صنف',
         widthMm: (json['widthMm'] as num?)?.toInt() ?? 38,
-        heightMm: (json['heightMm'] as num?)?.toInt() ?? 25,
+        heightMm: (json['heightMm'] as num?)?.toDouble() ?? 25,
         gapMm: (json['gapMm'] as num?)?.toInt() ?? 2,
         copies: (json['copies'] as num?)?.toInt() ?? 1,
         density: (json['density'] as num?)?.toInt() ?? 8,

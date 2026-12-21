@@ -31,7 +31,7 @@ Future<LabelBitmap> renderLabel(
   // printer's bytes all come through here, so all three are the same label.
   template = template.autoFitLayout();
   final dotsWide = template.widthMm * 8;
-  final dotsHigh = template.heightMm * 8;
+  final dotsHigh = (template.heightMm * 8).round();
   final turn = ((template.rotation % 360) + 360) % 360;
   final sideways = turn == 90 || turn == 270;
   final outW = sideways ? dotsHigh : dotsWide;
