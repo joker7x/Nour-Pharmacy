@@ -197,34 +197,46 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
       .firstOrNull;
   final showCode = band == null ? false : band.showText;
 
-  // Three bands, top to bottom: the name, the bar, the code under it.
+  // Three bands, top to bottom: the name, the bar, the code under it. The
+  // name is what he reads across the counter, so it gets its third of the
+  // sticker and the bar takes what is left.
   final codeHigh = showCode ? (dotsHigh * 0.15).roundToDouble() : 0.0;
-  final nameHigh = (dotsHigh * 0.22).roundToDouble();
-  final barHigh = dotsHigh - margin * 2 - nameHigh - codeHigh - 2;
+  final nameHigh = (dotsHigh * 0.30).roundToDouble();
+  // The sticker's own edge is the margin on a roll this short: the white round
+  // the drawing comes from the paper, not from a gap drawn into it.
+  final vMargin = 4.0;
+  final barHigh = dotsHigh - vMargin * 2 - nameHigh - codeHigh - 2;
 
   void line(String text, double fontSize, double top) {
     if (text.isEmpty) return;
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-            fontFamily: 'IBM Plex Sans Arabic',
-            fontSize: fontSize,
-            height: 1.1,
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF000000)),
-      ),
-      textDirection: TextDirection.rtl,
-      textAlign: TextAlign.center,
-      maxLines: 1,
-      ellipsis: '…',
-    )..layout(maxWidth: wide);
+    TextPainter make(double size) => TextPainter(
+          text: TextSpan(
+            text: text,
+            style: TextStyle(
+                fontFamily: 'IBM Plex Sans Arabic',
+                fontSize: size,
+                height: 1.1,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF000000)),
+          ),
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+        )..layout();
+    // The line is set as big as its band allows and then narrowed to the
+    // sticker: a name cut off with dots is worse than a name a size smaller.
+    // It is measured unwrapped first, so a long name is not mistaken for the
+    // width of its first word.
+    var painter = make(fontSize);
+    if (painter.width > wide && painter.width > 0) {
+      painter = make(fontSize * wide / painter.width);
+    }
     painter.paint(canvas, Offset(margin + (wide - painter.width) / 2, top));
   }
 
-  line(values.itemName, nameHigh / 1.1, margin);
+  line(values.itemName, nameHigh / 1.1, vMargin);
 
-  final barTop = margin + nameHigh + 1;
+  final barTop = vMargin + nameHigh + 1;
   final field = band ?? const LabelField(kind: LabelFieldKind.barcode);
   // The bar gets the paper, not the text margin: on a 38 mm sticker the code
   // runs almost edge to edge, the way the sticker in his hand does.
