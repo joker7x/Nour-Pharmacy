@@ -55,7 +55,7 @@ row, 7600 bytes of bitmap.
 ```
 SIZE 38 mm, 25 mm
 GAP 2 mm, 0 mm
-DIRECTION 1
+DIRECTION 0
 CLS
 BITMAP 0,0,38,200,0,<7600 bytes of packed dots>
 BARCODE 95,72,"128",46,1,0,2,2,"I1"
@@ -70,16 +70,26 @@ PRINT 1,1
   with `barcodeModules(code) * narrow`: Code 128 is `11 * (data + 2) + 13`
   modules, digits pair up (code set C). `I1` → 57 modules → 114 dots → x 95.
 - `PRINT copies,1`.
+- The bitmap bytes on the wire are the **complement** of the rows held in
+  memory: TSPL prints a 0 bit. `tsplBits` does that in one place and
+  `test/label_job_test.dart` checks every byte of it.
+- The write is chunked at 4 KB with the count of bytes that actually left, so a
+  half-sent label is reported as `write_partial`, not as success.
 - His test label: صيدلية النور / مبيعات غير مكودة / barcode I1 / 1.00 جم.
 
 ## What is not proven — do these first on the real printer
 
 1. **Nothing has printed.** No APK with this in it has been built or run.
-2. **Orientation.** `DIRECTION 1` is carried over from the earlier test job and
-   is unverified. If the label comes out upside down, it is `DIRECTION 0`.
-3. **Ink polarity.** The bitmap uses 1 = ink, MSB first (the usual TSC
-   convention). If a label comes out as a black block, invert the bits in
-   `label_bitmap.dart` (`ink ? 0 : 1`).
+2. **Orientation.** Now `DIRECTION 0`: the buffer prints the way it is drawn.
+   `DIRECTION 1` turns the label a half turn, so an upside-down label means
+   switching that one number back.
+3. **Ink polarity — settled from the manual, not from the printer.** In TSPL a
+   **0 bit prints and a 1 bit leaves the paper white** (TSC TSPL/TSPL2
+   programming manual, BITMAP example: rows of `00` are the solid black bar).
+   The rows kept in `label_bitmap.dart` use the opposite convention so they can
+   be drawn and looked at, and `labelJob` complements every byte on the way out
+   (`tsplBits`). Getting this wrong prints a solid black box, which is what the
+   0.7.2 build sent to him would have done.
 4. **Status bits** (`printerStatusMessage`): 0x01 lid, 0x04 out of paper, 0x02
    jam. Xprinter's mapping may differ; print the raw byte once and correct it.
 5. **Vendor/product of his XP-233B** is whatever `list` reports — nothing is

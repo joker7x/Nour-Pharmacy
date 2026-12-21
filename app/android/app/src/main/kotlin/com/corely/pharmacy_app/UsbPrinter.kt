@@ -283,18 +283,32 @@ class UsbPrinter(private val activity: MainActivity, private val channel: Method
                 fail(result, "claim_failed", "الجهاز مش راضي يتسلم للكتابة.")
                 return
             }
-            val written = connection.bulkTransfer(endpoint, payload, payload.size, 8000)
-            if (written < 0) {
-                fail(
-                    result,
-                    "write_failed",
-                    "الطابعة ماردتش. اتأكد إن الكابل بيوصّل بيانات مش شحن بس، وإن الطابعة مولعة.",
-                )
-                return
+            // One job can be more than the driver will take in a single call:
+            // write it in chunks and count what actually left, so a partial
+            // write is a reported number and not a label that half prints.
+            var sent = 0
+            val chunk = 4096
+            while (sent < payload.size) {
+                val size = minOf(chunk, payload.size - sent)
+                val piece = payload.copyOfRange(sent, sent + size)
+                val wrote = connection.bulkTransfer(endpoint, piece, size, 8000)
+                if (wrote <= 0) {
+                    fail(
+                        result,
+                        if (sent == 0) "write_failed" else "write_partial",
+                        if (sent == 0) {
+                            "الطابعة ماردتش. اتأكد إن الكابل بيوصّل بيانات مش شحن بس، وإن الطابعة مولعة."
+                        } else {
+                            "الطابعة استلمت جزء من الليبل بس. اتأكد إن الكابل ثابت وجرّب تاني."
+                        },
+                    )
+                    return
+                }
+                sent += wrote
             }
             result.success(
                 mapOf(
-                    "written" to written,
+                    "written" to sent,
                     "endpoint" to endpoint.address,
                     "device" to device.deviceName,
                 ),

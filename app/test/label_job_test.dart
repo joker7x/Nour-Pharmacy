@@ -63,7 +63,7 @@ void main() {
 
     expect(ascii, contains('SIZE 38 mm, 25 mm\r\n'));
     expect(ascii, contains('GAP 2 mm, 0 mm\r\n'));
-    expect(ascii, contains('DIRECTION 1\r\n'));
+    expect(ascii, contains('DIRECTION 0\r\n'));
     expect(ascii, contains('CLS\r\n'));
     expect(ascii, contains('BITMAP 0,0,38,200,0,'));
     expect(ascii, contains('BARCODE 95,72,"128",46,1,0,2,2,"I1"\r\n'));
@@ -74,9 +74,15 @@ void main() {
 
     // The bitmap sits between its command and the bar command, untouched.
     final head = utf8.encode('SIZE 38 mm, 25 mm\r\nGAP 2 mm, 0 mm\r\n'
-        'DIRECTION 1\r\nCLS\r\nBITMAP 0,0,38,200,0,');
+        'DIRECTION 0\r\nCLS\r\nBITMAP 0,0,38,200,0,');
     expect(job.sublist(0, head.length), head);
-    expect(job.sublist(head.length, head.length + 7600), dots);
+    // TSPL prints a 0 bit and leaves a 1 bit white, so the bytes on the wire
+    // are the complement of the label as it is drawn here.
+    final wire = job.sublist(head.length, head.length + 7600);
+    expect(wire, isNot(dots));
+    for (var i = 0; i < 7600; i++) {
+      expect(wire[i] ^ 0xFF, dots[i], reason: 'byte $i is inverted');
+    }
 
     // ignore: avoid_print
     print('HEAD ${hex(job.sublist(0, head.length))}');
