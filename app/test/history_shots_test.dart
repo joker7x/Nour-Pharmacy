@@ -97,6 +97,15 @@ void main() {
         await PharmaFlyImporter(store: store, items: const []).run(chunks());
     expect(result.tickets, 49250);
 
+    // The screen as he opens it: no filter at all, his whole history.
+    await mount(tester, const InvoicesScreen());
+    expect(find.textContaining('49,250'), findsOneWidget,
+        reason: 'the header counts every invoice he imported');
+    expect(find.textContaining('6,120,524.90'), findsOneWidget);
+    expect(find.textContaining('فاتورة رقم'), findsWidgets);
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('screens/history-invoices-all.png'));
+
     final filter = InvoiceFilter(
       period: InvoicePeriod.custom,
       from: DateTime(2026, 11, 16),

@@ -153,7 +153,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                              '${_summary.count} ${invoicesWord(_summary.count)} · ${total.grouped}',
+                              '${groupDigits(_summary.count)} ${invoicesWord(_summary.count)} · ${total.grouped}',
                               style: TextStyle(
                                   fontSize: 12, color: palette.muted)),
                           Text('الفواتير والأرشيف',
