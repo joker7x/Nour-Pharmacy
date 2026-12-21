@@ -294,11 +294,13 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   @override
-  Future<int> insertVendors(List<Vendor> vendors) async {
+  Future<int> insertVendors(List<Vendor> vendors, {Set<String>? known}) async {
     if (vendors.isEmpty) return 0;
-    final existing = await db.select(db.vendors).get();
-    final known = {for (final row in existing) row.id};
-    final fresh = vendors.where((v) => !known.contains(v.id)).toList();
+    final ids = known ?? await knownVendorIds();
+    final fresh = <Vendor>[];
+    for (final vendor in vendors) {
+      if (ids.add('${vendor.id}')) fresh.add(vendor);
+    }
     await db.transaction(() async {
       await db.batch((batch) {
         for (final vendor in fresh) {
@@ -311,11 +313,14 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   @override
-  Future<int> insertTickets(List<PosTicket> tickets) async {
+  Future<int> insertTickets(List<PosTicket> tickets,
+      {Set<String>? known}) async {
     if (tickets.isEmpty) return 0;
-    final existing = await db.select(db.posTickets).get();
-    final known = {for (final row in existing) row.id};
-    final fresh = tickets.where((t) => !known.contains(t.id)).toList();
+    final ids = known ?? await knownTicketIds();
+    final fresh = <PosTicket>[];
+    for (final ticket in tickets) {
+      if (ids.add(ticket.id)) fresh.add(ticket);
+    }
     await db.transaction(() async {
       await db.batch((batch) {
         for (final ticket in fresh) {
@@ -328,11 +333,14 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   @override
-  Future<int> insertPurchases(List<PurchaseInvoice> purchases) async {
+  Future<int> insertPurchases(List<PurchaseInvoice> purchases,
+      {Set<String>? known}) async {
     if (purchases.isEmpty) return 0;
-    final existing = await db.select(db.purchaseInvoices).get();
-    final known = {for (final row in existing) row.id};
-    final fresh = purchases.where((p) => !known.contains(p.id)).toList();
+    final ids = known ?? await knownPurchaseIds();
+    final fresh = <PurchaseInvoice>[];
+    for (final invoice in purchases) {
+      if (ids.add(invoice.id)) fresh.add(invoice);
+    }
     await db.transaction(() async {
       await db.batch((batch) {
         for (final invoice in fresh) {
@@ -372,6 +380,52 @@ class DriftPharmacyStore implements PharmacyStore {
       salesCashTotal: Money(salesRow.read(sales) ?? 0),
       purchaseTotal: Money(purchaseRow.read(purchaseSum) ?? 0),
     );
+  }
+
+  @override
+  Future<Set<String>> knownTicketIds() async {
+    final query = db.selectOnly(db.posTickets)
+      ..addColumns([db.posTickets.id]);
+    return {
+      for (final row in await query.get()) row.read(db.posTickets.id)!
+    };
+  }
+
+  @override
+  Future<Set<String>> knownPurchaseIds() async {
+    final query = db.selectOnly(db.purchaseInvoices)
+      ..addColumns([db.purchaseInvoices.id]);
+    return {
+      for (final row in await query.get())
+        row.read(db.purchaseInvoices.id)!
+    };
+  }
+
+  @override
+  Future<Set<String>> knownVendorIds() async {
+    final query = db.selectOnly(db.vendors)..addColumns([db.vendors.id]);
+    return {
+      for (final row in await query.get()) '${row.read(db.vendors.id)!}'
+    };
+  }
+
+  @override
+  Future<T> inTransaction<T>(Future<T> Function() body) =>
+      db.transaction(() => body());
+
+  @override
+  Future<void> setBulkIndexes(bool on) async {
+    final name = RegExp(r'INDEX IF NOT EXISTS (\w+)');
+    for (final sql in PharmacyDatabase.lookupIndexes) {
+      if (on) {
+        await db.customStatement(sql);
+      } else {
+        final match = name.firstMatch(sql);
+        if (match == null) continue;
+        await db.customStatement(
+            'DROP INDEX IF EXISTS ${match.group(1)}');
+      }
+    }
   }
 
   // ---------------------------------------------------------------- tickets

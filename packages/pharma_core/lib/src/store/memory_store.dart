@@ -162,7 +162,8 @@ class MemoryPharmacyStore implements PharmacyStore {
   Future<List<Vendor>> vendors() async => _vendors.values.toList();
 
   @override
-  Future<int> insertVendors(List<Vendor> vendors) async {
+  Future<int> insertVendors(List<Vendor> vendors,
+      {Set<String>? known}) async {
     var skipped = 0;
     for (final vendor in vendors) {
       if (_vendors.containsKey(vendor.id)) {
@@ -175,7 +176,8 @@ class MemoryPharmacyStore implements PharmacyStore {
   }
 
   @override
-  Future<int> insertTickets(List<PosTicket> tickets) async {
+  Future<int> insertTickets(List<PosTicket> tickets,
+      {Set<String>? known}) async {
     var skipped = 0;
     for (final ticket in tickets) {
       if (_tickets.containsKey(ticket.id)) {
@@ -188,7 +190,8 @@ class MemoryPharmacyStore implements PharmacyStore {
   }
 
   @override
-  Future<int> insertPurchases(List<PurchaseInvoice> purchases) async {
+  Future<int> insertPurchases(List<PurchaseInvoice> purchases,
+      {Set<String>? known}) async {
     var skipped = 0;
     for (final invoice in purchases) {
       if (_purchases.containsKey(invoice.id)) {
@@ -199,6 +202,22 @@ class MemoryPharmacyStore implements PharmacyStore {
     }
     return skipped;
   }
+
+  @override
+  Future<Set<String>> knownTicketIds() async => _tickets.keys.toSet();
+
+  @override
+  Future<Set<String>> knownPurchaseIds() async => _purchases.keys.toSet();
+
+  @override
+  Future<Set<String>> knownVendorIds() async =>
+      {for (final id in _vendors.keys) '$id'};
+
+  @override
+  Future<T> inTransaction<T>(Future<T> Function() body) => body();
+
+  @override
+  Future<void> setBulkIndexes(bool on) async {}
 
   @override
   Future<ImportTotals> importTotals() async {

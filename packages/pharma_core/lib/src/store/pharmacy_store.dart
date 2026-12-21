@@ -61,19 +61,34 @@ abstract class PharmacyStore {
 
   /// Writes a shelf of suppliers in one go, and reports how many were already
   /// there. Used by the history import, which must be safe to run twice.
-  Future<int> insertVendors(List<Vendor> vendors);
+  Future<int> insertVendors(List<Vendor> vendors, {Set<String>? known});
 
   /// Writes whole tickets in one go, ignoring the ones already stored, and
   /// reports how many were skipped.
-  Future<int> insertTickets(List<PosTicket> tickets);
+  /// [known] is the set of ids already in the table, when the caller has it:
+  /// the import reads it once instead of once per batch.
+  Future<int> insertTickets(List<PosTicket> tickets, {Set<String>? known});
 
   /// Writes whole supplier invoices in one go, ignoring the ones already
   /// stored, and reports how many were skipped.
-  Future<int> insertPurchases(List<PurchaseInvoice> purchases);
+  Future<int> insertPurchases(List<PurchaseInvoice> purchases,
+      {Set<String>? known});
 
   /// The counts and the two sums the import is checked against, read from the
   /// tables themselves.
   Future<ImportTotals> importTotals();
+
+  /// Every id already in the table, once, for a bulk load.
+  Future<Set<String>> knownTicketIds();
+  Future<Set<String>> knownPurchaseIds();
+  Future<Set<String>> knownVendorIds();
+
+  /// One transaction around the whole load, so the file is written once.
+  Future<T> inTransaction<T>(Future<T> Function() body);
+
+  /// The lookup indexes off while a bulk load runs, back on after it: writing
+  /// 49,250 rows with six indexes live is the slowest way to do it.
+  Future<void> setBulkIndexes(bool on);
 
   Future<int> nextTicketNumber(String date);
   Future<bool> insertTicketIfAbsent(PosTicket ticket);

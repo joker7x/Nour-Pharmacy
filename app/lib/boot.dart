@@ -1,37 +1,89 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'data/history_import.dart';
 import 'data/providers.dart';
+import 'data/store_factory.dart';
 import 'theme/tokens.dart';
 
 /// The one thing that happens before the counter opens: his old invoices are
 /// brought in from the PharmaFly export. It is done once, in batches, behind a
 /// screen that shows the real count — not a spinner, and not a frozen app.
-class Boot extends ConsumerStatefulWidget {
+class Boot extends StatefulWidget {
   const Boot({super.key});
 
   @override
-  ConsumerState<Boot> createState() => _BootState();
+  State<Boot> createState() => _BootState();
 }
 
-class _BootState extends ConsumerState<Boot> {
+class _BootState extends State<Boot> {
   bool _ready = false;
   String? _error;
   int _tickets = 0;
   int _purchases = 0;
   int _vendors = 0;
+  List<Override>? _overrides;
+  bool _slow = false;
+  Timer? _watchdog;
 
   @override
   void initState() {
     super.initState();
-    _run();
+    _open();
   }
 
-  Future<void> _run() async {
+  @override
+  void dispose() {
+    _watchdog?.cancel();
+    super.dispose();
+  }
+
+  /// If the phone has not opened its own file in ten seconds, say so: a screen
+  /// that waits forever is the thing he cannot report.
+  void _armWatchdog() {
+    _watchdog?.cancel();
+    _slow = false;
+    _watchdog = Timer(const Duration(seconds: 10), () {
+      if (!mounted || _ready) return;
+      setState(() => _slow = true);
+    });
+  }
+
+  /// Nothing waits in front of the first frame: the window opens on this
+  /// screen, and the storage is opened here where a failure has somewhere to
+  /// be shown. A white screen tells him nothing and he cannot report it.
+  Future<void> _open() async {
+    setState(() {
+      _error = null;
+      _ready = false;
+    });
+    _armWatchdog();
     try {
-      final store = ref.read(storeProvider);
+      List<Override> overrides;
+      try {
+        overrides = await openStore();
+      } catch (_) {
+        // A file left locked by the last process is the common one: one more
+        // try after a breath, then say what happened.
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        overrides = await openStore();
+      }
+      if (!mounted) return;
+      setState(() => _overrides = overrides);
+      await _import(overrides);
+    } catch (error, stack) {
+      if (!mounted) return;
+      setState(() => _error = '$error\n\n${stack.toString().split('\n').take(6).join('\n')}');
+    }
+  }
+
+  Future<void> _import(List<Override> overrides) async {
+    final container = ProviderContainer(overrides: overrides);
+    try {
+      final store = container.read(storeProvider);
       await importHistory(store, onProgress: (section, done) {
         if (!mounted) return;
         setState(() {
@@ -41,16 +93,22 @@ class _BootState extends ConsumerState<Boot> {
         });
       });
       if (!mounted) return;
+      _watchdog?.cancel();
       setState(() => _ready = true);
-    } catch (error) {
+    } catch (error, stack) {
       if (!mounted) return;
-      setState(() => _error = '$error');
+      setState(() => _error = '$error\n\n${stack.toString().split('\n').take(6).join('\n')}');
+    } finally {
+      container.dispose();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_ready) return const PharmacyApp();
+    final overrides = _overrides;
+    if (_ready && overrides != null) {
+      return ProviderScope(overrides: overrides, child: const PharmacyApp());
+    }
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData(scaffoldBackgroundColor: kPalette.app),
@@ -82,6 +140,12 @@ class _BootState extends ConsumerState<Boot> {
         const SizedBox(height: 8),
         Text('مرة واحدة بس، وبعدها التطبيق يفتح على طول',
             style: TextStyle(fontSize: 13, color: kPalette.muted)),
+        if (_slow)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text('بياخد وقت أطول من المعتاد…',
+                style: TextStyle(fontSize: 12, color: kPalette.muted)),
+          ),
         const SizedBox(height: 22),
         LinearProgressIndicator(
           minHeight: 6,
@@ -124,12 +188,26 @@ class _BootState extends ConsumerState<Boot> {
           Text('مفيش حاجة ضاعت: اللي دخل محفوظ، والباقي هيكمّل لما تحاول تاني.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: kPalette.muted)),
+          if (_error != null)
+            Container(
+              margin: const EdgeInsets.only(top: 14),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: kPalette.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: kPalette.line),
+              ),
+              child: SingleChildScrollView(
+                child: Text(
+                  _error!,
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(fontSize: 10, height: 1.3),
+                ),
+              ),
+            ),
           const SizedBox(height: 18),
           FilledButton(
-            onPressed: () {
-              setState(() => _error = null);
-              _run();
-            },
+            onPressed: _open,
             child: const Text('حاول تاني'),
           ),
         ],

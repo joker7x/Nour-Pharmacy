@@ -22,7 +22,8 @@ class MainActivity : FlutterActivity() {
         val usb = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, usbChannelName)
         val usbPrinter = UsbPrinter(this, usb)
         printer = usbPrinter
-        usbPrinter.start()
+        // The receiver is registered on the first printer call, not here: a
+        // failure in this class must never keep the app from opening.
         usb.setMethodCallHandler { call, result ->
             try {
                 when (call.method) {

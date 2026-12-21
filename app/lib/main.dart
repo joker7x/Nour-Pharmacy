@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'boot.dart';
-import 'data/store_factory.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final overrides = await openStore();
-  runApp(ProviderScope(overrides: overrides, child: const Boot()));
+  // The first frame is this line, and nothing waits in front of it. Storage
+  // and his old invoices are opened inside Boot, where a failure is a sentence
+  // on the screen instead of a white window.
+  runApp(const Boot());
 }

@@ -45,7 +45,7 @@ class PharmaFlyImporter {
   PharmaFlyImporter({
     required this.store,
     required this.items,
-    this.batchSize = 500,
+    this.batchSize = 2000,
   }) : _byCode = {for (final item in items) item.itemCode: item};
 
   final PharmacyStore store;
@@ -76,11 +76,33 @@ class PharmaFlyImporter {
     Stream<String> chunks, {
     void Function(String section, int done)? onProgress,
   }) async {
+    // The whole load is one transaction, and the lookup indexes stand aside
+    // while it runs: they are rebuilt once at the end instead of being updated
+    // 200,000 times. A failure rolls back both, so nothing is half-written.
+    await store.setBulkIndexes(false);
+    try {
+      return await store.inTransaction(
+          () => _load(chunks, onProgress: onProgress));
+    } finally {
+      await store.setBulkIndexes(true);
+    }
+  }
+
+  Future<PharmaFlyImportResult> _load(
+    Stream<String> chunks, {
+    void Function(String section, int done)? onProgress,
+  }) async {
     final vendors = <Vendor>[];
     final tickets = <PosTicket>[];
     final purchases = <PurchaseInvoice>[];
     final done = <String, int>{};
     final names = <String>[];
+
+    // Read once, not once a batch: the old code re-read the whole table on
+    // every flush, which is what made 49,250 tickets take minutes.
+    final knownVendors = await store.knownVendorIds();
+    final knownTickets = await store.knownTicketIds();
+    final knownPurchases = await store.knownPurchaseIds();
 
     // The row whose lines are still arriving, held until the next record starts.
     List<String>? ticketFields;
@@ -140,23 +162,23 @@ class PharmaFlyImporter {
     await for (final chunk in chunks) {
       parser.add(chunk);
       if (vendors.length >= batchSize) {
-        await _flushVendors(vendors, done, onProgress);
+        await _flushVendors(vendors, done, onProgress, knownVendors);
       }
       // Only rows that are already complete are flushed: the ticket whose
       // lines are still arriving keeps its place until its last line is in.
       if (tickets.length >= batchSize) {
-        await _flushTickets(tickets, done, onProgress);
+        await _flushTickets(tickets, done, onProgress, knownTickets);
       }
       if (purchases.length >= batchSize) {
-        await _flushPurchases(purchases, done, onProgress);
+        await _flushPurchases(purchases, done, onProgress, knownPurchases);
       }
     }
     parser.close();
     closeTicket();
     closePurchase();
-    await _flushVendors(vendors, done, onProgress);
-    await _flushTickets(tickets, done, onProgress);
-    await _flushPurchases(purchases, done, onProgress);
+    await _flushVendors(vendors, done, onProgress, knownVendors);
+    await _flushTickets(tickets, done, onProgress, knownTickets);
+    await _flushPurchases(purchases, done, onProgress, knownPurchases);
 
     return PharmaFlyImportResult(
       vendors: done['v'] ?? 0,
@@ -170,27 +192,28 @@ class PharmaFlyImporter {
   }
 
   Future<void> _flushVendors(List<Vendor> rows, Map<String, int> done,
-      void Function(String, int)? onProgress) async {
+      void Function(String, int)? onProgress, Set<String> known) async {
     if (rows.isEmpty) return;
-    _duplicates += await store.insertVendors(List.of(rows));
+    _duplicates += await store.insertVendors(List.of(rows), known: known);
     done['v'] = (done['v'] ?? 0) + rows.length;
     onProgress?.call('v', done['v']!);
     rows.clear();
   }
 
   Future<void> _flushTickets(List<PosTicket> rows, Map<String, int> done,
-      void Function(String, int)? onProgress) async {
+      void Function(String, int)? onProgress, Set<String> known) async {
     if (rows.isEmpty) return;
-    _duplicates += await store.insertTickets(List.of(rows));
+    _duplicates += await store.insertTickets(List.of(rows), known: known);
     done['t'] = (done['t'] ?? 0) + rows.length;
     onProgress?.call('t', done['t']!);
     rows.clear();
   }
 
-  Future<void> _flushPurchases(List<PurchaseInvoice> rows, Map<String, int> done,
-      void Function(String, int)? onProgress) async {
+  Future<void> _flushPurchases(List<PurchaseInvoice> rows,
+      Map<String, int> done, void Function(String, int)? onProgress,
+      Set<String> known) async {
     if (rows.isEmpty) return;
-    _duplicates += await store.insertPurchases(List.of(rows));
+    _duplicates += await store.insertPurchases(List.of(rows), known: known);
     done['p'] = (done['p'] ?? 0) + rows.length;
     onProgress?.call('p', done['p']!);
     rows.clear();

@@ -45,7 +45,13 @@ class UsbPrinter(private val activity: MainActivity, private val channel: Method
         }
     }
 
+    private var started = false
+
+    /// Registered on first use, not at app start: nothing about the printer is
+    /// allowed to stand between him and the first screen.
     fun start() {
+        if (started) return
+        started = true
         val filter = IntentFilter(ACTION_USB_PERMISSION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             activity.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -56,6 +62,8 @@ class UsbPrinter(private val activity: MainActivity, private val channel: Method
     }
 
     fun stop() {
+        if (!started) return
+        started = false
         try {
             activity.unregisterReceiver(receiver)
         } catch (_: Exception) {
@@ -65,6 +73,7 @@ class UsbPrinter(private val activity: MainActivity, private val channel: Method
     /// Every USB device Android can see right now, with enough detail to tell
     /// a printer from a charge-only cable.
     fun list(result: MethodChannel.Result) {
+        start()
         try {
             val usb = manager
             if (usb == null) {
@@ -102,6 +111,7 @@ class UsbPrinter(private val activity: MainActivity, private val channel: Method
     /// Sends the job to the device the caller names. Asks for permission first
     /// when Android has not given it yet.
     fun print(vendorId: Int, productId: Int, payload: ByteArray, result: MethodChannel.Result) {
+        start()
         try {
             val usb = manager
             if (usb == null) {

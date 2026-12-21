@@ -46,7 +46,7 @@ class PharmacyDatabase extends _$PharmacyDatabase {
   /// The ways he looks for an invoice: by its day, by its supplier, and by its
   /// number. With 49,250 tickets and 1,718 supplier invoices in the table,
   /// none of them may be a scan.
-  static const List<String> _indexes = [
+  static const List<String> lookupIndexes = [
     'CREATE INDEX IF NOT EXISTS idx_tickets_date ON pos_tickets(date_iso)',
     'CREATE INDEX IF NOT EXISTS idx_tickets_number ON pos_tickets(ticket_number)',
     'CREATE INDEX IF NOT EXISTS idx_tickets_type ON pos_tickets(type)',
@@ -59,7 +59,7 @@ class PharmacyDatabase extends _$PharmacyDatabase {
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
-          for (final sql in _indexes) {
+          for (final sql in lookupIndexes) {
             await customStatement(sql);
           }
         },
@@ -101,7 +101,7 @@ class PharmacyDatabase extends _$PharmacyDatabase {
             }
           }
           if (from < 9) {
-            for (final sql in _indexes) {
+            for (final sql in lookupIndexes) {
               await customStatement(sql);
             }
           }

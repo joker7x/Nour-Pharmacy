@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's own background, so the window before the first frame is the
+         pharmacy's colour and not a white page with Flutter's logo on it. -->
+    <color name="launch_background">#E8ECF1</color>
+</resources>
