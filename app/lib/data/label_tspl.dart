@@ -23,6 +23,22 @@ import 'label_template.dart';
 /// [code] is printed as a Code 128 at [narrow] dots a module. When it cannot fit
 /// in its band at that width the bar is left off rather than printed too thin
 /// to scan, and [barcodeFits] says so before the job is built.
+/// The label the printer is told to expect, taken from the paper and not from
+/// the picture: a bitmap that happens to be taller than the paper must never
+/// change what size the label is. A half millimetre is sent in dots, because a
+/// whole number in millimetres cannot say 12.5 and the printer would guess.
+String _sizeLine(LabelTemplate template, LabelBitmap label) {
+  final whole = template.widthMm == template.widthMm.roundToDouble() &&
+      template.heightMm == template.heightMm.roundToDouble();
+  if (whole) {
+    return 'SIZE ${template.widthMm.round()} mm, '
+        '${template.heightMm.round()} mm';
+  }
+  final wide = (template.widthMm * 8).round();
+  final high = (template.heightMm * 8).round();
+  return 'SIZE $wide dot, $high dot';
+}
+
 Uint8List labelJob({
   required LabelBitmap label,
   required String code,
@@ -35,7 +51,7 @@ Uint8List labelJob({
   final copies = template.copies;
   final narrow = template.narrow;
   final job = BytesBuilder(copy: false)
-    ..add(utf8.encode('${label.sizeCommand}\r\n'
+    ..add(utf8.encode('${_sizeLine(template, label)}\r\n'
         'GAP ${template.gapMm} mm, 0 mm\r\n'
         'DENSITY ${template.density}\r\n'
         'SPEED ${template.speed}\r\n'

@@ -32,7 +32,12 @@ Future<LabelBitmap> renderLabel(
   template = template.autoFitLayout();
   final dotsWide = template.widthMm * 8;
   final dotsHigh = (template.heightMm * 8).round();
-  final turn = ((template.rotation % 360) + 360) % 360;
+  // A quarter turn only makes sense on square paper. On a strip label a turned
+  // image is taller than the label, so the printer runs it across the gap and
+  // the whole label comes out sideways. Straight is the only honest print on a
+  // 38 x 12.5 roll, whatever the device setting says.
+  var turn = ((template.rotation % 360) + 360) % 360;
+  if (turn != 0 && template.widthMm != template.heightMm) turn = 0;
   final sideways = turn == 90 || turn == 270;
   final outW = sideways ? dotsHigh : dotsWide;
   final outH = sideways ? dotsWide : dotsHigh;
@@ -239,9 +244,14 @@ Future<LabelBitmap> labelDots({
   required String price,
   String expiry = '',
   int rotation = 0,
+  bool square = false,
 }) =>
     renderLabel(
-      LabelTemplate(name: 'ليبل', rotation: rotation),
+      LabelTemplate(
+        name: 'ليبل',
+        rotation: rotation,
+        heightMm: square ? 38 : 25,
+      ),
       LabelValues(
         pharmacy: pharmacy,
         itemName: name,

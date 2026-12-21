@@ -99,19 +99,26 @@ void main() {
     print('JOB BYTES ${job.length}');
   });
 
-  test('a quarter turn stands the label on its side', () async {
+  test('a quarter turn on strip paper is refused, not printed sideways',
+      () async {
+    // A turned 38 x 25 label is 25 wide and 38 tall: taller than the label, so
+    // the printer would run it across the gap and the label comes out rotated.
+    // The paper wins.
     final label = await labelDots(
         pharmacy: 'صيدلية النور', name: 'أوجمنتين 1 جم', price: '87.50 جم',
         rotation: 90);
-    expect(label.width, 200);
+    expect(label.width, 304);
+    expect(label.height, 200);
+    expect(label.rowBytes, 38);
+    expect(label.sizeCommand, 'SIZE 38 mm, 25 mm');
+  });
+
+  test('a quarter turn on square paper is still a turn', () async {
+    final label = await labelDots(
+        pharmacy: 'صيدلية النور', name: 'أوجمنتين 1 جم', price: '87.50 جم',
+        rotation: 90, square: true);
+    expect(label.width, 304);
     expect(label.height, 304);
-    expect(label.rowBytes, 25);
-    expect(label.sizeCommand, 'SIZE 25 mm, 38 mm');
-    final job = labelJob(
-        label: label, code: 'I69881', template: const LabelTemplate(name: 't'));
-    final ascii = latin1.decode(job.where((b) => b < 128).toList());
-    expect(ascii, contains('BITMAP 0,0,25,304,0,'));
-    expect(ascii, contains('PRINT 1,1\r\n'));
   });
 
   test('three copies are three copies', () async {
