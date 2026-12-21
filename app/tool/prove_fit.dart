@@ -67,7 +67,7 @@ void main() {
 
   const ean = LabelValues(
     pharmacy: 'صيدلية النور',
-    itemName: 'أوجمنتين 1 جم',
+    itemName: 'ABIMOL 500MG 20TAB',
     price: '87.50 جم',
     code: '6224000437435',
     barcode: '6224000437435',
@@ -92,7 +92,7 @@ void main() {
   );
 
   test('the 38 x 12.5 roll: a box code, then everything in one bar', () async {
-    await prove('roll-ean-2056', ean, BarcodeEncode.itemBarcode);
+    await prove('abimol-2058', ean, BarcodeEncode.itemBarcode);
     await prove('roll-all-2056', short, BarcodeEncode.composite);
     await prove('roll-all-long-2056', ean, BarcodeEncode.composite);
     await prove('roll-all-both-2057', both, BarcodeEncode.composite);

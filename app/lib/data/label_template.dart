@@ -212,6 +212,12 @@ class LabelTemplate {
   /// the batch give way.
   static const double shortLabelMm = 18;
 
+  /// A roll short enough that the label has one structure and no choices: the
+  /// name across the top, the bar across the middle, the code under it, the
+  /// item name under that, and the expiry and the price turned on their sides
+  /// at the two edges.
+  bool get shortRoll => autoFit && heightMm < shortLabelMm;
+
   /// The label laid out on the paper he picked: every line's type size and the
   /// bar's height come from the width and height alone, the lines add up to the
   /// paper exactly, and there is no band of nothing under the last line.
@@ -223,10 +229,10 @@ class LabelTemplate {
     // A short roll: only what he must read at the counter fits.
     final short = heightMm < shortLabelMm;
     bool fits(LabelField field) => switch (field.kind) {
-          LabelFieldKind.pharmacy ||
-          LabelFieldKind.expiry ||
-          LabelFieldKind.batch =>
-            !short,
+          // A short roll now carries the same structure as the label software
+          // he was shown: the pharmacy's name on top, the expiry in a column
+          // at the edge. Only the batch and any free line give way.
+          LabelFieldKind.batch || LabelFieldKind.freeText => !short,
           _ => true,
         };
     final visible =
@@ -269,7 +275,12 @@ class LabelTemplate {
           height: band,
           // A bar needs white beside it to be read; it is part of the width,
           // not something he has to work out.
-          quietZone: field.quietZone < 6 ? 6 : field.quietZone,
+          // On a short roll the bar takes the width: six dots of white each
+          // side is what the sticker in his hand has, and it is what lets a
+          // 13-digit code print at three dots a module instead of two.
+          quietZone: short
+              ? 6
+              : (field.quietZone < 6 ? 6 : field.quietZone),
         ));
         continue;
       }

@@ -90,7 +90,8 @@ Uint8List labelJob({
       BarcodeSymbology.code39 => '39',
     };
     job.add(utf8.encode('BARCODE ${bar.x},${bar.y},"$type",'
-        '${label.barcodeHeight},${field.showText ? 1 : 0},${bar.rotation},'
+        '${label.barcodeHeight},'
+        '${field.showText && !template.shortRoll ? 1 : 0},${bar.rotation},'
         '${fit.module},${fit.module},"${fit.value}"\r\n'));
   }
   job.add(utf8.encode('PRINT $copies,1\r\n'));

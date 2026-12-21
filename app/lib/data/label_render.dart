@@ -58,9 +58,20 @@ Future<LabelBitmap> renderLabel(
   final margin = LabelTemplate.marginFor(template.widthMm).toDouble();
   var top = margin;
   var bandTop = 0.0;
+  var bandLeft = margin;
+  var bandWide = dotsWide - margin * 2;
   var bandHeight = 0;
 
-  for (final field in template.fields) {
+  if (template.shortRoll) {
+    final band = _drawShortRoll(canvas, template, values, dotsWide, dotsHigh,
+        drawBars: drawBars, margin: margin);
+    bandTop = band.top;
+    bandLeft = band.left;
+    bandWide = band.width;
+    bandHeight = band.height.round();
+  }
+
+  for (final field in template.shortRoll ? const <LabelField>[] : template.fields) {
     if (!field.visible) continue;
     if (field.kind == LabelFieldKind.barcode) {
       final band = field.height.toDouble();
@@ -152,9 +163,9 @@ Future<LabelBitmap> renderLabel(
   // own frame, where the bars run across the width; the quarter turn takes it
   // with it, and the bars turn with it too.
   final band = _turnRect(
-    left: margin,
+    left: bandLeft,
     top: bandTop,
-    width: dotsWide - margin * 2,
+    width: bandWide,
     height: bandHeight.toDouble(),
     turn: turn,
     dotsWide: dotsWide,
@@ -172,6 +183,66 @@ Future<LabelBitmap> renderLabel(
     barcodeHeight: bandHeight > 0 ? band.$4.round() : 0,
     barcodeRotation: bandHeight > 0 ? turn : 0,
   );
+}
+
+/// The sticker he was shown: the item's name across the top, the bar across
+/// the full width with white either side, and the code printed under the bar.
+/// Nothing turned, nothing split, one label on the paper.
+Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
+    int dotsWide, int dotsHigh,
+    {required bool drawBars, required double margin}) {
+  final wide = dotsWide - margin * 2;
+  final band = template.fields
+      .where((f) => f.kind == LabelFieldKind.barcode && f.visible)
+      .firstOrNull;
+  final showCode = band == null ? false : band.showText;
+
+  // Three bands, top to bottom: the name, the bar, the code under it.
+  final codeHigh = showCode ? (dotsHigh * 0.15).roundToDouble() : 0.0;
+  final nameHigh = (dotsHigh * 0.22).roundToDouble();
+  final barHigh = dotsHigh - margin * 2 - nameHigh - codeHigh - 2;
+
+  void line(String text, double fontSize, double top) {
+    if (text.isEmpty) return;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+            fontFamily: 'IBM Plex Sans Arabic',
+            fontSize: fontSize,
+            height: 1.1,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF000000)),
+      ),
+      textDirection: TextDirection.rtl,
+      textAlign: TextAlign.center,
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: wide);
+    painter.paint(canvas, Offset(margin + (wide - painter.width) / 2, top));
+  }
+
+  line(values.itemName, nameHigh / 1.1, margin);
+
+  final barTop = margin + nameHigh + 1;
+  final field = band ?? const LabelField(kind: LabelFieldKind.barcode);
+  // The bar gets the paper, not the text margin: on a 38 mm sticker the code
+  // runs almost edge to edge, the way the sticker in his hand does.
+  const barMargin = 2.0;
+  final barWide = dotsWide - barMargin * 2;
+  final choice = values.barChoice(field, room: barWide.round());
+  if (drawBars && choice.value.isNotEmpty) {
+    _drawBars(canvas, choice.value, field, barMargin, barTop, dotsWide, barHigh,
+        allowEan: choice.allowEan);
+  }
+
+  // The code as words under the bar: the printer is told not to draw its own,
+  // so the digits are the ones the bar carries and they sit where the picture
+  // shows them.
+  if (showCode && choice.value.isNotEmpty) {
+    line(choice.value, codeHigh / 1.25, barTop + barHigh + 1);
+  }
+  return Rect.fromLTWH(barMargin, barTop, barWide, barHigh);
 }
 
 /// A rectangle from the label's own frame as it lands in the turned bitmap.
