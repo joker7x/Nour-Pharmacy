@@ -88,6 +88,13 @@ class _BackScopeState extends ConsumerState<BackScope> {
     }
 
     if (!mounted) return;
+    // The screen he came from is the one behind him, whichever route opened it:
+    // pop when there is something to pop, and only fall back to the declared
+    // way back when this page is the first one on the stack.
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
     context.go(widget.back);
   }
 

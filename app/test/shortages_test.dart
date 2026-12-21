@@ -91,6 +91,25 @@ void main() {
     Directory('screens').createSync(recursive: true);
   });
 
+  testWidgets('typing suggests his own items, and a pick carries the item id',
+      (tester) async {
+    final container = await open(tester);
+    final store = container.read(storeProvider);
+
+    await tester.enterText(find.byType(TextField), 'أوجم');
+    await tester.pumpAndSettle();
+    expect(find.text('أوجمنتين 1 جم'), findsWidgets);
+
+    await tester.tap(find.text('أوجمنتين 1 جم').first);
+    await tester.pumpAndSettle();
+
+    final today = todayKey(DateTime.now());
+    final notes = await store.shortageNotesBetween(today, today);
+    expect(notes, hasLength(1));
+    expect(notes.first.name, 'أوجمنتين 1 جم');
+    expect(notes.first.itemId, 1);
+  });
+
   testWidgets('a name typed by hand lands on today\'s page only',
       (tester) async {
     final container = await open(tester);

@@ -95,8 +95,26 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
     });
   }
 
-  Future<void> _add(String name) async {
-    final text = name.trim();
+  /// The lines he might mean, from the items already in his data: the name, the
+  /// code and the barcode all match, so he can pick the real item instead of
+  /// typing its name again and leaving a loose string on the page.
+  Future<List<Item>> _suggestions() async {
+    final text = _name.text.trim();
+    if (text.isEmpty) return const [];
+    final all = await _items;
+    final needle = text.toLowerCase();
+    final hits = all.where((item) {
+      if (item.hidden) return false;
+      return item.name.toLowerCase().contains(needle) ||
+          item.itemCode.toLowerCase().contains(needle) ||
+          (item.commercialName ?? '').toLowerCase().contains(needle);
+    }).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+    return hits.take(5).toList();
+  }
+
+  Future<void> _add(String name, {Item? item}) async {
+    final text = (item?.name ?? name).trim();
     if (text.isEmpty) return;
     final now = DateTime.now();
     await ref.read(storeProvider).insertShortageNoteIfAbsent(ShortageNote(
@@ -104,8 +122,13 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
           date: _dayKey,
           time: formatTime(now),
           name: text,
+          // The line carries the item's own id when he picked one, so the
+          // shortage points at the stock item and not at a name that happens
+          // to look like it.
+          itemId: item?.id,
         ));
     _name.clear();
+    setState(() {});
     _refresh();
   }
 
@@ -453,13 +476,65 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
         border: Border(top: BorderSide(color: palette.line)),
       ),
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FutureBuilder<List<Item>>(
+            future: _suggestions(),
+            builder: (context, snapshot) {
+              final hits = snapshot.data ?? const <Item>[];
+              if (hits.isEmpty) return const SizedBox.shrink();
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(
+                  color: palette.tint,
+                  borderRadius: BorderRadius.circular(Radii.field),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final item in hits)
+                      InkWell(
+                        onTap: () => _add(item.name, item: item),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 9),
+                          child: Row(
+                            children: [
+                              Text(
+                                item.stripsOnHand > 0
+                                    ? '${item.stripsOnHand ~/ item.parts} علبة'
+                                    : 'خلص',
+                                style: TextStyle(
+                                    fontSize: 11, color: palette.muted),
+                              ),
+                              const Spacer(),
+                              Text(item.name,
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: palette.ink)),
+                              const SizedBox(width: 6),
+                              Text(item.itemCode,
+                                  style: TextStyle(
+                                      fontSize: 10.5, color: palette.muted)),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+          Row(
         children: [
           Expanded(
             child: TextField(
               controller: _name,
               textInputAction: TextInputAction.done,
-              onSubmitted: _add,
+              onSubmitted: (text) => _add(text),
+              onChanged: (_) => setState(() {}),
               style: TextStyle(fontSize: 14, color: palette.ink),
               decoration: const InputDecoration(
                 isDense: true,
@@ -480,6 +555,8 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
               icon: const Icon(Icons.add, size: 18),
               label: const Text('إضافة'),
             ),
+          ),
+        ],
           ),
         ],
       ),

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 import 'tokens.dart';
@@ -19,6 +20,19 @@ ThemeData buildTheme(Palette palette) {
     ),
     fontFamily: 'IBM Plex Sans Arabic',
     fontFamilyFallback: const ['SF Arabic', 'Noto Sans Arabic', 'Roboto'],
+    // A screen slides in from the side and the one under it moves a little,
+    // the way a native app moves. On iOS the same setting brings the edge
+    // swipe back with it.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: CupertinoPageTransitionsBuilder(),
+      },
+    ),
   );
 
   TextStyle t(double size, FontWeight weight, Color color,
