@@ -135,6 +135,12 @@ class MemoryPharmacyStore implements PharmacyStore {
       if (ticket.ticketNumber.contains(q)) return true;
       if ((ticket.customerName ?? '').contains(q)) return true;
       if (ticket.cashierName.contains(q)) return true;
+      if (ticket.date.contains(q)) return true;
+      final dayPattern = isoDayPattern(q);
+      if (dayPattern != null &&
+          _isoOf(ticket.date).contains(dayPattern.replaceAll('%', ''))) {
+        return true;
+      }
       return ticket.lines.any(
           (line) => line.name.contains(q) || line.itemCode.contains(q));
     }).toList()
@@ -178,6 +184,7 @@ class MemoryPharmacyStore implements PharmacyStore {
     String query = '',
     String? status,
     int? vendorId,
+    int? itemId,
   }) {
     final q = query.trim();
     final start = from.isEmpty ? '' : _isoOf(from);
@@ -188,13 +195,27 @@ class MemoryPharmacyStore implements PharmacyStore {
       if (end.isNotEmpty && day.compareTo(end) > 0) return false;
       if (status != null && invoice.status != status) return false;
       if (vendorId != null && invoice.vendorId != vendorId) return false;
+      if (itemId != null &&
+          !invoice.lines.any((line) => line.itemId == itemId)) {
+        return false;
+      }
       if (q.isEmpty) return true;
       if (invoice.invoiceCode.contains(q)) return true;
       if (invoice.vendorName.contains(q)) return true;
+      if (invoice.invoiceDate.contains(q)) return true;
+      final dayPattern = isoDayPattern(q);
+      if (dayPattern != null &&
+          _isoOf(invoice.invoiceDate).contains(dayPattern.replaceAll('%', ''))) {
+        return true;
+      }
       return invoice.lines.any(
           (line) => line.name.contains(q) || line.itemCode.contains(q));
     }).toList()
-      ..sort((a, b) => b.invoiceCode.compareTo(a.invoiceCode));
+      ..sort((a, b) {
+        final byDay = _isoOf(b.invoiceDate).compareTo(_isoOf(a.invoiceDate));
+        if (byDay != 0) return byDay;
+        return b.invoiceCode.compareTo(a.invoiceCode);
+      });
   }
 
   @override
@@ -204,11 +225,17 @@ class MemoryPharmacyStore implements PharmacyStore {
     String query = '',
     String? status,
     int? vendorId,
+    int? itemId,
     int limit = 200,
     int offset = 0,
   }) async {
     final all = _purchaseMatches(
-        from: from, to: to, query: query, status: status, vendorId: vendorId);
+        from: from,
+        to: to,
+        query: query,
+        status: status,
+        vendorId: vendorId,
+        itemId: itemId);
     return all.skip(offset).take(limit).toList();
   }
 
@@ -219,9 +246,15 @@ class MemoryPharmacyStore implements PharmacyStore {
     String query = '',
     String? status,
     int? vendorId,
+    int? itemId,
   }) async {
     final all = _purchaseMatches(
-        from: from, to: to, query: query, status: status, vendorId: vendorId);
+        from: from,
+        to: to,
+        query: query,
+        status: status,
+        vendorId: vendorId,
+        itemId: itemId);
     return InvoiceSummary(
         all.length, all.fold(Money.zero, (sum, i) => sum + i.grandTotal));
   }

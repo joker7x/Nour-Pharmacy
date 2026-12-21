@@ -284,9 +284,10 @@ void main() {
     expect(find.text('أوجمنتين 1 جم'), findsOneWidget);
     expect(find.textContaining('620.00'), findsWidgets);
     expect(tester.takeException(), isNull);
-    // One chip carries the whole range, so the row never wraps and never
-    // scrolls sideways, whatever the labels say.
-    expect(find.text('المدة'), findsOneWidget);
+    // The period lives in the filter sheet now, the same sheet the sales
+    // archive opens, so the chip row stays one line whatever the labels say.
+    expect(find.textContaining('فلتر'), findsWidgets);
+    expect(find.text('المدة'), findsNothing);
     expect(find.text('من'), findsNothing);
     expect(find.text('إلى'), findsNothing);
   });
@@ -326,9 +327,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    // One chip carries the whole range, so the row never wraps and never
-    // scrolls sideways, whatever the labels say.
-    expect(find.text('المدة'), findsOneWidget);
+    // The period lives in the filter sheet now, the same sheet the sales
+    // archive opens, so the chip row stays one line whatever the labels say.
+    expect(find.textContaining('فلتر'), findsWidgets);
+    expect(find.text('المدة'), findsNothing);
     expect(find.text('من'), findsNothing);
     expect(find.text('إلى'), findsNothing);
   });

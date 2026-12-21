@@ -149,6 +149,7 @@ abstract class PharmacyStore {
     String query = '',
     String? status,
     int? vendorId,
+    int? itemId,
     int limit = 200,
     int offset = 0,
   });
@@ -159,6 +160,7 @@ abstract class PharmacyStore {
     String query = '',
     String? status,
     int? vendorId,
+    int? itemId,
   });
 
   /// Every supplier invoice the item was bought on, newest first.

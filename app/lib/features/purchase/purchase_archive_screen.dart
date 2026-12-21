@@ -6,10 +6,10 @@ import 'package:pharma_core/pharma_core.dart';
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
-import '../../widgets/common.dart';
 import '../../widgets/sub_page.dart';
-import '../../widgets/range_sheet.dart';
 import 'purchase_invoice_sheet.dart';
+import '../invoices/filter_sheet.dart';
+import '../../data/invoice_filter.dart';
 
 /// Every supplier invoice the shop has saved, searched the way he looks for
 /// one: by the supplier's name, by the invoice number, or by the day it was
@@ -23,26 +23,30 @@ class PurchaseArchiveScreen extends ConsumerStatefulWidget {
 }
 
 class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
-  late Future<List<PurchaseInvoice>> _all;
+  /// The same filter the sales archive uses, so the two archives behave the
+  /// same way: one period, one search box, one supplier, one state.
+  InvoiceFilter _filter = const InvoiceFilter();
   final TextEditingController _query = TextEditingController();
-  int _range = 0; // 0 الكل، 1 الشهر ده، 2 آخر 3 شهور
-  DateTime? _from;
-  DateTime? _to;
 
   /// When an item is picked the list is every invoice that carried it, across
-  /// all dates: the date chips step aside and the header says how much of that
-  /// item was bought and what it cost.
+  /// all dates, and the header counts that item's invoices and money.
   Item? _item;
 
-  /// Which supplier, and which state: the two things he narrows a supplier
-  /// invoice by when he is looking for one in particular.
-  Vendor? _vendor;
-  String? _status;
+  /// A page of the archive, the count and money behind the whole filter, and
+  /// whether there is more to fetch. His 1,718 supplier invoices are not built
+  /// on the phone in one go.
+  List<PurchaseInvoice> _rows = const [];
+  InvoiceSummary _summary = InvoiceSummary.empty;
+  bool _loading = true;
+  bool _more = false;
+  bool _hasMore = false;
+
+  static const int _page = 100;
 
   @override
   void initState() {
     super.initState();
-    _all = _load();
+    _reload();
   }
 
   @override
@@ -51,71 +55,76 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
     super.dispose();
   }
 
-  /// The whole archive, oldest first reachable: the list is filtered in memory
-  /// so typing never waits on the database.
-  Future<List<PurchaseInvoice>> _load() {
-    return ref
-        .read(storeProvider)
-        .purchasesBetween('2000-01-01', todayKey(DateTime.now()));
+  /// The filter, done in the store: the header and the list come from the same
+  /// WHERE, so the count can never disagree with what he sees.
+  Future<void> _reload() async {
+    setState(() => _loading = true);
+    final store = ref.read(storeProvider);
+    final summary = await store.purchasesSummary(
+      from: _filter.fromIso,
+      to: _filter.toIso,
+      query: _filter.query,
+      status: _filter.status,
+      vendorId: _filter.vendorId,
+      itemId: _item?.id,
+    );
+    final rows = await store.purchasesMatching(
+      from: _filter.fromIso,
+      to: _filter.toIso,
+      query: _filter.query,
+      status: _filter.status,
+      vendorId: _filter.vendorId,
+      itemId: _item?.id,
+      limit: _page,
+    );
+    if (!mounted) return;
+    setState(() {
+      _summary = summary;
+      _rows = rows;
+      _hasMore = rows.length == _page;
+      _loading = false;
+    });
   }
 
-  bool _inRange(PurchaseInvoice invoice) {
-    if (_item != null) return true;
-    final from = switch (_range) {
-      1 => DateTime(DateTime.now().year, DateTime.now().month, 1),
-      2 => DateTime(DateTime.now().year, DateTime.now().month - 2, 1),
-      _ => _from,
-    };
-    final to = switch (_range) {
-      1 || 2 => DateTime.now(),
-      _ => _to,
-    };
-    final date = DateTime.tryParse(invoice.invoiceDate);
-    if (date == null) return true;
-    if (from != null && date.isBefore(DateTime(from.year, from.month, from.day))) {
-      return false;
-    }
-    if (to != null && date.isAfter(DateTime(to.year, to.month, to.day))) {
-      return false;
-    }
-    return true;
+  Future<void> _loadMore() async {
+    if (_more || !_hasMore) return;
+    setState(() => _more = true);
+    final rows = await ref.read(storeProvider).purchasesMatching(
+          from: _filter.fromIso,
+          to: _filter.toIso,
+          query: _filter.query,
+          status: _filter.status,
+          vendorId: _filter.vendorId,
+          itemId: _item?.id,
+          limit: _page,
+          offset: _rows.length,
+        );
+    if (!mounted) return;
+    setState(() {
+      _rows = [..._rows, ...rows];
+      _hasMore = rows.length == _page;
+      _more = false;
+    });
   }
 
-  /// `15/12`, `15/12/2026` and `2026-12-15` all find the same day.
-  bool _matchesDate(String query, String invoiceDate) {
-    final text = query.trim();
-    final date = DateTime.tryParse(invoiceDate);
-    if (date == null) return false;
-    final pieces = text.split(RegExp(r'[/\-.]'));
-    if (pieces.length == 2) {
-      final day = int.tryParse(pieces[0]);
-      final month = int.tryParse(pieces[1]);
-      if (day == null || month == null) return false;
-      return date.day == day && date.month == month;
-    }
-    if (pieces.length == 3) {
-      final first = int.tryParse(pieces[0]);
-      final second = int.tryParse(pieces[1]);
-      final third = int.tryParse(pieces[2]);
-      if (first == null || second == null || third == null) return false;
-      if (first > 31) {
-        // yyyy-mm-dd
-        return date.year == first && date.month == second && date.day == third;
-      }
-      return date.day == first && date.month == second && date.year == third;
-    }
-    return false;
+  Future<void> _openFilter() async {
+    final vendors = await ref.read(storeProvider).vendors();
+    if (!mounted) return;
+    final picked = await showInvoiceFilter(context,
+        filter: _filter, purchases: true, vendors: vendors);
+    if (picked == null || !mounted) return;
+    setState(() => _filter = picked);
+    await _reload();
   }
 
-  bool _hasItem(PurchaseInvoice invoice) {
-    final item = _item;
-    if (item == null) return true;
-    return invoice.lines.any((line) => line.itemId == item.id);
+  Future<void> _clearFilter() async {
+    setState(() {
+      _filter = const InvoiceFilter();
+      _item = null;
+      _query.clear();
+    });
+    await _reload();
   }
-
-  /// How many boxes of the picked item the shown invoices carried, and what
-  /// those boxes cost: the two numbers he asked for.
-
 
   Future<void> _pickItem() async {
     final items = await ref.read(storeProvider).allItems();
@@ -131,61 +140,261 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
     );
     if (picked == null || !mounted) return;
     setState(() => _item = picked);
+    await _reload();
   }
 
-  bool _matches(PurchaseInvoice invoice, String query) {
-    if (query.isEmpty) return true;
-    final text = query.toLowerCase();
-    if (invoice.invoiceCode.toLowerCase().contains(text)) return true;
-    if (invoice.vendorName.toLowerCase().contains(text)) return true;
-    return _matchesDate(query, invoice.invoiceDate);
-  }
-
-  /// من and إلى in one chip, because two chips cannot both fit on the line
-  /// once the labels grow. The chip carries the range it holds and opens the
-  /// range picker.
-  Future<void> _pickRange() async {
-    final picked = await pickShopRange(
-      context,
-      from: _from,
-      to: _to,
-      preset: _from == null && _to == null ? _range : null,
-      presets: const ['الكل', 'الشهر ده', 'آخر 3 شهور'],
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      if (picked.preset != null) {
-        _range = picked.preset!;
-        _from = null;
-        _to = null;
-      } else {
-        _range = 0;
-        _from = picked.from;
-        _to = picked.to;
-      }
-      _all = _load();
-    });
-  }
-
-  String _rangeLabel() {
-    String two(int value) => value.toString().padLeft(2, '0');
-    final from = _from;
-    final to = _to;
-    if (from != null && to != null) {
-      return '${two(from.day)}/${two(from.month)} — ${two(to.day)}/${two(to.month)}';
+  /// What the search matched on this row, or null when he is not searching.
+  String? _matchedLabel(PurchaseInvoice invoice) {
+    switch (_filter.matchOfPurchase(invoice)) {
+      case InvoiceMatch.number:
+        return 'مطابقة رقم الفاتورة';
+      case InvoiceMatch.party:
+        return 'مطابقة اسم المورد';
+      case InvoiceMatch.item:
+        return 'مطابقة صنف في الفاتورة';
+      case InvoiceMatch.none:
+        return null;
     }
-    return switch (_range) {
-      1 => 'الشهر ده',
-      2 => 'آخر 3 شهور',
-      _ => 'المدة',
-    };
   }
 
-  Widget _rangeChipPick() {
+  @override
+  Widget build(BuildContext context) {
     final palette = kPalette;
-    final on = (_from != null && _to != null) || _range != 0;
+    final narrowed = _filter.narrowed + (_item == null ? 0 : 1);
+    return SubPage(
+      title: '${kInvoices.of(_summary.count)} · ${_summary.total.grouped}',
+      subtitle: 'فواتير المشتريات',
+      back: '/purchase',
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: TextField(
+              controller: _query,
+              onChanged: (value) {
+                _filter = _filter.copyWith(query: value);
+                _reload();
+              },
+              style: TextStyle(fontSize: 14, color: palette.ink),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: 'رقم الفاتورة أو المورد أو الصنف',
+                hintStyle: TextStyle(fontSize: 13, color: palette.muted),
+                prefixIcon:
+                    Icon(Icons.search, size: 20, color: palette.muted),
+                suffixIcon: _filter.query.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: Icon(Icons.close, size: 18, color: palette.muted),
+                        onPressed: () {
+                          _query.clear();
+                          _filter = _filter.copyWith(query: '');
+                          _reload();
+                        },
+                      ),
+              ),
+            ),
+          ),
+          // The chips wrap onto a second line rather than running off the
+          // side of his phone: a long item name must not hide a chip.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _itemChip(),
+                _filterChip(narrowed),
+                if (narrowed > 0) _clearChip(),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Container(height: 1, color: palette.line),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(_filter.periodLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: palette.ink)),
+                ),
+                if (_filter.status != null) ...[
+                  const SizedBox(width: 8),
+                  Text(_filter.status == 'returned' ? 'مرتجعة' : 'مستلمة',
+                      style:
+                          TextStyle(fontSize: 12, color: palette.muted)),
+                ],
+                if (_filter.vendorName != null) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(_filter.vendorName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12, color: palette.muted)),
+                  ),
+                ],
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                      narrowed == 0 ? 'كل فواتير المشتريات' : 'الفلتر شغّال',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(fontSize: 10.5, color: palette.muted)),
+                ),
+              ],
+            ),
+          ),
+          Container(height: 1, color: palette.line),
+          Expanded(
+            child: _loading
+                ? Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: palette.accent),
+                    ),
+                  )
+                : _rows.isEmpty
+                    ? Center(
+                        child: Text(
+                          _summary.count == 0 && narrowed == 0
+                              ? 'لسه مفيش فواتير محفوظة'
+                              : 'مفيش فاتورة بالشكل ده',
+                          style:
+                              TextStyle(fontSize: 13, color: palette.muted),
+                        ),
+                      )
+                    : NotificationListener<ScrollNotification>(
+                        onNotification: (note) {
+                          if (note.metrics.pixels >
+                              note.metrics.maxScrollExtent - 400) {
+                            _loadMore();
+                          }
+                          return false;
+                        },
+                        child: ListView.separated(
+                          padding: EdgeInsets.zero,
+                          itemCount: _rows.length + (_hasMore ? 1 : 0),
+                          separatorBuilder: (_, __) =>
+                              Divider(height: 1, color: palette.line),
+                          itemBuilder: (context, index) {
+                            if (index >= _rows.length) {
+                              return Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                                child: Center(
+                                  child: Text(
+                                      _more
+                                          ? 'بيجيب الباقي…'
+                                          : 'لسه فيه ${_summary.count - _rows.length} فاتورة — اسحب لتحت',
+                                      style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: palette.muted)),
+                                ),
+                              );
+                            }
+                            final invoice = _rows[index];
+                            return InkWell(
+                              onTap: () =>
+                                  showPurchaseInvoice(context, invoice),
+                              onLongPress: () => _actions(invoice),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 20, vertical: 12),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          Text(
+                                              invoice.status == 'voided'
+                                                  ? 'فاتورة رقم ${invoice.invoiceCode} · ملغاة'
+                                                  : 'فاتورة رقم ${invoice.invoiceCode}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: palette.ink)),
+                                          Text(
+                                            '${invoice.vendorName} · '
+                                            '${_shortDate(invoice.invoiceDate)} · '
+                                            '${kItems.of(invoice.lines.length)}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                                fontSize: 10.5,
+                                                color: palette.muted),
+                                          ),
+                                          if (_matchedLabel(invoice) != null)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 2),
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 1),
+                                                decoration: BoxDecoration(
+                                                  color: palette.tint,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          Radii.pill),
+                                                ),
+                                                child: Text(
+                                                  _matchedLabel(invoice)!,
+                                                  style: TextStyle(
+                                                      fontSize: 9.5,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: palette.accent),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Text(
+                                      invoice.grandTotal.grouped,
+                                      textDirection: TextDirection.ltr,
+                                      style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: palette.ink,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures()
+                                          ]),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterChip(int narrowed) {
+    final palette = kPalette;
+    final on = narrowed > 0;
     return InkWell(
-      onTap: _pickRange,
+      onTap: _openFilter,
       borderRadius: BorderRadius.circular(Radii.pill),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -197,10 +406,10 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.event,
+            Icon(Icons.filter_list,
                 size: 14, color: on ? palette.accent : palette.muted),
             const SizedBox(width: 4),
-            Text(_rangeLabel(),
+            Text(on ? 'فلتر $narrowed' : 'فلتر',
                 style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -211,238 +420,27 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
     );
   }
 
-
-  Widget _vendorChip() {
+  Widget _clearChip() {
     final palette = kPalette;
-    final on = _vendor != null;
     return InkWell(
-      onTap: _pickVendor,
+      onTap: _clearFilter,
       borderRadius: BorderRadius.circular(Radii.pill),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: on ? palette.tint : palette.surface,
+          color: palette.hot,
           borderRadius: BorderRadius.circular(Radii.pill),
-          border: Border.all(color: on ? palette.accent : palette.line),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.local_shipping_outlined,
-                size: 14, color: on ? palette.accent : palette.muted),
-            const SizedBox(width: 4),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 140),
-              child: Text(_vendor?.name ?? 'المورد',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: on ? palette.accent : palette.muted)),
-            ),
+            Icon(Icons.close, size: 13, color: palette.onHot),
+            const SizedBox(width: 3),
+            Text('مسح',
+                style: TextStyle(fontSize: 12, color: palette.onHot)),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _statusChip() {
-    final palette = kPalette;
-    final on = _status != null;
-    final label = switch (_status) {
-      'returned' => 'مرتجعة',
-      'received' => 'مستلمة',
-      _ => 'الحالة',
-    };
-    return InkWell(
-      onTap: () => setState(() {
-        _status = switch (_status) {
-          null => 'received',
-          'received' => 'returned',
-          _ => null,
-        };
-      }),
-      borderRadius: BorderRadius.circular(Radii.pill),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: on ? palette.tint : palette.surface,
-          borderRadius: BorderRadius.circular(Radii.pill),
-          border: Border.all(color: on ? palette.accent : palette.line),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: on ? palette.accent : palette.muted)),
-      ),
-    );
-  }
-
-  Future<void> _pickVendor() async {
-    final vendors = await ref.read(storeProvider).vendors();
-    if (!mounted) return;
-    final picked = await showModalBottomSheet<Vendor>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: kPalette.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (_) => _VendorList(vendors: vendors),
-    );
-    if (picked == null || !mounted) return;
-    setState(() => _vendor = picked.id == 0 ? null : picked);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = kPalette;
-    return FutureBuilder<List<PurchaseInvoice>>(
-      future: _all,
-      builder: (context, snapshot) {
-        final all = snapshot.data ?? const <PurchaseInvoice>[];
-        final query = _query.text.trim();
-        final rows = all
-            .where(_hasItem)
-            .where((invoice) => _vendor == null || invoice.vendorId == _vendor!.id)
-            .where((invoice) => _status == null || invoice.status == _status)
-            .where((invoice) => _inRange(invoice))
-            .where((invoice) => _matches(invoice, query))
-            .toList();
-        final total =
-            rows.fold(Money.zero, (Money sum, invoice) => sum + invoice.grandTotal);
-
-        return SubPage(
-          title: '${kInvoices.of(rows.length)} · ${total.grouped}',
-          subtitle: 'فواتير المشتريات',
-          back: '/purchase',
-          body: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: TextField(
-                  controller: _query,
-                  onChanged: (_) => setState(() {}),
-                  style: TextStyle(fontSize: 14, color: palette.ink),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: 'رقم الفاتورة أو المورد أو التاريخ',
-                    hintStyle: TextStyle(fontSize: 13, color: palette.muted),
-                    prefixIcon:
-                        Icon(Icons.search, size: 20, color: palette.muted),
-                    suffixIcon: query.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: Icon(Icons.close,
-                                size: 18, color: palette.muted),
-                            onPressed: () {
-                              _query.clear();
-                              setState(() {});
-                            },
-                          ),
-                  ),
-                ),
-              ),
-              // The chips wrap onto a second line rather than running off the
-              // side of his phone: a long item name must not hide a chip.
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _itemChip(),
-                    _rangeChipPick(),
-                    _vendorChip(),
-                    _statusChip(),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                height: 1,
-                color: palette.line,
-                margin: const EdgeInsets.only(top: 4),
-              ),
-              Expanded(
-                child: rows.isEmpty
-                    ? Center(
-                        child: Text(
-                          all.isEmpty
-                              ? 'لسه مفيش فواتير محفوظة'
-                              : 'مفيش فاتورة بالشكل ده',
-                          style:
-                              TextStyle(fontSize: 13, color: palette.muted),
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: EdgeInsets.zero,
-                        itemCount: rows.length,
-                        separatorBuilder: (_, __) => Divider(
-                            height: 1, color: palette.line),
-                        itemBuilder: (context, index) {
-                          final invoice = rows[index];
-                          return InkWell(
-                            onTap: () => showPurchaseInvoice(context, invoice),
-                            onLongPress: () => _actions(invoice),
-                            child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 12),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.end,
-                                    children: [
-                                      Text(
-                                          invoice.status == 'voided'
-                                              ? 'فاتورة رقم ${invoice.invoiceCode} · ملغاة'
-                                              : 'فاتورة رقم ${invoice.invoiceCode}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: palette.ink)),
-                                      Text(
-                                        '${invoice.vendorName} · '
-                                        '${_shortDate(invoice.invoiceDate)} · '
-                                        '${kItems.of(invoice.lines.length)}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                            fontSize: 10.5,
-                                            color: palette.muted),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Text(
-                                  invoice.grandTotal.grouped,
-                                  textDirection: TextDirection.ltr,
-                                  style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: palette.ink,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures()
-                                      ]),
-                                ),
-                              ],
-                            ),
-                          ),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 
@@ -492,14 +490,14 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
     if (choice == 'edit') {
       await context.push('/purchase', extra: invoice);
       if (!mounted) return;
-      setState(() => _all = _load());
+      _reload();
       return;
     }
     final ok = await _confirmVoid(invoice);
     if (!ok || !mounted) return;
     final result = await ref.read(voidPurchaseProvider)(invoice.id);
     if (!mounted) return;
-    setState(() => _all = _load());
+    _reload();
     if (!result.result.isShort) return;
     final short = result.result.shortfalls;
     await showDialog<void>(

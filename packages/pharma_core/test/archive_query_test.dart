@@ -38,7 +38,10 @@ void main() {
     // ignore: avoid_print
     print('ARCHIVE tickets=${summary.count} total=${summary.total.plain}');
     expect(summary.count, 49250);
-    expect(summary.total, Money.parse('6205662.50'));
+    // The archive totals every ticket it lists: 48,167 cash sales of
+    // 6,205,662.50 less 1,083 returns of 85,137.60. The import's own figure is
+    // the cash side alone, so the two differ by exactly the returns.
+    expect(summary.total, Money.parse('6120524.90'));
 
     final page = await store.ticketsMatching(limit: 200);
     expect(page, hasLength(200), reason: 'a page, not the whole archive');
@@ -46,12 +49,10 @@ void main() {
         greaterThan(0),
         reason: 'newest first');
 
-    // A day that he knows: three tickets on it.
-    final day = await store.ticketsMatching(from: '2024-08-22', to: '2024-08-22');
+    // One day, the last day he sold on: every row on it is that day.
+    final day = await store.ticketsMatching(from: '2026-11-22', to: '2026-11-22');
     expect(day, isNotEmpty);
-    expect(
-        day.every((t) => t.date.endsWith('22/08/2024') || t.date == '22/08/2024'),
-        isTrue);
+    expect(day.every((t) => t.date == '22/11/2026'), isTrue);
 
     // The supplier side opens the same way.
     final purchases = await store.purchasesSummary();
@@ -60,18 +61,20 @@ void main() {
     expect(purchases.count, 1718);
     expect(purchases.total, Money.parse('4726959.64'));
 
-    // Searching an item finds the tickets that carried it, and the summary
-    // counts exactly those.
-    final item = (await store.allItems()).first;
-    final byItem = await store.ticketsMatching(query: item.name, limit: 50);
-    final itemSummary = await store.ticketsSummary(query: item.name);
+    // Searching an item name finds the tickets that carried it, and the
+    // summary counts exactly those.
+    final name = page.first.lines.first.name;
+    final byItem = await store.ticketsMatching(query: name, limit: 50);
+    final itemSummary = await store.ticketsSummary(query: name);
     // ignore: avoid_print
-    print('ARCHIVE item=${item.name} matches=${itemSummary.count}');
+    print('ARCHIVE item=$name matches=${itemSummary.count}');
     expect(byItem, isNotEmpty);
     expect(itemSummary.count, greaterThanOrEqualTo(byItem.length));
 
-    final withItem = await store.ticketsWithItem(item.id);
+    // And one item's own history comes back as tickets that carry it.
+    final itemId = page.first.lines.first.itemId;
+    final withItem = await store.ticketsWithItem(itemId);
     expect(withItem, isNotEmpty);
-    expect(withItem.every((t) => t.lines.any((l) => l.itemId == item.id)), isTrue);
+    expect(withItem.every((t) => t.lines.any((l) => l.itemId == itemId)), isTrue);
   });
 }

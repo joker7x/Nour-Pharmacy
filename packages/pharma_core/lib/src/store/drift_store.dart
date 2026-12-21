@@ -771,13 +771,20 @@ class DriftPharmacyStore implements PharmacyStore {
     final q = query.trim();
     if (q.isNotEmpty) {
       final like = '%$q%';
-      parts.add('(ticket_number LIKE ? OR customer_name LIKE ? '
-          'OR cashier LIKE ? OR lines LIKE ?)');
+      final day = isoDayPattern(q);
+      parts.add(day == null
+          ? '(ticket_number LIKE ? OR customer_name LIKE ? '
+              'OR cashier LIKE ? OR lines LIKE ? OR date LIKE ?)'
+          : '(ticket_number LIKE ? OR customer_name LIKE ? '
+              'OR cashier LIKE ? OR lines LIKE ? OR date LIKE ? '
+              'OR date_iso LIKE ?)');
       args.addAll([
         Variable<String>(like),
         Variable<String>(like),
         Variable<String>(like),
         Variable<String>(like),
+        Variable<String>(like),
+        if (day != null) Variable<String>(day),
       ]);
     }
     return parts.isEmpty ? '' : 'WHERE ${parts.join(' AND ')}';
@@ -869,7 +876,7 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   String _purchaseWhere(String from, String to, String query, String? status,
-      int? vendorId, List<Variable<Object>> args) {
+      int? vendorId, List<Variable<Object>> args, {int? itemId}) {
     final parts = <String>[];
     if (from.isNotEmpty) {
       parts.add('date_iso >= ?');
@@ -887,14 +894,25 @@ class DriftPharmacyStore implements PharmacyStore {
       parts.add('vendor_id = ?');
       args.add(Variable<int>(vendorId));
     }
+    if (itemId != null) {
+      parts.add('lines LIKE ?');
+      args.add(Variable<String>('%"itemId":$itemId,%'));
+    }
     final q = query.trim();
     if (q.isNotEmpty) {
       final like = '%$q%';
-      parts.add('(invoice_number LIKE ? OR vendor_name LIKE ? OR lines LIKE ?)');
+      final day = isoDayPattern(q);
+      parts.add(day == null
+          ? '(invoice_number LIKE ? OR vendor_name LIKE ? OR lines LIKE ? '
+              'OR date LIKE ?)'
+          : '(invoice_number LIKE ? OR vendor_name LIKE ? OR lines LIKE ? '
+              'OR date LIKE ? OR date_iso LIKE ?)');
       args.addAll([
         Variable<String>(like),
         Variable<String>(like),
         Variable<String>(like),
+        Variable<String>(like),
+        if (day != null) Variable<String>(day),
       ]);
     }
     return parts.isEmpty ? '' : 'WHERE ${parts.join(' AND ')}';
@@ -907,11 +925,13 @@ class DriftPharmacyStore implements PharmacyStore {
     String query = '',
     String? status,
     int? vendorId,
+    int? itemId,
     int limit = 200,
     int offset = 0,
   }) async {
     final args = <Variable<Object>>[];
-    final where = _purchaseWhere(from, to, query, status, vendorId, args);
+    final where =
+        _purchaseWhere(from, to, query, status, vendorId, args, itemId: itemId);
     final rows = await db.customSelect(
       'SELECT * FROM purchase_invoices $where '
       'ORDER BY date_iso DESC, time DESC, invoice_number DESC '
@@ -928,9 +948,11 @@ class DriftPharmacyStore implements PharmacyStore {
     String query = '',
     String? status,
     int? vendorId,
+    int? itemId,
   }) async {
     final args = <Variable<Object>>[];
-    final where = _purchaseWhere(from, to, query, status, vendorId, args);
+    final where =
+        _purchaseWhere(from, to, query, status, vendorId, args, itemId: itemId);
     final row = await db.customSelect(
       'SELECT COUNT(*) AS n, COALESCE(SUM(grand_total), 0) AS total '
       'FROM purchase_invoices $where',
