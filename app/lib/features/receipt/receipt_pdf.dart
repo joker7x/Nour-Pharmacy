@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pharma_core/pharma_core.dart';
 
+import '../../data/arabic_counts.dart';
 import '../../data/doc_barcode.dart';
 
 /// The ticket as paper: 80 mm wide, the width of the shop's till roll, so what
@@ -61,7 +62,7 @@ Future<Uint8List> receiptPdf(
                   style: pw.TextStyle(font: regular, fontSize: 9)),
             ),
             pw.Center(
-              child: pw.Text('${_date(ticket.date)} · ${ticket.time}',
+              child: pw.Text('${printedDate(ticket.date)} · ${ticket.time}',
                   style: pw.TextStyle(font: regular, fontSize: 8.5)),
             ),
             if (ticket.customerName != null &&
@@ -126,11 +127,7 @@ Future<Uint8List> receiptPdf(
 }
 
 /// `2026-12-18` the way he writes it: 18/12/2026.
-String _date(String raw) {
-  final parts = raw.split('-');
-  if (parts.length != 3) return raw;
-  return '${parts[2]}/${parts[1]}/${parts[0]}';
-}
+
 
 /// The price of the unit the quantity is counted in.
 /// The price one of the units on the line was sold for: the box price when

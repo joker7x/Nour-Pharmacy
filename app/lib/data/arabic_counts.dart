@@ -63,3 +63,12 @@ String partsInBox(int parts, {String? form}) {
   if (parts <= 10) return 'العلبة $parts $many';
   return 'العلبة $parts $one';
 }
+
+/// A date as it goes on paper: `18/12/2026`, day first. He reads day, month,
+/// year, and every printed document says it that way.
+String printedDate(String raw) {
+  final parts = raw.split('-');
+  if (parts.length != 3) return raw;
+  if (parts[0].length != 4) return raw;
+  return '${parts[2]}/${parts[1]}/${parts[0]}';
+}

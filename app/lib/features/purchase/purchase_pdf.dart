@@ -5,6 +5,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pharma_core/pharma_core.dart';
 
+import '../../data/arabic_counts.dart';
+
 /// A supplier's invoice as paper: the shop, the supplier, the number and the
 /// date, every line with its boxes, its cost and its discount, then the
 /// invoice discount and the total. Printed on the XP-233B or sent as a PDF,
@@ -48,8 +50,8 @@ Future<Uint8List> purchasePdf(
           pw.SizedBox(height: 4),
           _row('المورد', invoice.vendorName, regular, bold),
           _row('رقم الفاتورة', invoice.invoiceCode, regular, bold),
-          _row('التاريخ', '${invoice.invoiceDate} · ${invoice.time}', regular,
-              bold),
+          _row('التاريخ', '${printedDate(invoice.invoiceDate)} · ${invoice.time}',
+              regular, bold),
           if (invoice.status == 'voided')
             pw.Center(
                 child: pw.Text('ملغاة',
