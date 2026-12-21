@@ -21,8 +21,8 @@ import 'label_template.dart';
 ///    done in the bitmap itself, not with DIRECTION.
 ///
 /// [code] is printed as a Code 128 at [narrow] dots a module. When it cannot fit
-/// across the label at that width the bar is left off rather than printed too
-/// thin to scan, and [barcodeFits] says so before the job is built.
+/// in its band at that width the bar is left off rather than printed too thin
+/// to scan, and [barcodeFits] says so before the job is built.
 Uint8List labelJob({
   required LabelBitmap label,
   required String code,
@@ -41,11 +41,10 @@ Uint8List labelJob({
         'BITMAP 0,0,${label.rowBytes},${label.height},0,'))
     ..add(tsplBits(label.rows))
     ..add(utf8.encode('\r\n'));
-  if (label.barcodeHeight > 0 &&
-      barcodeFits(label, code, narrow: narrow, quietZone: quietZone)) {
-    job.add(utf8.encode('BARCODE ${barcodeX(label, code, narrow)},'
-        '${label.barcodeTop},"128",${label.barcodeHeight},1,0,'
-        '$narrow,$narrow,"$code"\r\n'));
+  if (barcodeFits(label, code, narrow: narrow, quietZone: quietZone)) {
+    final bar = barPlacement(label, code, narrow: narrow, quietZone: quietZone);
+    job.add(utf8.encode('BARCODE ${bar.x},${bar.y},"128",${label.barcodeHeight},'
+        '1,${bar.rotation},$narrow,$narrow,"$code"\r\n'));
   }
   job.add(utf8.encode('PRINT $copies,1\r\n'));
   return job.toBytes();
@@ -54,6 +53,61 @@ Uint8List labelJob({
 /// The quiet zone either side of the bars, in dots: 10 dots is 1.25 mm, the
 /// narrowest the Code 128 standard allows at this resolution.
 const int kLabelQuietDots = 10;
+
+/// Where the printer is told to start the bars, which way they run, and how
+/// long the bar is.
+class BarPlacement {
+  const BarPlacement(this.x, this.y, this.rotation, this.length);
+
+  final int x;
+  final int y;
+  final int rotation;
+  final int length;
+}
+
+/// The BARCODE command's own geometry, worked out from the blank band the
+/// renderer left for it.
+///
+/// TSPL turns a barcode clockwise about the point it is given, so at 90° the
+/// bar runs down the page from that point, at 180° it runs back to the left,
+/// and at 270° it runs up. The band is centred along its long side either way.
+BarPlacement barPlacement(LabelBitmap label, String code,
+    {int narrow = 2, int quietZone = kLabelQuietDots}) {
+  final length = barcodeModules(code) * narrow;
+  final room = barRoom(label);
+  final slack = room - length;
+  final offset = slack > 0 ? slack ~/ 2 : 0;
+  switch (label.barcodeRotation % 360) {
+    case 90:
+      return BarPlacement(
+          label.barcodeLeft + label.barcodeWidth,
+          label.barcodeTop + offset,
+          90,
+          length);
+    case 180:
+      return BarPlacement(
+          label.barcodeLeft + label.barcodeWidth - offset,
+          label.barcodeTop + label.barcodeHeight,
+          180,
+          length);
+    case 270:
+      return BarPlacement(
+          label.barcodeLeft,
+          label.barcodeTop + label.barcodeHeight - offset,
+          270,
+          length);
+    default:
+      return BarPlacement(
+          label.barcodeLeft + offset, label.barcodeTop, 0, length);
+  }
+}
+
+/// How much room the bars have across the band, in dots.
+int barRoom(LabelBitmap label) {
+  if (!label.hasBarcode) return 0;
+  final turned = label.barcodeRotation % 180 != 0;
+  return turned ? label.barcodeHeight : label.barcodeWidth;
+}
 
 /// The label as TSPL wants it: one bit a dot, and the bit set means paper.
 ///
@@ -72,14 +126,15 @@ Uint8List tsplBits(Uint8List dots) {
 /// a stop of thirteen. Digits pair up into code set C, so a run of digits is
 /// half the symbols.
 int barcodeModules(String code) {
-  final digits = code.isNotEmpty && code.codeUnits.every((c) => c >= 48 && c <= 57);
+  final digits =
+      code.isNotEmpty && code.codeUnits.every((c) => c >= 48 && c <= 57);
   final data = digits
       ? (code.length.isEven ? code.length ~/ 2 : 1 + (code.length - 1) ~/ 2)
       : code.length;
   return 11 * (data + 2) + 13;
 }
 
-/// Whether the bar can be printed across the label at [narrow] dots a module
+/// Whether the bar can be printed across its band at [narrow] dots a module
 /// with a quiet zone either side. Code 128 carries no Arabic and no bytes over
 /// 127, so such a code is refused too: a bar that cannot be read back is worse
 /// than no bar.
@@ -87,13 +142,12 @@ bool barcodeFits(LabelBitmap label, String code,
     {int narrow = 2, int quietZone = kLabelQuietDots}) {
   if (code.isEmpty) return false;
   if (code.codeUnits.any((c) => c > 126)) return false;
+  if (!label.hasBarcode) return false;
   final width = barcodeModules(code) * narrow;
-  return width + quietZone * 2 <= label.width;
+  return width + quietZone * 2 <= barRoom(label);
 }
 
-/// Where the bar starts so that it sits in the middle of the label.
-int barcodeX(LabelBitmap label, String code, int narrow) {
-  final width = barcodeModules(code) * narrow;
-  final x = (label.width - width) ~/ 2;
-  return x < 0 ? 0 : x;
-}
+/// Where the bar starts so that it sits in the middle of the label, at a label
+/// that is not turned.
+int barcodeX(LabelBitmap label, String code, int narrow) =>
+    barPlacement(label, code, narrow: narrow).x;

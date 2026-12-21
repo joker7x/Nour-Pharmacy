@@ -52,6 +52,7 @@ class LabelPrinter {
     required Item item,
     required int copies,
     required String pharmacy,
+    LabelTemplate? template,
   }) async {
     final devices = await attached();
     if (devices.isEmpty) {
@@ -69,9 +70,9 @@ class LabelPrinter {
     }
     final device = remembered.isNotEmpty ? remembered.first : devices.first;
 
-    final template = _template(settings).copyWith(copies: copies);
+    final chosen = (template ?? _template(settings)).copyWith(copies: copies);
     final label = await renderLabel(
-      template,
+      chosen,
       LabelValues(
         pharmacy: pharmacy,
         itemName: _labelName(item),
@@ -83,7 +84,7 @@ class LabelPrinter {
     final job = labelJob(
       label: label,
       code: item.itemCode,
-      template: template,
+      template: chosen,
     );
     final result = await _deliver(device, job);
     if (result.ok) await store.setAppSetting(_remembered, device.key);
@@ -133,6 +134,7 @@ class LabelPrinter {
   Future<LabelPrintResult> printTestLabel({
     required PharmacyStore store,
     required String pharmacy,
+    LabelTemplate? template,
   }) async {
     final devices = await attached();
     if (devices.isEmpty) {
@@ -147,9 +149,9 @@ class LabelPrinter {
           'فيه أكتر من طابعة متوصلة. سيب واحدة بس على الكابل وجرّب تاني.');
     }
     final device = remembered.isNotEmpty ? remembered.first : devices.first;
-    final template = _template(settings);
+    final chosen = template ?? _template(settings);
     final label = await renderLabel(
-      template,
+      chosen,
       LabelValues(
         pharmacy: pharmacy,
         itemName: 'مبيعات غير مكودة',
@@ -157,7 +159,7 @@ class LabelPrinter {
         code: 'I1',
       ),
     );
-    final job = labelJob(label: label, code: 'I1', template: template);
+    final job = labelJob(label: label, code: 'I1', template: chosen);
     final result = await _deliver(device, job);
     if (result.ok) await store.setAppSetting(_remembered, device.key);
     return result;
@@ -170,7 +172,7 @@ class LabelPrinter {
     final chosen = saved.where((t) => t.name == wanted);
     final base = chosen.isNotEmpty
         ? chosen.first
-        : (saved.isNotEmpty ? saved.first : const LabelTemplate(name: 'ليبل'));
+        : (saved.isNotEmpty ? saved.first : const LabelTemplate(name: 'ليبل صنف'));
     return base.copyWith(
         rotation: int.tryParse(settings['printer.rotation'] ?? '') ?? base.rotation);
   }

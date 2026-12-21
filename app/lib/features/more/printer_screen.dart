@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 import '../../data/arabic_counts.dart';
@@ -142,6 +143,19 @@ class _PrinterScreenState extends ConsumerState<PrinterScreen> {
               : '${kDevices.of(_devices.length)} على السلك',
       actionIcon: Icons.refresh,
       onAction: _refresh,
+      // The label itself: every line, every size, every number the printer
+      // takes. One tap from here, and the preview is the same bitmap that goes
+      // down the cable.
+      extraActions: [
+        InkWell(
+          onTap: () => context.push('/label'),
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Icon(Icons.tune, size: 18, color: kPalette.ink),
+          ),
+        ),
+      ],
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, _devices.isEmpty && !_loading ? 120 : 8, 16, 16),
         children: [

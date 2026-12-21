@@ -162,7 +162,7 @@ class LabelTemplate {
       };
 
   static LabelTemplate fromJson(Map<String, dynamic> json) => LabelTemplate(
-        name: (json['name'] as String?) ?? 'ليبل',
+        name: (json['name'] as String?) ?? 'ليبل صنف',
         widthMm: (json['widthMm'] as num?)?.toInt() ?? 38,
         heightMm: (json['heightMm'] as num?)?.toInt() ?? 25,
         gapMm: (json['gapMm'] as num?)?.toInt() ?? 2,

@@ -15,8 +15,11 @@ import 'label_template.dart';
 ///
 /// The barcode is not drawn: it is left as a blank band and the printer draws
 /// the bars itself, because a scanner reads the printer's bars far better than
-/// a phone's. The band's place is recorded on the result.
-Future<LabelBitmap> renderLabel(LabelTemplate template, LabelValues values) async {
+/// a phone's. The band is recorded on the result in the dots of the finished
+/// bitmap, together with the way the bars have to run, so the job can put the
+/// printer's own BARCODE command in the right place at any quarter turn.
+Future<LabelBitmap> renderLabel(
+    LabelTemplate template, LabelValues values) async {
   final dotsWide = template.widthMm * 8;
   final dotsHigh = template.heightMm * 8;
   final turn = ((template.rotation % 360) + 360) % 360;
@@ -25,8 +28,10 @@ Future<LabelBitmap> renderLabel(LabelTemplate template, LabelValues values) asyn
   final outH = sideways ? dotsWide : dotsHigh;
 
   final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()));
-  canvas.drawRect(Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
+  final canvas =
+      Canvas(recorder, Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()));
+  canvas.drawRect(
+      Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
       Paint()..color = const Color(0xFFFFFFFF));
 
   canvas.save();
@@ -36,16 +41,16 @@ Future<LabelBitmap> renderLabel(LabelTemplate template, LabelValues values) asyn
 
   const margin = 4.0;
   var top = margin;
-  var barcodeTop = 0;
-  var barcodeHeight = 0;
+  var bandTop = 0.0;
+  var bandHeight = 0;
 
   for (final field in template.fields) {
     if (!field.visible) continue;
     if (field.kind == LabelFieldKind.barcode) {
       final band = field.height.toDouble();
       if (top + band > dotsHigh - margin) break;
-      barcodeTop = top.round();
-      barcodeHeight = field.height;
+      bandTop = top;
+      bandHeight = field.height;
       top += band;
       continue;
     }
@@ -110,14 +115,68 @@ Future<LabelBitmap> renderLabel(LabelTemplate template, LabelValues values) asyn
       }
     }
   }
+
+  // The band as it sits in the finished bitmap. It was laid out in the label's
+  // own frame, where the bars run across the width; the quarter turn takes it
+  // with it, and the bars turn with it too.
+  final band = _turnRect(
+    left: margin,
+    top: bandTop,
+    width: dotsWide - margin * 2,
+    height: bandHeight.toDouble(),
+    turn: turn,
+    dotsWide: dotsWide,
+    dotsHigh: dotsHigh,
+  );
+
   return LabelBitmap(
     width: outW,
     height: outH,
     rows: rows,
     rotation: turn,
-    barcodeTop: sideways ? barcodeTop : barcodeTop,
-    barcodeHeight: barcodeHeight,
+    barcodeLeft: bandHeight > 0 ? band.$1.round() : 0,
+    barcodeTop: bandHeight > 0 ? band.$2.round() : 0,
+    barcodeWidth: bandHeight > 0 ? band.$3.round() : 0,
+    barcodeHeight: bandHeight > 0 ? band.$4.round() : 0,
+    barcodeRotation: bandHeight > 0 ? turn : 0,
   );
+}
+
+/// A rectangle from the label's own frame as it lands in the turned bitmap.
+(int, int, int, int) _turnRect({
+  required double left,
+  required double top,
+  required double width,
+  required double height,
+  required int turn,
+  required int dotsWide,
+  required int dotsHigh,
+}) {
+  switch (turn) {
+    case 90:
+      return (
+        (dotsHigh - top - height).round(),
+        left.round(),
+        height.round(),
+        width.round(),
+      );
+    case 180:
+      return (
+        left.round(),
+        (dotsHigh - top - height).round(),
+        width.round(),
+        height.round(),
+      );
+    case 270:
+      return (
+        top.round(),
+        (dotsWide - left - width).round(),
+        height.round(),
+        width.round(),
+      );
+    default:
+      return (left.round(), top.round(), width.round(), height.round());
+  }
 }
 
 /// The label as it was drawn before he had a template: the same five lines in
