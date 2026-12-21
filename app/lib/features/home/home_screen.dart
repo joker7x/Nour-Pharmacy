@@ -72,9 +72,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       lowStock: items.where((item) => isShortage(item, moved)).length,
       expiring:
           items.where((item) => daysToExpiry(item.expiryDate, now) <= 30).length,
-      // The same shelf المخزون lists: a hidden item is off it, so it is not
-      // counted here either.
-      items: items.where((item) => !item.hidden).length,
+      // Exactly the shelf المخزون opens on: the items with a balance, and a
+      // deleted one is off it. Two screens that count the same shelf have to
+      // print the same number.
+      items: items
+          .where((item) =>
+              !item.hidden && (item.stockPacks != 0 || item.stockUnits != 0))
+          .length,
     );
   }
 
