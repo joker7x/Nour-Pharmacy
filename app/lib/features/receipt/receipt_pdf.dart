@@ -79,8 +79,12 @@ Future<Uint8List> receiptPdf(
                   children: [
                     pw.Text(line.name,
                         style: pw.TextStyle(font: bold, fontSize: 9)),
+                    // The quantity and the price beside it are always the
+                    // same unit: boxes with the box price, strips with the
+                    // strip price. A customer reading «2 شريط × 87.50» would
+                    // be right to argue.
                     row(
-                      _qty(line),
+                      '${_qty(line)} × ${_unitPrice(line).plain}',
                       line.lineTotal.plain,
                     ),
                   ],
@@ -111,6 +115,10 @@ String _date(String raw) {
   if (parts.length != 3) return raw;
   return '${parts[2]}/${parts[1]}/${parts[0]}';
 }
+
+/// The price of the unit the quantity is counted in.
+Money _unitPrice(SaleLine line) =>
+    line.packs > 0 ? line.salesPrice : line.unitPrice;
 
 String _qty(SaleLine line) {
   final parts = <String>[];

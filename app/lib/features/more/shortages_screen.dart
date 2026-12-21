@@ -5,6 +5,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
+import '../../data/shortages.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sub_page.dart';
@@ -23,6 +24,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
   final TextEditingController _name = TextEditingController();
   late Future<List<ShortageNote>> _notes;
   late Future<List<Item>> _items;
+  Set<int> _moved = const {};
   DateTime _day = _today();
   int _tab = 0;
 
@@ -41,6 +43,9 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
     super.initState();
     _notes = _loadNotes();
     _items = ref.read(storeProvider).allItems();
+    _loadMoved().then((moved) {
+      if (moved.isNotEmpty && mounted) setState(() => _moved = moved);
+    });
   }
 
   @override
@@ -65,10 +70,19 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
   Future<List<ShortageNote>> _loadNotes() =>
       ref.read(storeProvider).shortageNotesBetween(_dayKey, _dayKey);
 
+  /// The same definition of a shortage the home page, المخزون and المزيد use:
+  /// an item an operation has touched that is under its own limit. One rule,
+  /// four screens, one number.
+  Future<Set<int>> _loadMoved() =>
+      ref.read(storeProvider).movedItemIds();
+
   void _refresh() {
     setState(() {
       _notes = _loadNotes();
       _items = ref.read(storeProvider).allItems();
+      _loadMoved().then((moved) {
+        if (mounted) setState(() => _moved = moved);
+      });
     });
   }
 
@@ -116,7 +130,9 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
           future: _items,
           builder: (context, itemSnapshot) {
             final all = itemSnapshot.data ?? const <Item>[];
-            final short = all.where((item) => item.isBelowMin).toList()
+            final short = all
+                .where((item) => isShortage(item, _moved))
+                .toList()
               ..sort((a, b) => _deficit(a).compareTo(_deficit(b)));
             return SubPage(
               title: _tab == 0

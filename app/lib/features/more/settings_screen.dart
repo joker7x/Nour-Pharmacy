@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/label_template.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
@@ -30,6 +31,8 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _shop = 'صيدلية النور';
   String _phone = '';
+  String _templates = '';
+  String _defaultTemplate = '';
   bool _loaded = false;
 
   @override
@@ -44,6 +47,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() {
       _shop = values['shop_name'] ?? 'صيدلية النور';
       _phone = values['shop_phone'] ?? '';
+      _templates = values['label.templates'] ?? '';
+      _defaultTemplate = values['label.default'] ?? '';
       _loaded = true;
     });
   }
@@ -130,12 +135,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _phone = value);
   }
 
+  /// The label's own size, from the template he designed, so this line can
+  /// never disagree with the label screen.
+  String get _labelSize {
+    final saved = LabelTemplate.decodeAll(_templates);
+    final wanted = _defaultTemplate;
+    final chosen = saved.where((t) => t.name == wanted);
+    final template = chosen.isNotEmpty
+        ? chosen.first
+        : (saved.isNotEmpty ? saved.first : const LabelTemplate(name: 'ليبل صنف'));
+    return '\u2066${template.widthMm} × ${template.heightMm}\u2069 مم';
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
     return SubPage(
       title: 'الإعدادات',
-      subtitle: 'صيدلية النور',
+      subtitle: _shop,
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
@@ -159,8 +176,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: 'مكان البيانات',
             subtitle: kIsWeb
                 ? 'نسخة تجربة على المتصفح: البيانات في الذاكرة وبتضيع مع التحديث'
-                : 'قاعدة بيانات على الجهاز · تشتغل بدون نت',
-            value: kIsWeb ? 'ذاكرة' : 'على الجهاز',
+                : 'محفوظة على الموبايل نفسه · بتفضل زي ما هي لو قفلت التطبيق '
+                    'أو رجعت تفتحه، ومش محتاجة نت',
+            value: kIsWeb ? 'ذاكرة' : 'على الموبايل',
           ),
           ListRow(
             title: 'تليفون الصيدلية',
@@ -179,7 +197,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
             child: Text(
               'النسخ الاحتياطي والمزامنة مع السيرفر لسه مش مفعّلين. '
-              'الطباعة بتخرج من طابعة الجهاز، والباركود بيتطبع 40 × 25 مم.',
+              'الطباعة بتخرج من طابعة الجهاز، والليبل بمقاس $_labelSize '
+              'زي ما هو متظبط في تصميم الليبل.',
               textAlign: TextAlign.end,
               style: TextStyle(fontSize: 11.5, color: palette.muted),
             ),

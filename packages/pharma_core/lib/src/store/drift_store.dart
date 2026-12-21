@@ -433,10 +433,11 @@ class DriftPharmacyStore implements PharmacyStore {
 
   @override
   Future<int> nextTicketNumber(String date) async {
+    // One run of numbers for the whole shop, not one per day: a receipt that
+    // says 1 has to be the first invoice there ever was, not the first today.
     final row = await db.customSelect(
       'SELECT COALESCE(MAX(CAST(ticket_number AS INTEGER)), 0) + 1 AS n '
-      'FROM pos_tickets WHERE date = ?',
-      variables: [Variable.withString(date)],
+      'FROM pos_tickets',
       readsFrom: {db.posTickets},
     ).getSingle();
     return row.read<int>('n');

@@ -154,7 +154,13 @@ class MemoryPharmacyStore implements PharmacyStore {
       return ticket.lines.any(
           (line) => line.name.contains(q) || line.itemCode.contains(q));
     }).toList()
-      ..sort((a, b) => b.ticketNumber.compareTo(a.ticketNumber));
+      ..sort((a, b) {
+        final byDay = _isoOf(b.date).compareTo(_isoOf(a.date));
+        if (byDay != 0) return byDay;
+        final byTime = b.time.compareTo(a.time);
+        if (byTime != 0) return byTime;
+        return b.ticketNumber.compareTo(a.ticketNumber);
+      });
   }
 
   @override

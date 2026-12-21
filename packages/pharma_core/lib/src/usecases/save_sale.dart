@@ -117,9 +117,12 @@ class SaveSale {
           'paid ${paid.plain} is below the total ${grandTotal.plain}');
     }
 
-    final date = formatDate(request.at);
     final ticketId = request.ticketId ?? ids.next();
     final editing = request.replace ? await store.ticketById(ticketId) : null;
+    // An edit is the same sale, corrected: it keeps the day, the time and the
+    // shift it was rung on. Re-dating it would move money into another shift
+    // and rewrite the time on the customer's receipt.
+    final date = editing?.date ?? formatDate(request.at);
     final sequence = editing != null
         ? int.tryParse(editing.ticketNumber) ?? 0
         : await store.nextTicketNumber(date);
@@ -128,9 +131,9 @@ class SaveSale {
       ticketNumber: editing?.ticketNumber ?? '$sequence',
       type: request.type,
       date: date,
-      time: formatTime(request.at),
-      createdAt: request.at.toIso8601String(),
-      shiftId: request.shiftId,
+      time: editing?.time ?? formatTime(request.at),
+      createdAt: editing?.createdAt ?? request.at.toIso8601String(),
+      shiftId: editing?.shiftId ?? request.shiftId,
       cashierName: request.cashierName,
       lines: lines,
       subtotal: subtotal,

@@ -72,7 +72,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       lowStock: items.where((item) => isShortage(item, moved)).length,
       expiring:
           items.where((item) => daysToExpiry(item.expiryDate, now) <= 30).length,
-      items: items.length,
+      // The same shelf المخزون lists: a hidden item is off it, so it is not
+      // counted here either.
+      items: items.where((item) => !item.hidden).length,
     );
   }
 
