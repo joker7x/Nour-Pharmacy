@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show ByteData, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -40,7 +40,13 @@ const String kShippedDatabase = 'assets/pharmacy-base.sqlite.gz';
 Future<void> _placeShippedDatabase(String directory) async {
   final file = File(p.join(directory, 'pharmacy.sqlite'));
   if (file.existsSync()) return;
-  final data = await rootBundle.load(kShippedDatabase);
+  ByteData data;
+  try {
+    data = await rootBundle.load(kShippedDatabase);
+  } catch (_) {
+    // A build shipped without the database: the import brings it in instead.
+    return;
+  }
   final bytes =
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   final unpacked = gzip.decode(bytes);
