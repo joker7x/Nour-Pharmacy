@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import 'package:barcode/barcode.dart' as bc;
+
 import 'label_bitmap.dart';
 import 'label_template.dart';
 
@@ -18,8 +20,13 @@ import 'label_template.dart';
 /// a phone's. The band is recorded on the result in the dots of the finished
 /// bitmap, together with the way the bars have to run, so the job can put the
 /// printer's own BARCODE command in the right place at any quarter turn.
+/// [drawBars] paints the barcode into the picture itself, so a preview shows
+/// the label he is about to print. The printer's own job leaves it off and lets
+/// the printer draw the bars, which scan better than a phone's dots: the band
+/// and its position are the same either way.
 Future<LabelBitmap> renderLabel(
-    LabelTemplate template, LabelValues values) async {
+    LabelTemplate template, LabelValues values,
+    {bool drawBars = false}) async {
   // The label lays itself out on the paper first: the preview, the PNG and the
   // printer's bytes all come through here, so all three are the same label.
   template = template.autoFitLayout();
@@ -51,6 +58,7 @@ Future<LabelBitmap> renderLabel(
     if (!field.visible) continue;
     if (field.kind == LabelFieldKind.barcode) {
       final band = field.height.toDouble();
+      final code = values.forField(field);
       // The bar goes on the label whatever the lines above it did: a run of
       // labels where the last one came out without its bar is worse than one
       // line losing a letter.
@@ -60,6 +68,9 @@ Future<LabelBitmap> renderLabel(
       bandTop = at;
       bandHeight = field.height;
       top = at + band;
+      if (drawBars && code.isNotEmpty) {
+        _drawBars(canvas, code, field, margin, at, dotsWide, band);
+      }
       continue;
     }
     final text = values.forField(field);
@@ -155,6 +166,34 @@ Future<LabelBitmap> renderLabel(
 }
 
 /// A rectangle from the label's own frame as it lands in the turned bitmap.
+/// Draws the bars where the printer would put them, so the picture on the
+/// screen is the label on the paper.
+void _drawBars(Canvas canvas, String code, LabelField field, double margin,
+    double top, int dotsWide, double band) {
+  final width = dotsWide - margin * 2;
+  if (width <= 0 || band <= 0) return;
+  final type = switch (field.symbology) {
+    BarcodeSymbology.code128 => bc.Barcode.code128(),
+    BarcodeSymbology.ean13 => bc.Barcode.ean13(),
+    BarcodeSymbology.code39 => bc.Barcode.code39(),
+  };
+  final Iterable<bc.BarcodeElement> bars;
+  try {
+    bars = type.make(code, width: width, height: band);
+  } catch (_) {
+    return;
+  }
+  final ink = Paint()..color = const Color(0xFF000000);
+  for (final element in bars) {
+    if (element is! bc.BarcodeBar || !element.black) continue;
+    canvas.drawRect(
+      Rect.fromLTWH(margin + element.left, top + element.top,
+          element.width <= 0 ? 1 : element.width, element.height),
+      ink,
+    );
+  }
+}
+
 (int, int, int, int) _turnRect({
   required double left,
   required double top,

@@ -90,7 +90,8 @@ class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
   Future<void> _draw() async {
     final ticket = ++_draws;
     final template = _template.copyWith(rotation: _deviceRotation);
-    final label = await renderLabel(template, _values);
+    // The preview draws the bar itself, so what he sees is what comes out.
+    final label = await renderLabel(template, _values, drawBars: true);
     // A slower draw that lands after a newer one must not overwrite it.
     if (!mounted || ticket != _draws) return;
     setState(() => _label = label);
