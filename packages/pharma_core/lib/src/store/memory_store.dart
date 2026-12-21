@@ -132,7 +132,8 @@ class MemoryPharmacyStore implements PharmacyStore {
       {String from = '',
       String to = '',
       String query = '',
-      String? status}) {
+      String? status,
+      String? type}) {
     final q = query.trim();
     final start = from.isEmpty ? '' : _isoOf(from);
     final end = to.isEmpty ? '' : _isoOf(to);
@@ -141,6 +142,7 @@ class MemoryPharmacyStore implements PharmacyStore {
       if (start.isNotEmpty && day.compareTo(start) < 0) return false;
       if (end.isNotEmpty && day.compareTo(end) > 0) return false;
       if (status != null && ticket.status != status) return false;
+      if (type != null && ticket.type != type) return false;
       if (q.isEmpty) return true;
       if (ticket.ticketNumber.contains(q)) return true;
       if ((ticket.customerName ?? '').contains(q)) return true;
@@ -169,10 +171,12 @@ class MemoryPharmacyStore implements PharmacyStore {
     String to = '',
     String query = '',
     String? status,
+    String? type,
     int limit = 200,
     int offset = 0,
   }) async {
-    final all = _ticketMatches(from: from, to: to, query: query, status: status);
+    final all = _ticketMatches(
+        from: from, to: to, query: query, status: status, type: type);
     return all.skip(offset).take(limit).toList();
   }
 
@@ -500,6 +504,12 @@ class MemoryPharmacyStore implements PharmacyStore {
           .toList()
         ..sort((a, b) =>
             _isoDay(b.invoiceDate).compareTo(_isoDay(a.invoiceDate)));
+
+  @override
+  Future<void> copyDatabaseTo(String path) async {
+    // Nothing on disk to copy: the memory store is a test and a browser.
+    throw UnsupportedError('the memory store has no file to copy');
+  }
 
   @override
   Future<List<Expense>> expensesBetween(String fromDate, String toDate) async =>

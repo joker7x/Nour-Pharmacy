@@ -529,9 +529,13 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
     final palette = kPalette;
     return InkWell(
       onTap: () => Navigator.of(context).pop(value),
+      // A fixed height on every row, and the label centred in it: a sheet of
+      // uneven rows is where a tap lands on the row above the one he read.
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        height: 54,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: palette.line)),
         ),

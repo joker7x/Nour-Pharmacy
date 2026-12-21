@@ -5,12 +5,15 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pharma_core/pharma_core.dart';
 
+import '../../data/doc_barcode.dart';
+
 /// The ticket as paper: 80 mm wide, the width of the shop's till roll, so what
 /// he prints or sends is what he hands over.
 Future<Uint8List> receiptPdf(
   PosTicket ticket, {
   String pharmacy = 'صيدلية النور',
   String phone = '',
+  DocBarcode barcode = const DocBarcode(),
 }) async {
   final regular = await _load('IBMPlexSansArabic-Regular.ttf');
   final bold = await _load('IBMPlexSansArabic-Bold.ttf');
@@ -84,7 +87,7 @@ Future<Uint8List> receiptPdf(
                     // strip price. A customer reading «2 شريط × 87.50» would
                     // be right to argue.
                     row(
-                      '${_qty(line)} × ${_unitPrice(line).plain}',
+                      receiptLineText(line),
                       line.lineTotal.plain,
                     ),
                   ],
@@ -96,6 +99,19 @@ Future<Uint8List> receiptPdf(
             pw.SizedBox(height: 4),
             row('المدفوع', ticket.paidAmount.plain),
             row('الباقي', ticket.changeAmount.plain),
+            // The bar he asked for, drawn by the phone from the same encoder
+            // as the label screen's preview, and left out entirely when he
+            // turned it off or the value cannot be carried.
+            docBarcodeWidget(
+              barcode,
+              value: docBarcodeValue(
+                barcode,
+                number: ticket.ticketNumber,
+                total: ticket.grandTotal.plain,
+                name: ticket.customerName ?? '',
+              ),
+              font: regular,
+            ),
             pw.SizedBox(height: 8),
             pw.Center(
               child: pw.Text('شكراً، ${ticket.cashierName}',
@@ -117,10 +133,18 @@ String _date(String raw) {
 }
 
 /// The price of the unit the quantity is counted in.
-Money _unitPrice(SaleLine line) =>
+/// The price one of the units on the line was sold for: the box price when
+/// boxes went out, the strip price when strips did. It is what the line's
+/// money divides into, so the receipt multiplies out.
+Money receiptUnitPrice(SaleLine line) =>
     line.packs > 0 ? line.salesPrice : line.unitPrice;
 
-String _qty(SaleLine line) {
+/// `2 علبة × 87.50` — the count, the unit it was counted in, and the price of
+/// that one unit, so every line on the paper multiplies out to its total.
+String receiptLineText(SaleLine line) =>
+    '${receiptQty(line)} × ${receiptUnitPrice(line).plain}';
+
+String receiptQty(SaleLine line) {
   final parts = <String>[];
   if (line.packs > 0) parts.add('${line.packs} علبة');
   if (line.units > 0) parts.add('${line.units} شريط');

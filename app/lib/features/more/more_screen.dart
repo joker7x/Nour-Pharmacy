@@ -112,6 +112,12 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                         onTap: () => context.go('/shift'),
                       ),
                       _row(
+                        icon: Icons.undo,
+                        label: 'المرتجعات',
+                        value: '',
+                        onTap: () => context.go('/returns'),
+                      ),
+                      _row(
                         icon: Icons.insights,
                         label: 'التقارير والأرباح',
                         value: (stats?.profit ?? Money.zero).grouped,

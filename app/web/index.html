@@ -30,7 +30,7 @@
     screen, and it is up to the app to keep its own content out of the way,
     which is what `SafeArea` is for.
   -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -43,6 +43,25 @@
 
   <title>صيدلية النور — تجربة</title>
   <link rel="manifest" href="manifest.json">
+  <!--
+    The page is the app, edge to edge. Without this the browser can scroll the
+    page a little under the canvas, and a tap then lands on whatever sits that
+    far above the finger: rows open their neighbour's keypad. Pinned, the app's
+    own coordinates are the only coordinates.
+  -->
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      position: fixed;
+      overscroll-behavior: none;
+      background: #f6f4ef;
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
 </head>
 <body>
   <!--

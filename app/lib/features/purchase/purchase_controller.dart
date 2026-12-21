@@ -207,7 +207,9 @@ class PurchaseController extends Notifier<PurchaseState> {
       lines.add(PurchaseLineInput(
         item: item,
         publicPrice: item.salesPrice,
-        pharmacistPrice: item.salesPrice,
+        // What he pays the supplier is the cost on the item, not the patient
+        // price: ordering from the item page must not book the box over cost.
+        pharmacistPrice: item.costPrice,
       ));
     }
     state = state.copyWith(lines: lines, clearError: true);

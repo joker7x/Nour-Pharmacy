@@ -10,6 +10,8 @@ import 'features/inventory/item_history_screen.dart';
 import 'features/inventory/item_screen.dart';
 import 'features/more/barcode_screen.dart';
 import 'features/more/label_editor_screen.dart';
+import 'features/more/receipt_barcode_screen.dart';
+import 'features/more/returns_screen.dart';
 import 'features/more/printer_screen.dart';
 import 'features/more/customers_screen.dart';
 import 'features/more/dead_screen.dart';
@@ -30,7 +32,9 @@ import 'theme/theme.dart';
 import 'widgets/back_scope.dart';
 import 'theme/tokens.dart';
 
-final _router = GoRouter(
+/// The one router the app runs on. Exposed so a test that walks two flows in
+/// a row starts each one on the counter instead of where the last one ended.
+final appRouter = GoRouter(
   initialLocation: '/home',
   routes: [
     GoRoute(
@@ -200,6 +204,20 @@ final _router = GoRouter(
       ),
     ),
     GoRoute(
+      path: '/returns',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const ReturnsScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/receipt-barcode',
+      builder: (_, __) => BackScope(
+        back: '/settings',
+        child: const ReceiptBarcodeScreen(),
+      ),
+    ),
+    GoRoute(
       path: '/label',
       builder: (_, __) => BackScope(
         back: '/printer',
@@ -225,7 +243,7 @@ class PharmacyApp extends StatelessWidget {
       title: 'صيدلية النور',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(kPalette),
-      routerConfig: _router,
+      routerConfig: appRouter,
       locale: const Locale('ar', 'EG'),
       supportedLocales: const [Locale('ar', 'EG'), Locale('en')],
       localizationsDelegates: const [

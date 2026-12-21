@@ -527,8 +527,22 @@ class _CartLine extends ConsumerStatefulWidget {
 class _CartLineState extends ConsumerState<_CartLine> {
   /// The count of the unit the line is on, typed straight into his keypad
   /// instead of a picker.
+  /// Kept until the line goes away: the dialog is still drawing itself as it
+  /// closes, so a controller disposed the moment it pops is a dead controller
+  /// under a live field.
+  final List<TextEditingController> _fields = [];
+
+  @override
+  void dispose() {
+    for (final field in _fields) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
   Future<void> _typeQuantity(BuildContext context, int current) async {
     final field = TextEditingController(text: '$current');
+    _fields.add(field);
     final value = await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -563,7 +577,6 @@ class _CartLineState extends ConsumerState<_CartLine> {
         ],
       ),
     );
-    field.dispose();
     if (value != null) {
       ref.read(saleControllerProvider.notifier).setQuantity(widget.index, value);
     }

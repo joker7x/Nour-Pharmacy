@@ -1,15 +1,17 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../data/backup.dart';
 import '../../data/label_template.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
 
-/// الإعدادات — what the app knows about itself: the shop, the label size, the
-/// version and where the data lives. Nothing here pretends to be a setting the
-/// app cannot yet keep.
+/// الإعدادات — the shop's own facts and the app's own numbers, all of them
+/// editable and all of them read back from where they are stored, so a save
+/// visibly lands on the screen it was made from.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -33,6 +35,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _phone = '';
   String _templates = '';
   String _defaultTemplate = '';
+  int _rounding = 0;
+  int _lowStock = 10;
+  int _discount = 0;
+  int _paperWidth = 80;
+  String _printer = '';
   bool _loaded = false;
 
   @override
@@ -49,60 +56,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _phone = values['shop_phone'] ?? '';
       _templates = values['label.templates'] ?? '';
       _defaultTemplate = values['label.default'] ?? '';
+      _rounding = int.tryParse(values['money.rounding'] ?? '') ?? 0;
+      _lowStock = int.tryParse(values['stock.low_default'] ?? '') ?? 10;
+      _discount = int.tryParse(values['sale.default_discount'] ?? '') ?? 0;
+      _paperWidth = int.tryParse(values['paper.width'] ?? '') ?? 80;
+      _printer = values['printer.device'] ?? '';
       _loaded = true;
     });
+  }
+
+  Future<void> _save(String key, String value) async {
+    await ref.read(storeProvider).setAppSetting(key, value);
+    await _load();
   }
 
   /// The shop's name is his: typed here and kept beside the data, and every
   /// receipt and label reads it.
   Future<void> _renameShop() async {
-    final field = TextEditingController(text: _shop);
-    final value = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: kPalette.surface,
-        title: Text('اسم الصيدلية',
-            style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: kPalette.ink)),
-        content: TextField(
-          controller: field,
-          autofocus: true,
-          textAlign: TextAlign.end,
-          style: TextStyle(fontSize: 15, color: kPalette.ink),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text('رجوع',
-                style: TextStyle(fontSize: 14, color: kPalette.ink)),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(field.text.trim()),
-            child: Text('حفظ',
-                style: TextStyle(fontSize: 14, color: kPalette.accent)),
-          ),
-        ],
-      ),
-    );
-    field.dispose();
-    if (value == null || value.isEmpty || !mounted) return;
-    await ref.read(storeProvider).setAppSetting('shop_name', value);
-    if (!mounted) return;
-    setState(() => _shop = value);
+    final value = await _askText('اسم الصيدلية', _shop);
+    if (value == null || value.isEmpty) return;
+    await _save('shop_name', value);
   }
 
-  /// The shop's own number, printed under its name on the receipt. Empty
-  /// until he fills it, and the receipt draws nothing when it is empty.
   Future<void> _setPhone() async {
-    final field = TextEditingController(text: _phone);
+    final value = await _askText('تليفون الصيدلية', _phone);
+    if (value == null) return;
+    await _save('shop_phone', value);
+  }
+
+  Future<String?> _askText(String title, String current) async {
+    final field = TextEditingController(text: current);
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: kPalette.surface,
-        title: Text('تليفون الصيدلية',
+        title: Text(title,
             style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -111,7 +99,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           controller: field,
           autofocus: true,
           textAlign: TextAlign.end,
-          keyboardType: TextInputType.phone,
           style: TextStyle(fontSize: 15, color: kPalette.ink),
         ),
         actions: [
@@ -129,23 +116,72 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
     field.dispose();
-    if (value == null || !mounted) return;
-    await ref.read(storeProvider).setAppSetting('shop_phone', value);
-    if (!mounted) return;
-    setState(() => _phone = value);
+    return value;
   }
 
-  /// The label's own size, from the template he designed, so this line can
-  /// never disagree with the label screen.
-  String get _labelSize {
-    final saved = LabelTemplate.decodeAll(_templates);
-    final wanted = _defaultTemplate;
-    final chosen = saved.where((t) => t.name == wanted);
-    final template = chosen.isNotEmpty
-        ? chosen.first
-        : (saved.isNotEmpty ? saved.first : const LabelTemplate(name: 'ليبل صنف'));
-    return '\u2066${template.widthMm} × ${template.heightMm}\u2069 مم';
+  /// A number he can step or type: the rounding, the low-stock line, the
+  /// default discount, the paper width.
+  Future<void> _setNumber({
+    required String title,
+    required String key,
+    required int current,
+    int min = 0,
+    int max = 100,
+    String suffix = '',
+  }) async {
+    final field = TextEditingController(text: '$current');
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kPalette.surface,
+        title: Text(title,
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: kPalette.ink)),
+        content: TextField(
+          controller: field,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: kPalette.ink),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text('رجوع',
+                style: TextStyle(fontSize: 14, color: kPalette.ink)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(field.text.trim()),
+            child: Text('حفظ',
+                style: TextStyle(fontSize: 14, color: kPalette.accent)),
+          ),
+        ],
+      ),
+    );
+    field.dispose();
+    final parsed = int.tryParse(value ?? '');
+    if (parsed == null) return;
+    final clamped = parsed < min ? min : (parsed > max ? max : parsed);
+    await _save(key, '$clamped');
   }
+
+  /// The label's own size, from the template he designed, so this screen can
+  /// never disagree with the label screen.
+  LabelTemplate get _labelTemplate {
+    final saved = LabelTemplate.decodeAll(_templates);
+    final chosen = saved.where((t) => t.name == _defaultTemplate);
+    if (chosen.isNotEmpty) return chosen.first;
+    if (saved.isNotEmpty) return saved.first;
+    return const LabelTemplate(name: 'ليبل صنف');
+  }
+
+  String get _labelSize =>
+      '\u2066${_labelTemplate.widthMm} × ${_labelTemplate.heightMm}\u2069 مم';
 
   @override
   Widget build(BuildContext context) {
@@ -156,22 +192,93 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
+          _section(palette, 'الصيدلية'),
           ListRow(
             title: 'اسم الصيدلية',
-            subtitle: 'يظهر على الفاتورة وملصق الباركود · اضغط لتغييره',
+            subtitle: 'يظهر على الفاتورة والليبل · اضغط لتغييره',
             value: _shop,
             onTap: _loaded ? _renameShop : null,
           ),
           ListRow(
-            title: 'مقاس الملصق',
-            subtitle: 'XP-233B · 40 × 25 مم',
-            value: '\u200E40 × 25',
+            title: 'تليفون الصيدلية',
+            subtitle: 'تحت الاسم على الفاتورة · سيبها فاضية لو مش عايزه',
+            value: _phone.isEmpty ? '—' : _phone,
+            onTap: _loaded ? _setPhone : null,
+          ),
+          _section(palette, 'الطباعة'),
+          ListRow(
+            title: 'الطابعة',
+            subtitle: 'اللي على الكابل دلوقتي · بيتحفظ أول ما تطبع',
+            value: _printer.isEmpty ? 'لسه ما اتطبعتش' : 'متوصلة',
+            onTap: () => context.push('/printer'),
           ),
           ListRow(
-            title: 'طريقة الدفع',
-            subtitle: 'كل البيع كاش · مفيش آجل ولا أرصدة',
-            value: 'كاش',
+            title: 'عرض ورق الفاتورة',
+            subtitle: 'عرض رول الكاشير · الطباعة على 80 مم',
+            value: '$_paperWidth مم',
+            onTap: _loaded
+                ? () => _setNumber(
+                    title: 'عرض ورق الفاتورة',
+                    key: 'paper.width',
+                    current: _paperWidth,
+                    min: 58,
+                    max: 112,
+                    suffix: ' مم')
+                : null,
           ),
+          ListRow(
+            title: 'باركود الفاتورة',
+            subtitle: 'اللي بيتطبع على الفاتورة · النوع والمقاس والكود',
+            value: '',
+            onTap: () => context.push('/receipt-barcode'),
+          ),
+          ListRow(
+            title: 'مقاس الملصق',
+            subtitle: 'من تصميم الليبل · اضغط لتعديله هناك',
+            value: _labelSize,
+            onTap: () => context.push('/label'),
+          ),
+          _section(palette, 'البيع والمخزون'),
+          ListRow(
+            title: 'حد النواقص الافتراضي',
+            subtitle: 'الحد اللي بيتحط للصنف الجديد',
+            value: '$_lowStock',
+            onTap: _loaded
+                ? () => _setNumber(
+                    title: 'حد النواقص',
+                    key: 'stock.low_default',
+                    current: _lowStock,
+                    max: 999)
+                : null,
+          ),
+          ListRow(
+            title: 'خصم افتراضي على الفاتورة',
+            subtitle: 'نسبة بتتفتح على كل فاتورة جديدة · صفر يعني مفيش',
+            value: '$_discount٪',
+            onTap: _loaded
+                ? () => _setNumber(
+                    title: 'الخصم الافتراضي',
+                    key: 'sale.default_discount',
+                    current: _discount,
+                    max: 50)
+                : null,
+          ),
+          ListRow(
+            title: 'تقريب الفاتورة',
+            subtitle: 'لأقرب جنيه · صفر يعني من غير تقريب',
+            value: _rounding == 0 ? 'من غير تقريب' : 'لأقرب جنيه',
+            onTap: _loaded
+                ? () => _save('money.rounding', _rounding == 0 ? '1' : '0')
+                : null,
+          ),
+          _section(palette, 'الوردية والكاش'),
+          ListRow(
+            title: 'الوردية والكاش',
+            subtitle: 'الكاشير وبداية الوردية والنقدية الافتتاحية',
+            value: '',
+            onTap: () => context.push('/shift'),
+          ),
+          _section(palette, 'النسخ والبيانات'),
           ListRow(
             title: 'مكان البيانات',
             subtitle: kIsWeb
@@ -181,10 +288,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             value: kIsWeb ? 'ذاكرة' : 'على الموبايل',
           ),
           ListRow(
-            title: 'تليفون الصيدلية',
-            subtitle: 'تحت الاسم على الفاتورة · سيبها فاضية لو مش عايزه',
-            value: _phone.isEmpty ? '—' : _phone,
-            onTap: _loaded ? _setPhone : null,
+            title: 'نسخة احتياطية من ملف البيانات',
+            subtitle: 'بيتنسخ على الموبايل · المزامنة مع السيرفر لسه مش مفعّلة',
+            value: 'اتعملت؟',
+            onTap: _loaded ? _backup : null,
           ),
           ListRow(
             title: 'الإصدار',
@@ -194,11 +301,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 : '${SettingsScreen.version} (${SettingsScreen.buildNumber})',
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             child: Text(
-              'النسخ الاحتياطي والمزامنة مع السيرفر لسه مش مفعّلين. '
-              'الطباعة بتخرج من طابعة الجهاز، والليبل بمقاس $_labelSize '
-              'زي ما هو متظبط في تصميم الليبل.',
+              kIsWeb
+                  ? 'النسخة دي للعرض على المتصفح: مفيش فيها بياناتك، وكل حاجة '
+                      'بترجع زي ما كانت مع تحديث الصفحة.'
+                  : 'بياناتك على الموبايل ومش محتاجة نت. المزامنة مع السيرفر '
+                      'لسه مش مفعّلة، فالنسخة الاحتياطية هي اللي بتحفظ لك نسخة '
+                      'تانية على الجهاز.',
               textAlign: TextAlign.end,
               style: TextStyle(fontSize: 11.5, color: palette.muted),
             ),
@@ -207,4 +317,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
   }
+
+  /// A copy of the database beside the original, with the day in its name, so
+  /// a backup is a real file he can find rather than a promise.
+  Future<void> _backup() async {
+    String message;
+    try {
+      final file = await ref.read(backupProvider)();
+      message = file == null
+          ? 'النسخة الاحتياطية بتشتغل على الموبايل، مش على نسخة المتصفح.'
+          : 'اتعملت نسخة: ${file.split('/').last}';
+    } catch (error) {
+      message = 'مقدرتش أعمل نسخة: $error';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(
+        content: Text(message,
+            textDirection: TextDirection.rtl,
+            style: const TextStyle(fontSize: 13)),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: kPalette.ink,
+      ));
+  }
+
+  Widget _section(Palette palette, String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+        child: Text(title,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: palette.muted)),
+      );
 }

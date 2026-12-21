@@ -33,7 +33,12 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
   late final TextEditingController _cost;
   late final TextEditingController _limit;
   late final TextEditingController _expiry;
+  late final TextEditingController _stock;
   bool _saving = false;
+
+  /// What is missing, said on the page next to the button that refused. A
+  /// toast that has already gone is how a form looks like it does nothing.
+  String? _error;
 
   bool get _isNew => widget.item == null;
 
@@ -50,6 +55,7 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
     _cost = TextEditingController(text: item?.costPrice.plain ?? '');
     _limit = TextEditingController(text: '${item?.minStockAlert ?? 10}');
     _expiry = TextEditingController(text: _monthYear(item?.expiryDate ?? ''));
+    _stock = TextEditingController(text: '0');
   }
 
   @override
@@ -64,6 +70,7 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
       _cost,
       _limit,
       _expiry,
+      _stock,
     ]) {
       controller.dispose();
     }
@@ -159,28 +166,36 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
     final palette = kPalette;
     final name = _name.text.trim();
     if (name.isEmpty) {
-      _toast('اكتب اسم الصنف', palette);
+      _refuse('اكتب اسم الصنف', palette);
       return;
     }
     final sales = Money.tryParse(_sales.text.trim());
     final cost = Money.tryParse(_cost.text.trim());
     if (sales == null || cost == null) {
-      _toast('راجع أسعار الصنف', palette);
+      _refuse('اكتب سعر الجمهور وسعر الصيدلي بالأرقام', palette);
       return;
     }
     final parts = int.tryParse(_parts.text.trim()) ?? 0;
     if (parts < 1) {
-      _toast('عدد الشرائط لازم يكون ١ أو أكتر', palette);
+      _refuse('عدد الشرائط لازم يكون ١ أو أكتر', palette);
       return;
     }
     final limit = int.tryParse(_limit.text.trim()) ?? 0;
     final expiry = _isoMonth(_expiry.text.trim());
     if (expiry == null) {
-      _toast('الصلاحية بالشكل 09/2027', palette);
+      _refuse('الصلاحية بالشكل 09/2027', palette);
+      return;
+    }
+    final opening = int.tryParse(_stock.text.trim()) ?? 0;
+    if (opening < 0) {
+      _refuse('الرصيد ما ينفعش يكون بالسالب', palette);
       return;
     }
 
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     final store = ref.read(storeProvider);
     final existing = widget.item;
     var id = existing?.id;
@@ -205,7 +220,7 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
       parts: parts,
       salesPrice: sales,
       costPrice: cost,
-      stockPacks: existing?.stockPacks ?? 0,
+      stockPacks: existing?.stockPacks ?? opening,
       stockUnits: existing?.stockUnits ?? 0,
       minStockAlert: limit,
       expiryDate: expiry,
@@ -213,8 +228,30 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
       rev: (existing?.rev ?? 0) + 1,
     );
     await store.upsertItem(saved);
+    // The boxes he already has on the shelf are written into the ledger too,
+    // as the opening balance, so the item's own history starts where the shelf
+    // does instead of at zero.
+    if (existing == null && opening > 0) {
+      await store.recordStockMovements([
+        StockMovement(
+          id: 'open-${saved.id}-${DateTime.now().microsecondsSinceEpoch}',
+          itemId: saved.id,
+          refType: 'open',
+          refId: 'open',
+          packsDelta: opening,
+          unitsDelta: 0,
+          at: DateTime.now().toIso8601String(),
+          reason: 'رصيد افتتاحي',
+        ),
+      ]);
+    }
     if (!mounted) return;
     Navigator.of(context).pop(saved);
+  }
+
+  void _refuse(String message, Palette palette) {
+    setState(() => _error = message);
+    _toast(message, palette);
   }
 
   void _toast(String message, Palette palette) {
@@ -234,11 +271,29 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
       title: _isNew ? 'إضافة صنف' : 'تعديل الصنف',
       subtitle: _isNew ? 'صنف جديد للمخزن' : _name.text.trim(),
       back: '/inventory',
-      footer: PageAction(
-        label: 'حفظ الصنف',
-        icon: Icons.check,
-        busy: _saving,
-        onPressed: _saving ? null : _save,
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: palette.danger),
+              ),
+            ),
+          PageAction(
+            label: 'حفظ الصنف',
+            icon: Icons.check,
+            busy: _saving,
+            onPressed: _saving ? null : _save,
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
@@ -308,6 +363,9 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
                   numeric: true, decimal: true),
               _field('سعر الصيدلي', 'من المورد', _cost,
                   numeric: true, decimal: true),
+              if (_isNew)
+                _field('الرصيد في الرف', 'العلب اللي عندك دلوقتي', _stock,
+                    numeric: true),
               _field('حد الطلب', 'ينبّه عند النزول تحته', _limit,
                   numeric: true),
               _field('تاريخ الصلاحية', 'من العلبة', _expiry, monthYear: true),

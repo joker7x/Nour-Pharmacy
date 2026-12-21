@@ -345,9 +345,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final ten = container.read(purchaseControllerProvider);
-    // The line opens on سعر الجمهور (87.50), not on the cost price: the
-    // supplier's invoice prints the public price and a percent off it.
-    expect(ten.grossTotal, Money.parse('875.00'));
+    // Ordering from the item page books the box at the cost he pays for it,
+    // not at the patient price: the invoice must not come out over cost.
+    final cost = items.first.costPrice;
+    expect(cost, Money.parse('62.00'));
+    expect(ten.grossTotal, Money(cost.piasters * 10));
 
     // Five pounds off each box is fifty pounds off ten boxes, and the line is
     // the only place it lands.
@@ -365,8 +367,8 @@ void main() {
 
     final state = container.read(purchaseControllerProvider);
     expect(state.discountTotal, Money.parse('50.00'));
-    expect(state.total, Money.parse('825.00'));
-    expect(state.grossTotal, Money.parse('875.00'));
+    expect(state.total, Money(cost.piasters * 10 - 5000));
+    expect(state.grossTotal, Money(cost.piasters * 10));
   });
 
   testWidgets('a percent discount off the whole line is exact', (tester) async {
@@ -383,8 +385,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final state = container.read(purchaseControllerProvider);
-    // 10% off 10 boxes at 87.50 = 87.50 off, and the total is the rest.
-    expect(state.discountTotal, Money.parse('87.50'));
-    expect(state.total, Money.parse('787.50'));
+    // 10% off 10 boxes at the cost price is a tenth of the line, and the
+    // total is the rest.
+    final gross = items.first.costPrice.piasters * 10;
+    expect(state.discountTotal, Money(gross ~/ 10));
+    expect(state.total, Money(gross - gross ~/ 10));
   });
 }

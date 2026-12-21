@@ -141,13 +141,17 @@ pw.Widget docBarcodeWidget(
   if (!spec.on || type == null) return pw.SizedBox();
   final height = spec.heightMm * PdfPageFormat.mm;
   final quiet = spec.quietZoneMm * PdfPageFormat.mm;
-  final data = type.make(value, width: 0, height: height);
+  // The bar is drawn at a width of its own: a painter that waits to be told
+  // how wide it is draws nothing, and the paper comes out blank.
+  final width = 42 * PdfPageFormat.mm;
+  final data = type.make(value, width: width, height: height);
   return pw.Padding(
     padding: pw.EdgeInsets.symmetric(vertical: 3, horizontal: quiet),
     child: pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
         pw.SizedBox(
+          width: width,
           height: height,
           child: pw.CustomPaint(
             painter: (canvas, size) {

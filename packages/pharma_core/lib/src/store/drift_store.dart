@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart';
 
@@ -755,8 +756,13 @@ class DriftPharmacyStore implements PharmacyStore {
   /// The WHERE clause the ticket archive shares between its page and its
   /// count, so the header and the list can never disagree.
   String _ticketWhere(String from, String to, String query, String? status,
-      List<Variable<Object>> args) {
+      List<Variable<Object>> args,
+      {String? type}) {
     final parts = <String>[];
+    if (type != null) {
+      parts.add('type = ?');
+      args.add(Variable<String>(type));
+    }
     if (from.isNotEmpty) {
       parts.add('date_iso >= ?');
       args.add(Variable<String>(isoDay(from)));
@@ -797,11 +803,12 @@ class DriftPharmacyStore implements PharmacyStore {
     String to = '',
     String query = '',
     String? status,
+    String? type,
     int limit = 200,
     int offset = 0,
   }) async {
     final args = <Variable<Object>>[];
-    final where = _ticketWhere(from, to, query, status, args);
+    final where = _ticketWhere(from, to, query, status, args, type: type);
     final rows = await db.customSelect(
       'SELECT * FROM pos_tickets $where '
       'ORDER BY date_iso DESC, time DESC, ticket_number DESC '
@@ -1087,6 +1094,16 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   // ------------------------------------------------------------------ stock
+
+  @override
+  Future<void> copyDatabaseTo(String path) async {
+    final directory = path.substring(0, path.lastIndexOf('/'));
+    await Directory(directory).create(recursive: true);
+    // VACUUM INTO writes the whole database as one clean file while the app
+    // keeps running; the quote is the only thing that needs escaping.
+    final safe = path.replaceAll("'", "''");
+    await db.customStatement("VACUUM INTO '$safe'");
+  }
 
   @override
   Future<List<Expense>> expensesBetween(

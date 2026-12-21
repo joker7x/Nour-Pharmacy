@@ -76,6 +76,11 @@ class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
       _deviceRotation = int.tryParse(settings['printer.rotation'] ?? '') ?? 0;
       _shop = shop.isEmpty ? 'صيدلية النور' : shop;
       _name.text = start.name;
+      // The barcode block is the one he came here for: it opens with the page
+      // instead of waiting behind a chevron he has to find.
+      final bar = start.fields.indexWhere(
+          (field) => field.kind == LabelFieldKind.barcode);
+      _open = bar >= 0 ? bar : null;
       _loading = false;
     });
     await _draw();

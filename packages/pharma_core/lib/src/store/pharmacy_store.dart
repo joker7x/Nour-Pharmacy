@@ -125,6 +125,7 @@ abstract class PharmacyStore {
     String to = '',
     String query = '',
     String? status,
+    String? type,
     int limit = 200,
     int offset = 0,
   });
@@ -173,6 +174,10 @@ abstract class PharmacyStore {
 
   /// Every supplier invoice the item was bought on, newest first.
   Future<List<PurchaseInvoice>> purchasesWithItem(int itemId);
+
+  /// Writes a whole, consistent copy of the database to [path], through the
+  /// open connection, so a backup taken mid-write is never half a file.
+  Future<void> copyDatabaseTo(String path);
 
   /// Cash taken out of the drawer between two `yyyy-MM-dd` dates.
   Future<List<Expense>> expensesBetween(String fromDate, String toDate);

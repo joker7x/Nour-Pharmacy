@@ -382,6 +382,13 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
   Future<void> _actions(PosTicket ticket) async {
     final palette = kPalette;
     final isReturn = ticket.type == 'return';
+    // A returned or voided ticket cannot come back a second time: the row says
+    // why instead of offering a button that would fail.
+    final done = ticket.status == 'returned'
+        ? 'مرتجعة خلاص'
+        : ticket.status == 'voided'
+            ? 'ملغاة خلاص'
+            : null;
     final choice = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: palette.surface,
@@ -410,8 +417,20 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
             if (!isReturn)
               _sheetRow(
                   sheetContext, 'اسم العميل على الفاتورة', 'edit_customer'),
-            if (!isReturn) _sheetRow(sheetContext, 'مرتجع', 'return'),
-            if (!isReturn) _sheetRow(sheetContext, 'إلغاء الفاتورة', 'void'),
+            if (!isReturn && done == null)
+              _sheetRow(sheetContext, 'مرتجع', 'return'),
+            if (!isReturn && done == null)
+              _sheetRow(sheetContext, 'إلغاء الفاتورة', 'void'),
+            if (done != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
+                child: Row(
+                  children: [
+                    Text(done,
+                        style: TextStyle(fontSize: 12.5, color: palette.muted)),
+                  ],
+                ),
+              ),
             _sheetRow(sheetContext, 'رجوع', 'cancel'),
           ],
         ),
@@ -437,9 +456,13 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     final danger = value == 'void';
     return InkWell(
       onTap: () => Navigator.of(context).pop(value),
+      // A fixed height on every row, and the label centred in it: a sheet of
+      // uneven rows is where a tap lands on the row above the one he read.
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        height: 54,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: palette.line)),
         ),
@@ -529,7 +552,16 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       'البضاعة ترجع للمخزن والمبلغ ${ticket.grandTotal.grouped} يتسجل مرتجع على اليوم.',
     );
     if (!ok || !mounted) return;
-    await ref.read(returnSaleProvider)(ticket.id);
+    try {
+      await ref.read(returnSaleProvider)(ticket.id);
+    } on StateError {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('الفاتورة دي مرتجعة قبل كده')),
+      );
+      _reload();
+      return;
+    }
     if (!mounted) return;
     _reload();
   }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
+import 'backup.dart';
 import 'providers.dart';
 import 'seed.dart';
 
@@ -13,5 +14,10 @@ import 'seed.dart';
 Future<List<Override>> openStore() async {
   final store = MemoryPharmacyStore(items: const [], vendors: const []);
   await seedIfEmpty(store);
-  return [storeProvider.overrideWithValue(store)];
+  return [
+    storeProvider.overrideWithValue(store),
+    // Nothing to copy in a browser: the settings row says so instead of
+    // pretending a backup happened.
+    backupProvider.overrideWithValue(() async => null),
+  ];
 }

@@ -8,6 +8,7 @@ import '../../data/arabic_counts.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
+import '../../data/doc_barcode.dart';
 import 'receipt_pdf.dart';
 import 'receipt_png.dart';
 
@@ -86,10 +87,12 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   /// handed to Android's print service.
   Future<void> _print() async {
     final values = await _shopValues();
+    final barcode = DocBarcode.decode(values['barcode.receipt']);
     final bytes = await receiptPdf(
       ticket,
       pharmacy: values['name']!,
       phone: values['phone']!,
+      barcode: barcode,
     );
     await Printing.layoutPdf(
       onLayout: (_) async => bytes,
@@ -101,10 +104,12 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   /// goes to the printer, so what he sends is what he hands over.
   Future<void> _share() async {
     final values = await _shopValues();
+    final barcode = DocBarcode.decode(values['barcode.receipt']);
     final bytes = await receiptPdf(
       ticket,
       pharmacy: values['name']!,
       phone: values['phone']!,
+      barcode: barcode,
     );
     await Printing.sharePdf(
       bytes: bytes,

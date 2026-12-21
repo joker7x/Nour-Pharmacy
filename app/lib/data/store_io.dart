@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pharma_core/native.dart';
 
+import 'backup.dart';
 import 'providers.dart';
 import 'seed.dart';
 
@@ -18,5 +19,6 @@ Future<List<Override>> openStore() async {
   return [
     databaseProvider.overrideWithValue(database),
     storeProvider.overrideWithValue(store),
+    backupProvider.overrideWithValue(() => takeBackup(store)),
   ];
 }
