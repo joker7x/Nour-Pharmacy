@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:printing/printing.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
@@ -12,6 +13,7 @@ import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav.dart';
 import 'purchase_controller.dart';
+import 'purchase_pdf.dart';
 
 /// المشتريات — the supplier invoice, built as page 10 of the design: a header
 /// with the vendor and the invoice number, a strip with the date, the payment
@@ -125,6 +127,49 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     await _loadVendors();
   }
 
+  /// Prints the invoice on the page as it stands, saved or not.
+  Future<void> _printDraft() async {
+    final state = ref.read(purchaseControllerProvider);
+    if (state.lines.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('الفاتورة فاضية')),
+      );
+      return;
+    }
+    final now = DateTime.now();
+    final settings = await ref.read(storeProvider).appSettings();
+    final shop = (settings['shop_name'] ?? '').trim();
+    final invoice = PurchaseInvoice(
+      id: 'draft',
+      invoiceCode: state.invoiceCode.trim().isEmpty
+          ? 'جديدة'
+          : state.invoiceCode.trim(),
+      vendorId: state.vendor?.id ?? 0,
+      vendorName: state.vendor?.name ?? 'من غير مورد',
+      invoiceDate: '${now.year.toString().padLeft(4, '0')}-'
+          '${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')}',
+      time: '${now.hour.toString().padLeft(2, '0')}:'
+          '${now.minute.toString().padLeft(2, '0')}',
+      lines: state.priced,
+      subtotal: state.grossTotal,
+      taxTotal: Money.zero,
+      discountTotal: state.discountTotal,
+      grandTotal: state.total,
+      status: 'draft',
+    );
+    final bytes = await purchasePdf(
+      invoice,
+      pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
+      phone: (settings['phone'] ?? '').trim(),
+    );
+    if (!mounted) return;
+    await Printing.layoutPdf(
+      onLayout: (_) async => bytes,
+      name: 'purchase-${invoice.invoiceCode}',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -161,6 +206,18 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(4),
                       child: Icon(Icons.history, size: 22, color: palette.ink),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  // The invoice as it stands, before it is even saved: the
+                  // distributor's paper often has to be signed there and then.
+                  InkWell(
+                    onTap: _printDraft,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(Icons.print_outlined,
+                          size: 22, color: palette.ink),
                     ),
                   ),
                   const SizedBox(width: 8),

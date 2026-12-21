@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:printing/printing.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
@@ -8,6 +9,7 @@ import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
 import 'purchase_invoice_sheet.dart';
+import 'purchase_pdf.dart';
 import '../invoices/filter_sheet.dart';
 import '../../data/invoice_filter.dart';
 
@@ -477,6 +479,8 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                 ],
               ),
             ),
+            _sheetRow(sheetContext, 'طباعة الفاتورة', 'print'),
+            _sheetRow(sheetContext, 'مشاركة الفاتورة', 'share'),
             if (invoice.status != 'voided') ...[
               _sheetRow(sheetContext, 'تعديل الفاتورة', 'edit'),
               _sheetRow(sheetContext, 'إلغاء الفاتورة', 'void'),
@@ -487,6 +491,28 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
       ),
     );
     if (!mounted || choice == null || choice == 'cancel') return;
+    if (choice == 'print' || choice == 'share') {
+      final settings = await ref.read(storeProvider).appSettings();
+      final shop = (settings['shop_name'] ?? '').trim();
+      final bytes = await purchasePdf(
+        invoice,
+        pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
+        phone: (settings['phone'] ?? '').trim(),
+      );
+      if (!mounted) return;
+      if (choice == 'print') {
+        await Printing.layoutPdf(
+          onLayout: (_) async => bytes,
+          name: 'purchase-${invoice.invoiceCode}',
+        );
+      } else {
+        await Printing.sharePdf(
+          bytes: bytes,
+          filename: 'purchase-${invoice.invoiceCode}.pdf',
+        );
+      }
+      return;
+    }
     if (choice == 'edit') {
       await context.push('/purchase', extra: invoice);
       if (!mounted) return;
