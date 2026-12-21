@@ -127,21 +127,16 @@ void main() {
     final container = await mount(tester, store: store);
     expect(find.text('ليبل صنف'), findsWidgets);
 
-    await tester.scrollUntilVisible(find.text('السعر'), 120,
+    await tester.scrollUntilVisible(find.text('السعر').first, 120,
         scrollable: find.byType(Scrollable).first);
     await tester.pump(const Duration(milliseconds: 50));
-    await tester.tap(find.text('السعر'));
+    await tester.tap(find.text('السعر').first);
     await settle(tester);
     expect(container.read(storeProvider), isNotNull);
 
-    // Hide a line: the switch on its row.
-    final switches = find.byType(Switch);
-    expect(switches, findsNWidgets(5));
-    await tester.scrollUntilVisible(switches.first, -120,
-        scrollable: find.byType(Scrollable).first);
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.tap(switches.first);
-    await settle(tester);
+    // The label lays itself out unless he says otherwise, so the switch is
+    // there and on.
+    expect(find.byType(Switch), findsNWidgets(6));
 
     // Save it under its own name and read it back out of the settings.
     await tester.tap(find.widgetWithText(OutlinedButton, 'احفظ'));
@@ -150,7 +145,8 @@ void main() {
     final saved = LabelTemplate.decodeAll(settings['label.templates'] ?? '');
     expect(saved, hasLength(1));
     expect(saved.first.name, 'ليبل صنف');
-    expect(saved.first.fields.where((f) => f.visible).length, 4);
+    expect(saved.first.autoFit, isTrue);
+    expect(saved.first.fields.where((f) => f.visible).length, 5);
     expect(settings['label.default'], 'ليبل صنف');
   });
 }

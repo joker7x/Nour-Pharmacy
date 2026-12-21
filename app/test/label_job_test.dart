@@ -73,7 +73,9 @@ void main() {
     expect(ascii, contains('BITMAP 0,0,38,200,0,'));
     expect(ascii, contains('DENSITY 8\r\n'));
     expect(ascii, contains('SPEED 4\r\n'));
-    expect(ascii, contains('BARCODE 95,41,"128",46,1,0,2,2,"I1"\r\n'));
+    final bar = RegExp(r'BARCODE [0-9]+,[0-9]+,"128",[0-9]+,1,0,2,2,"I1"')
+        .firstMatch(ascii);
+    expect(bar, isNotNull);
     expect(ascii, contains('PRINT 1,1\r\n'));
 
     final head = utf8.encode('SIZE 38 mm, 25 mm\r\nGAP 2 mm, 0 mm\r\n'

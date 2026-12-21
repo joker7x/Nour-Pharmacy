@@ -338,7 +338,50 @@ class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
   // ------------------------------------------------------------------ paper
 
   Widget _paperSection(Palette palette) {
+    const presets = [
+      (38, 25, '38 × 25'),
+      (40, 25, '40 × 25'),
+      (50, 30, '50 × 30'),
+    ];
+    final onPreset = presets.any((p) =>
+        _template.widthMm == p.$1 && _template.heightMm == p.$2);
     return _card(palette, 'الورق', [
+      _chipsRow(palette, 'مقاس الليبل', [
+        for (final preset in presets)
+          (
+            preset.$3,
+            _template.widthMm == preset.$1 && _template.heightMm == preset.$2,
+            () => _set(_template.copyWith(
+                widthMm: preset.$1, heightMm: preset.$2)),
+          ),
+        (
+          'مقاس من عندك',
+          !onPreset,
+          () => _set(_template.copyWith(autoFit: false)),
+        ),
+      ]),
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(
+          children: [
+            Transform.scale(
+              scale: 0.8,
+              child: Switch(
+                value: _template.autoFit,
+                onChanged: (on) => _set(_template.copyWith(autoFit: on)),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'الليبل يظبط نفسه على المقاس',
+                textAlign: TextAlign.end,
+                style: TextStyle(fontSize: 12.5, color: palette.ink),
+              ),
+            ),
+          ],
+        ),
+      ),
       _stepper(
         palette,
         'العرض',
@@ -451,10 +494,15 @@ class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    isBar ? '${field.height} نقطة' : '${field.fontSize.round()}',
-                    style: TextStyle(fontSize: 11, color: palette.muted),
-                  ),
+                  // With the label laying itself out there is no size for him
+                  // to read or work out: the paper decides it.
+                  if (!_template.autoFit)
+                    Text(
+                      isBar
+                          ? '${field.height} نقطة'
+                          : '${field.fontSize.round()}',
+                      style: TextStyle(fontSize: 11, color: palette.muted),
+                    ),
                   InkWell(
                     onTap: index == 0 ? null : () => _move(index, -1),
                     child: SizedBox(

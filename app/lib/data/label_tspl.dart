@@ -29,6 +29,9 @@ Uint8List labelJob({
   required LabelTemplate template,
   int quietZone = kLabelQuietDots,
 }) {
+  // The same fitted layout the bitmap was drawn from, so the bar the printer
+  // draws lands in the band the bitmap left for it.
+  template = template.autoFitLayout();
   final copies = template.copies;
   final narrow = template.narrow;
   final job = BytesBuilder(copy: false)

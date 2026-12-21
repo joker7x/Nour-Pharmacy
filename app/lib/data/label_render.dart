@@ -20,6 +20,9 @@ import 'label_template.dart';
 /// printer's own BARCODE command in the right place at any quarter turn.
 Future<LabelBitmap> renderLabel(
     LabelTemplate template, LabelValues values) async {
+  // The label lays itself out on the paper first: the preview, the PNG and the
+  // printer's bytes all come through here, so all three are the same label.
+  template = template.autoFitLayout();
   final dotsWide = template.widthMm * 8;
   final dotsHigh = template.heightMm * 8;
   final turn = ((template.rotation % 360) + 360) % 360;
@@ -39,7 +42,7 @@ Future<LabelBitmap> renderLabel(
   canvas.rotate(turn * math.pi / 180);
   canvas.translate(-dotsWide / 2, -dotsHigh / 2);
 
-  const margin = 4.0;
+  final margin = LabelTemplate.marginFor(template.widthMm).toDouble();
   var top = margin;
   var bandTop = 0.0;
   var bandHeight = 0;
@@ -48,10 +51,15 @@ Future<LabelBitmap> renderLabel(
     if (!field.visible) continue;
     if (field.kind == LabelFieldKind.barcode) {
       final band = field.height.toDouble();
-      if (top + band > dotsHigh - margin) break;
-      bandTop = top;
+      // The bar goes on the label whatever the lines above it did: a run of
+      // labels where the last one came out without its bar is worse than one
+      // line losing a letter.
+      final at = top + band > dotsHigh - margin
+          ? (dotsHigh - margin - band).clamp(0.0, dotsHigh).toDouble()
+          : top;
+      bandTop = at;
       bandHeight = field.height;
-      top += band;
+      top = at + band;
       continue;
     }
     final text = values.forField(field);
@@ -79,8 +87,12 @@ Future<LabelBitmap> renderLabel(
       maxLines: field.kind == LabelFieldKind.itemName ? 2 : 1,
       ellipsis: '…',
     )..layout(maxWidth: dotsWide - margin * 2);
-    final height = painter.height;
-    if (top + height > dotsHigh - margin) break;
+    // A line that lays itself out gets the room it was given, not the room its
+    // letters happened to take: that is what keeps the block filling the paper
+    // instead of leaving a band of nothing under the last line.
+    final height =
+        template.autoFit ? field.fontSize * 1.15 : painter.height;
+    if (top + height > dotsHigh - margin) continue;
     final dx = switch (field.align) {
       LabelAlign.start => dotsWide - margin - painter.width,
       LabelAlign.center => (dotsWide - painter.width) / 2,

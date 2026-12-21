@@ -166,6 +166,92 @@ class LabelTemplate {
     LabelField(kind: LabelFieldKind.expiry, fontSize: 11),
   ];
 
+  /// How heavy each kind of line is on the paper, so a label that lays itself
+  /// out gives the price more room than the pharmacy's own name.
+  static double weightOf(LabelFieldKind kind) => switch (kind) {
+        LabelFieldKind.price => 1.5,
+        LabelFieldKind.itemName => 1.35,
+        LabelFieldKind.pharmacy => 1.0,
+        LabelFieldKind.expiry => 0.85,
+        LabelFieldKind.batch => 0.85,
+        LabelFieldKind.freeText => 0.85,
+        LabelFieldKind.barcode => 0,
+      };
+
+  /// Dots of white kept round the drawing, on all four sides.
+  static int marginFor(int widthMm) {
+    final dots = widthMm * 8;
+    final margin = (dots * 0.04).round();
+    return margin < 3 ? 3 : margin;
+  }
+
+  /// The share of the paper the bar gets when the label lays itself out.
+  static int barcodeBandFor(int widthMm, int heightMm) {
+    final usable = heightMm * 8 - marginFor(widthMm) * 2;
+    final band = (usable * 0.34).round();
+    if (band < 24) return 24;
+    final most = (usable * 0.55).round();
+    return band > most ? most : band;
+  }
+
+  /// The label laid out on the paper he picked: every line's type size and the
+  /// bar's height come from the width and height alone, the lines add up to the
+  /// paper exactly, and there is no band of nothing under the last line.
+  ///
+  /// Returns the template unchanged when [autoFit] is off, so a label he tuned
+  /// by hand prints exactly as he tuned it.
+  LabelTemplate autoFitLayout() {
+    if (!autoFit) return this;
+    final visible = fields.where((field) => field.visible).toList();
+    if (visible.isEmpty) return this;
+
+    final margin = marginFor(widthMm);
+    final usable = heightMm * 8 - margin * 2;
+    final hasBar = visible.any((field) => field.kind == LabelFieldKind.barcode);
+    final band = hasBar ? barcodeBandFor(widthMm, heightMm) : 0;
+    final textFields =
+        visible.where((field) => field.kind != LabelFieldKind.barcode).toList();
+    // The renderer leaves one dot between two lines; the type sizes are worked
+    // out against what is left after those dots.
+    final gaps = textFields.length > 1 ? textFields.length - 1 : 0;
+    final textSpace = usable - band - (hasBar ? 2 : 0) - gaps;
+    if (textFields.isEmpty || textSpace <= 0) {
+      return copyWith(fields: [
+        for (final field in fields)
+          field.kind == LabelFieldKind.barcode && field.visible
+              ? field.copyWith(height: band)
+              : field,
+      ]);
+    }
+
+    final totalWeight = textFields.fold<double>(
+        0, (sum, field) => sum + weightOf(field.kind));
+    final fitted = <LabelField>[];
+    for (final field in fields) {
+      if (!field.visible) {
+        fitted.add(field);
+        continue;
+      }
+      if (field.kind == LabelFieldKind.barcode) {
+        fitted.add(field.copyWith(
+          height: band,
+          // A bar needs white beside it to be read; it is part of the width,
+          // not something he has to work out.
+          quietZone: field.quietZone < 6 ? 6 : field.quietZone,
+        ));
+        continue;
+      }
+      final share = textSpace * weightOf(field.kind) / totalWeight;
+      // A line box is a shade taller than the type it holds.
+      // No ceiling worth the name: on a tall label the type is allowed to be
+      // big enough to fill it. Only the floor matters, so a line stays
+      // readable.
+      final size = (share / 1.15).clamp(8.0, usable.toDouble());
+      fitted.add(field.copyWith(fontSize: size));
+    }
+    return copyWith(fields: fitted);
+  }
+
   LabelTemplate copyWith({
     String? name,
     int? widthMm,

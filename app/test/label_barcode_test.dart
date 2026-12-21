@@ -30,7 +30,7 @@ LabelTemplate withBar({
   bool showText = true,
   int height = 46,
 }) =>
-    LabelTemplate(name: 't', fields: [
+    LabelTemplate(name: 't', autoFit: false, fields: [
       const LabelField(kind: LabelFieldKind.pharmacy, fontSize: 13),
       const LabelField(kind: LabelFieldKind.itemName, fontSize: 17),
       LabelField(
@@ -74,7 +74,7 @@ void main() {
     final byPrice = await jobOf(withBar(encode: BarcodeEncode.price));
     expect(byPrice, contains('"87.50"'));
     final custom = await jobOf(
-        LabelTemplate(name: 't', fields: [
+        LabelTemplate(name: 't', autoFit: false, fields: [
       const LabelField(
           kind: LabelFieldKind.barcode,
           encode: BarcodeEncode.custom,
