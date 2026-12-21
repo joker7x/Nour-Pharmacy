@@ -128,6 +128,7 @@ class LabelTemplate {
     this.speed = 4,
     this.rotation = 0,
     this.narrow = 2,
+    this.autoFit = true,
     this.fields = defaultFields,
   });
 
@@ -151,6 +152,12 @@ class LabelTemplate {
 
   final List<LabelField> fields;
 
+  /// True means the label lays itself out on the paper: the type sizes, the
+  /// bar's height and the white around it all come from the width and height
+  /// he picked, so he chooses the roll and nothing else. False keeps every
+  /// number exactly as he set it by hand.
+  final bool autoFit;
+
   static const List<LabelField> defaultFields = [
     LabelField(kind: LabelFieldKind.pharmacy, fontSize: 13),
     LabelField(kind: LabelFieldKind.itemName, fontSize: 17),
@@ -169,6 +176,7 @@ class LabelTemplate {
     int? speed,
     int? rotation,
     int? narrow,
+    bool? autoFit,
     List<LabelField>? fields,
   }) =>
       LabelTemplate(
@@ -181,6 +189,7 @@ class LabelTemplate {
         speed: speed ?? this.speed,
         rotation: rotation ?? this.rotation,
         narrow: narrow ?? this.narrow,
+        autoFit: autoFit ?? this.autoFit,
         fields: fields ?? this.fields,
       );
 
@@ -194,6 +203,7 @@ class LabelTemplate {
         'speed': speed,
         'rotation': rotation,
         'narrow': narrow,
+        'autoFit': autoFit,
         'fields': [for (final field in fields) field.toJson()],
       };
 
