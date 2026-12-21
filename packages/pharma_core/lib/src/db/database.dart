@@ -41,7 +41,7 @@ class PharmacyDatabase extends _$PharmacyDatabase {
       PharmacyDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   /// The ways he looks for an invoice: by its day, by its supplier, and by its
   /// number. With 49,250 tickets and 1,718 supplier invoices in the table,
@@ -99,6 +99,11 @@ class PharmacyDatabase extends _$PharmacyDatabase {
                   "ELSE NULL END "
                   "WHERE date IS NOT NULL AND length(date) >= 10");
             }
+          }
+          // The notebook learned how many he is short of and a note beside it.
+          if (from < 11) {
+            await m.addColumn(shortageNotes, shortageNotes.quantity);
+            await m.addColumn(shortageNotes, shortageNotes.note);
           }
           if (from < 9) {
             for (final sql in lookupIndexes) {

@@ -1017,6 +1017,24 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<void> saveShortageNote(ShortageNote note) async {
+    await (db.update(db.shortageNotes)..where((t) => t.id.equals(note.id))).write(
+      ShortageNotesCompanion(
+        name: Value(note.name),
+        quantity: Value(note.quantity),
+        note: Value(note.note),
+        time: Value(note.time),
+        rev: Value(note.rev),
+      ),
+    );
+  }
+
+  @override
+  Future<void> deleteShortageNote(String id) async {
+    await (db.delete(db.shortageNotes)..where((t) => t.id.equals(id))).go();
+  }
+
+  @override
   Future<List<ShortageNote>> shortageNotesBetween(
       String from, String to) async {
     final rows = await (db.select(db.shortageNotes)
@@ -1036,6 +1054,8 @@ class DriftPharmacyStore implements PharmacyStore {
               name: row.name,
               itemId: row.itemId,
               source: row.source,
+              quantity: row.quantity,
+              note: row.note,
               rev: row.rev,
             ))
         .toList();
@@ -1056,6 +1076,8 @@ class DriftPharmacyStore implements PharmacyStore {
               name: note.name,
               itemId: Value(note.itemId),
               source: Value(note.source),
+              quantity: Value(note.quantity),
+              note: Value(note.note),
               rev: Value(note.rev),
             ),
           );

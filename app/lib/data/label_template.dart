@@ -7,6 +7,12 @@ enum LabelFieldKind { pharmacy, itemName, price, barcode, expiry, batch, freeTex
 
 enum LabelAlign { start, center, end }
 
+/// What the bar carries, and which way it is drawn. He asked for radical
+/// control over the barcode, so it is not one fixed thing any more.
+enum BarcodeEncode { itemBarcode, itemCode, price, name, custom }
+
+enum BarcodeSymbology { code128, ean13, code39 }
+
 class LabelField {
   const LabelField({
     required this.kind,
@@ -15,6 +21,10 @@ class LabelField {
     this.align = LabelAlign.center,
     this.text = '',
     this.height = 46,
+    this.encode = BarcodeEncode.itemBarcode,
+    this.symbology = BarcodeSymbology.code128,
+    this.quietZone = 10,
+    this.showText = true,
   });
 
   final LabelFieldKind kind;
@@ -27,8 +37,14 @@ class LabelField {
   /// Only for [LabelFieldKind.freeText]: the words he typed.
   final String text;
 
-  /// Only for the barcode: how tall the bars are, in dots.
+  /// Only for the barcode: how tall the bars are, in dots, what they carry,
+  /// which symbology draws them, how much white stands either side, and
+  /// whether the printer writes the code under them.
   final int height;
+  final BarcodeEncode encode;
+  final BarcodeSymbology symbology;
+  final int quietZone;
+  final bool showText;
 
   LabelField copyWith({
     bool? visible,
@@ -36,6 +52,10 @@ class LabelField {
     LabelAlign? align,
     String? text,
     int? height,
+    BarcodeEncode? encode,
+    BarcodeSymbology? symbology,
+    int? quietZone,
+    bool? showText,
   }) =>
       LabelField(
         kind: kind,
@@ -44,6 +64,10 @@ class LabelField {
         align: align ?? this.align,
         text: text ?? this.text,
         height: height ?? this.height,
+        encode: encode ?? this.encode,
+        symbology: symbology ?? this.symbology,
+        quietZone: quietZone ?? this.quietZone,
+        showText: showText ?? this.showText,
       );
 
   Map<String, dynamic> toJson() => {
@@ -53,6 +77,10 @@ class LabelField {
         'align': align.name,
         'text': text,
         'height': height,
+        'encode': encode.name,
+        'symbology': symbology.name,
+        'quietZone': quietZone,
+        'showText': showText,
       };
 
   static LabelField fromJson(Map<String, dynamic> json) => LabelField(
@@ -65,6 +93,14 @@ class LabelField {
             orElse: () => LabelAlign.center),
         text: (json['text'] as String?) ?? '',
         height: (json['height'] as num?)?.toInt() ?? 46,
+        encode: BarcodeEncode.values.firstWhere(
+            (e) => e.name == json['encode'],
+            orElse: () => BarcodeEncode.itemBarcode),
+        symbology: BarcodeSymbology.values.firstWhere(
+            (e) => e.name == json['symbology'],
+            orElse: () => BarcodeSymbology.code128),
+        quietZone: (json['quietZone'] as num?)?.toInt() ?? 10,
+        showText: json['showText'] != false,
       );
 
   /// What the field is called on the screen.
@@ -202,6 +238,7 @@ class LabelValues {
     required this.itemName,
     required this.price,
     this.code = '',
+    this.barcode = '',
     this.expiry = '',
     this.batch = '',
   });
@@ -210,6 +247,9 @@ class LabelValues {
   final String itemName;
   final String price;
   final String code;
+
+  /// The barcode printed on the box, when the item has one.
+  final String barcode;
   final String expiry;
   final String batch;
 
@@ -217,7 +257,15 @@ class LabelValues {
         LabelFieldKind.pharmacy => pharmacy,
         LabelFieldKind.itemName => itemName,
         LabelFieldKind.price => price,
-        LabelFieldKind.barcode => code,
+        LabelFieldKind.barcode => switch (field.encode) {
+            BarcodeEncode.itemBarcode => barcode.isEmpty ? code : barcode,
+            BarcodeEncode.itemCode => code,
+            // The bar carries the number; the currency is Arabic and no bar
+            // can hold it.
+            BarcodeEncode.price => price.replaceAll(RegExp(r"[^0-9.]"), ""),
+            BarcodeEncode.name => itemName,
+            BarcodeEncode.custom => field.text,
+          },
         LabelFieldKind.expiry => expiry.isEmpty ? '' : 'صلاحية $expiry',
         LabelFieldKind.batch => batch.isEmpty ? '' : 'تشغيلة $batch',
         LabelFieldKind.freeText => field.text,

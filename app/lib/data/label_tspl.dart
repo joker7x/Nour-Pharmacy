@@ -41,10 +41,23 @@ Uint8List labelJob({
         'BITMAP 0,0,${label.rowBytes},${label.height},0,'))
     ..add(tsplBits(label.rows))
     ..add(utf8.encode('\r\n'));
-  if (barcodeFits(label, code, narrow: narrow, quietZone: quietZone)) {
-    final bar = barPlacement(label, code, narrow: narrow, quietZone: quietZone);
-    job.add(utf8.encode('BARCODE ${bar.x},${bar.y},"128",${label.barcodeHeight},'
-        '1,${bar.rotation},$narrow,$narrow,"$code"\r\n'));
+  final field = template.fields
+      .where((f) => f.kind == LabelFieldKind.barcode && f.visible)
+      .firstOrNull;
+  if (field != null &&
+      barcodeFits(label, code,
+          narrow: narrow,
+          quietZone: field.quietZone,
+          symbology: field.symbology)) {
+    final bar = barPlacement(label, code, narrow: narrow);
+    final type = switch (field.symbology) {
+      BarcodeSymbology.code128 => '128',
+      BarcodeSymbology.ean13 => 'EAN13',
+      BarcodeSymbology.code39 => '39',
+    };
+    job.add(utf8.encode('BARCODE ${bar.x},${bar.y},"$type",'
+        '${label.barcodeHeight},${field.showText ? 1 : 0},${bar.rotation},'
+        '$narrow,$narrow,"$code"\r\n'));
   }
   job.add(utf8.encode('PRINT $copies,1\r\n'));
   return job.toBytes();
@@ -125,7 +138,19 @@ Uint8List tsplBits(Uint8List dots) {
 /// How wide a Code 128 of [code] is, in modules: a start, the data, a check and
 /// a stop of thirteen. Digits pair up into code set C, so a run of digits is
 /// half the symbols.
-int barcodeModules(String code) {
+int barcodeModules(String code,
+    {BarcodeSymbology symbology = BarcodeSymbology.code128}) {
+  switch (symbology) {
+    case BarcodeSymbology.ean13:
+      // 95 modules: guards and twelve digits of six, a fixed width.
+      return 95;
+    case BarcodeSymbology.code39:
+      // Nine elements a character, three of them wide: about thirteen modules
+      // a character, and the printer adds the start and stop itself.
+      return (code.length + 2) * 13;
+    case BarcodeSymbology.code128:
+      break;
+  }
   final digits =
       code.isNotEmpty && code.codeUnits.every((c) => c >= 48 && c <= 57);
   final data = digits
@@ -139,12 +164,29 @@ int barcodeModules(String code) {
 /// 127, so such a code is refused too: a bar that cannot be read back is worse
 /// than no bar.
 bool barcodeFits(LabelBitmap label, String code,
-    {int narrow = 2, int quietZone = kLabelQuietDots}) {
+    {int narrow = 2,
+    int quietZone = kLabelQuietDots,
+    BarcodeSymbology symbology = BarcodeSymbology.code128}) {
   if (code.isEmpty) return false;
   if (code.codeUnits.any((c) => c > 126)) return false;
   if (!label.hasBarcode) return false;
-  final width = barcodeModules(code) * narrow;
+  if (!symbologyAccepts(symbology, code)) return false;
+  final width = barcodeModules(code, symbology: symbology) * narrow;
   return width + quietZone * 2 <= barRoom(label);
+}
+
+/// What each symbology will and will not carry. A bar the printer draws but no
+/// scanner can read is worse than no bar, so a code that does not fit the
+/// symbology is refused before the job is built.
+bool symbologyAccepts(BarcodeSymbology symbology, String code) {
+  switch (symbology) {
+    case BarcodeSymbology.code128:
+      return true;
+    case BarcodeSymbology.ean13:
+      return RegExp(r'^\d{12,13}$').hasMatch(code);
+    case BarcodeSymbology.code39:
+      return RegExp(r'^[0-9A-Z\-\. \$/+%]+$').hasMatch(code);
+  }
 }
 
 /// Where the bar starts so that it sits in the middle of the label, at a label

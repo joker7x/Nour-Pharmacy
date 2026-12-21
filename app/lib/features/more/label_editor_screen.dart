@@ -7,6 +7,7 @@ import '../../data/arabic_counts.dart';
 import '../../data/label_bitmap.dart';
 import '../../data/label_printer.dart';
 import '../../data/label_render.dart';
+import '../../data/label_tspl.dart';
 import '../../data/label_template.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
@@ -51,6 +52,9 @@ class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
   @override
   void dispose() {
     _name.dispose();
+    for (final controller in _barcodeControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -494,6 +498,115 @@ class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
                               field.copyWith(height: field.height + 4))
                           : null,
                     ),
+                    _stepper(
+                      palette,
+                      'المسافة البيضا حواليه',
+                      '${field.quietZone} نقطة',
+                      onMinus: field.quietZone > 4
+                          ? () => _setField(index,
+                              field.copyWith(quietZone: field.quietZone - 2))
+                          : null,
+                      onPlus: field.quietZone < 40
+                          ? () => _setField(index,
+                              field.copyWith(quietZone: field.quietZone + 2))
+                          : null,
+                    ),
+                    _chipsRow(palette, 'البار بيشيل إيه', [
+                      for (final encode in BarcodeEncode.values)
+                        (
+                          switch (encode) {
+                            BarcodeEncode.itemBarcode => 'باركود الصنف',
+                            BarcodeEncode.itemCode => 'كود الصنف',
+                            BarcodeEncode.price => 'السعر',
+                            BarcodeEncode.name => 'الاسم',
+                            BarcodeEncode.custom => 'من عندك',
+                          },
+                          field.encode == encode,
+                          () => _setField(index, field.copyWith(encode: encode)),
+                        ),
+                    ]),
+                    if (field.encode == BarcodeEncode.custom)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: TextField(
+                          controller: _barcodeText(field.text),
+                          textAlign: TextAlign.end,
+                          style: TextStyle(fontSize: 13, color: palette.ink),
+                          onChanged: (value) =>
+                              _setField(index, field.copyWith(text: value)),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'اللي عايز البار يشيله',
+                            hintStyle:
+                                TextStyle(fontSize: 12, color: palette.muted),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(Radii.field),
+                              borderSide: BorderSide(color: palette.line),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(Radii.field),
+                              borderSide: BorderSide(color: palette.line),
+                            ),
+                          ),
+                        ),
+                      ),
+                    _chipsRow(palette, 'نوع البار', [
+                      (
+                        'CODE128',
+                        field.symbology == BarcodeSymbology.code128,
+                        () => _setField(index,
+                            field.copyWith(symbology: BarcodeSymbology.code128)),
+                      ),
+                      (
+                        'EAN13',
+                        field.symbology == BarcodeSymbology.ean13,
+                        () => _setField(index,
+                            field.copyWith(symbology: BarcodeSymbology.ean13)),
+                      ),
+                      (
+                        'CODE39',
+                        field.symbology == BarcodeSymbology.code39,
+                        () => _setField(index,
+                            field.copyWith(symbology: BarcodeSymbology.code39)),
+                      ),
+                    ]),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Row(
+                        children: [
+                          Transform.scale(
+                            scale: 0.8,
+                            child: Switch(
+                              value: field.showText,
+                              onChanged: (on) => _setField(
+                                  index, field.copyWith(showText: on)),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text('الكود يتطبع مكتوب تحت البار',
+                                textAlign: TextAlign.end,
+                                style: TextStyle(
+                                    fontSize: 12.5, color: palette.ink)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!symbologyAccepts(field.symbology, _values.forField(field)))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          'الكود اللي في السطر ده مش مقروء في النوع ده، '
+                          'فالبار مش هيتطبع — غيّر النوع أو اللي البار بيشيله.',
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: palette.onHot,
+                              height: 1.4),
+                        ),
+                      ),
                     Text(
                       'البار بيرسمه الطابعة نفسها، مش صورة من الموبايل — '
                       'عشان القارئ يقراه.',
@@ -799,6 +912,57 @@ class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
       ),
     );
   }
+
+  /// A row of choices, one on: the same chip he already knows from the filter.
+  Widget _chipsRow(
+      Palette palette, String title, List<(String, bool, VoidCallback)> chips) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title,
+              textAlign: TextAlign.end,
+              style: TextStyle(fontSize: 11.5, color: palette.muted)),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            alignment: WrapAlignment.start,
+            children: [
+              for (final chip in chips)
+                InkWell(
+                  onTap: chip.$3,
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: chip.$2 ? palette.tint : palette.surface,
+                      borderRadius: BorderRadius.circular(Radii.pill),
+                      border: Border.all(
+                          color: chip.$2 ? palette.accent : palette.line),
+                    ),
+                    child: Text(chip.$1,
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight:
+                                chip.$2 ? FontWeight.w700 : FontWeight.w500,
+                            color: chip.$2 ? palette.accent : palette.ink)),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  final Map<String, TextEditingController> _barcodeControllers = {};
+
+  TextEditingController _barcodeText(String value) =>
+      _barcodeControllers.putIfAbsent(
+          'barcode', () => TextEditingController(text: value));
 
   Widget _round(Palette palette, IconData icon, VoidCallback? onTap) {
     final live = onTap != null;

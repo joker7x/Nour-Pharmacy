@@ -329,6 +329,10 @@ class ShortageNotes extends Table {
   TextColumn get name => text()();
   IntColumn get itemId => integer().named('item_id').nullable()();
   TextColumn get source => text().withDefault(const Constant('manual'))();
+
+  /// How many he is short of, and a line he wants to remember with it.
+  IntColumn get quantity => integer().withDefault(const Constant(1))();
+  TextColumn get note => text().nullable()();
   IntColumn get rev => integer().withDefault(const Constant(1))();
 
   @override

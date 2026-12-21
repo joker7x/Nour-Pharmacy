@@ -6400,6 +6400,19 @@ class $ShortageNotesTable extends ShortageNotes
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant('manual'));
+  static const VerificationMeta _quantityMeta =
+      const VerificationMeta('quantity');
+  @override
+  late final GeneratedColumn<int> quantity = GeneratedColumn<int>(
+      'quantity', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+      'note', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _revMeta = const VerificationMeta('rev');
   @override
   late final GeneratedColumn<int> rev = GeneratedColumn<int>(
@@ -6409,7 +6422,7 @@ class $ShortageNotesTable extends ShortageNotes
       defaultValue: const Constant(1));
   @override
   List<GeneratedColumn> get $columns =>
-      [id, date, time, name, itemId, source, rev];
+      [id, date, time, name, itemId, source, quantity, note, rev];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -6449,6 +6462,14 @@ class $ShortageNotesTable extends ShortageNotes
       context.handle(_sourceMeta,
           source.isAcceptableOrUnknown(data['source']!, _sourceMeta));
     }
+    if (data.containsKey('quantity')) {
+      context.handle(_quantityMeta,
+          quantity.isAcceptableOrUnknown(data['quantity']!, _quantityMeta));
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+          _noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
+    }
     if (data.containsKey('rev')) {
       context.handle(
           _revMeta, rev.isAcceptableOrUnknown(data['rev']!, _revMeta));
@@ -6474,6 +6495,10 @@ class $ShortageNotesTable extends ShortageNotes
           .read(DriftSqlType.int, data['${effectivePrefix}item_id']),
       source: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}source'])!,
+      quantity: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}quantity'])!,
+      note: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}note']),
       rev: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}rev'])!,
     );
@@ -6492,6 +6517,10 @@ class ShortageNoteRow extends DataClass implements Insertable<ShortageNoteRow> {
   final String name;
   final int? itemId;
   final String source;
+
+  /// How many he is short of, and a line he wants to remember with it.
+  final int quantity;
+  final String? note;
   final int rev;
   const ShortageNoteRow(
       {required this.id,
@@ -6500,6 +6529,8 @@ class ShortageNoteRow extends DataClass implements Insertable<ShortageNoteRow> {
       required this.name,
       this.itemId,
       required this.source,
+      required this.quantity,
+      this.note,
       required this.rev});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6512,6 +6543,10 @@ class ShortageNoteRow extends DataClass implements Insertable<ShortageNoteRow> {
       map['item_id'] = Variable<int>(itemId);
     }
     map['source'] = Variable<String>(source);
+    map['quantity'] = Variable<int>(quantity);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
     map['rev'] = Variable<int>(rev);
     return map;
   }
@@ -6525,6 +6560,8 @@ class ShortageNoteRow extends DataClass implements Insertable<ShortageNoteRow> {
       itemId:
           itemId == null && nullToAbsent ? const Value.absent() : Value(itemId),
       source: Value(source),
+      quantity: Value(quantity),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
       rev: Value(rev),
     );
   }
@@ -6539,6 +6576,8 @@ class ShortageNoteRow extends DataClass implements Insertable<ShortageNoteRow> {
       name: serializer.fromJson<String>(json['name']),
       itemId: serializer.fromJson<int?>(json['itemId']),
       source: serializer.fromJson<String>(json['source']),
+      quantity: serializer.fromJson<int>(json['quantity']),
+      note: serializer.fromJson<String?>(json['note']),
       rev: serializer.fromJson<int>(json['rev']),
     );
   }
@@ -6552,6 +6591,8 @@ class ShortageNoteRow extends DataClass implements Insertable<ShortageNoteRow> {
       'name': serializer.toJson<String>(name),
       'itemId': serializer.toJson<int?>(itemId),
       'source': serializer.toJson<String>(source),
+      'quantity': serializer.toJson<int>(quantity),
+      'note': serializer.toJson<String?>(note),
       'rev': serializer.toJson<int>(rev),
     };
   }
@@ -6563,6 +6604,8 @@ class ShortageNoteRow extends DataClass implements Insertable<ShortageNoteRow> {
           String? name,
           Value<int?> itemId = const Value.absent(),
           String? source,
+          int? quantity,
+          Value<String?> note = const Value.absent(),
           int? rev}) =>
       ShortageNoteRow(
         id: id ?? this.id,
@@ -6571,6 +6614,8 @@ class ShortageNoteRow extends DataClass implements Insertable<ShortageNoteRow> {
         name: name ?? this.name,
         itemId: itemId.present ? itemId.value : this.itemId,
         source: source ?? this.source,
+        quantity: quantity ?? this.quantity,
+        note: note.present ? note.value : this.note,
         rev: rev ?? this.rev,
       );
   ShortageNoteRow copyWithCompanion(ShortageNotesCompanion data) {
@@ -6581,6 +6626,8 @@ class ShortageNoteRow extends DataClass implements Insertable<ShortageNoteRow> {
       name: data.name.present ? data.name.value : this.name,
       itemId: data.itemId.present ? data.itemId.value : this.itemId,
       source: data.source.present ? data.source.value : this.source,
+      quantity: data.quantity.present ? data.quantity.value : this.quantity,
+      note: data.note.present ? data.note.value : this.note,
       rev: data.rev.present ? data.rev.value : this.rev,
     );
   }
@@ -6594,13 +6641,16 @@ class ShortageNoteRow extends DataClass implements Insertable<ShortageNoteRow> {
           ..write('name: $name, ')
           ..write('itemId: $itemId, ')
           ..write('source: $source, ')
+          ..write('quantity: $quantity, ')
+          ..write('note: $note, ')
           ..write('rev: $rev')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, date, time, name, itemId, source, rev);
+  int get hashCode =>
+      Object.hash(id, date, time, name, itemId, source, quantity, note, rev);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -6611,6 +6661,8 @@ class ShortageNoteRow extends DataClass implements Insertable<ShortageNoteRow> {
           other.name == this.name &&
           other.itemId == this.itemId &&
           other.source == this.source &&
+          other.quantity == this.quantity &&
+          other.note == this.note &&
           other.rev == this.rev);
 }
 
@@ -6621,6 +6673,8 @@ class ShortageNotesCompanion extends UpdateCompanion<ShortageNoteRow> {
   final Value<String> name;
   final Value<int?> itemId;
   final Value<String> source;
+  final Value<int> quantity;
+  final Value<String?> note;
   final Value<int> rev;
   final Value<int> rowid;
   const ShortageNotesCompanion({
@@ -6630,6 +6684,8 @@ class ShortageNotesCompanion extends UpdateCompanion<ShortageNoteRow> {
     this.name = const Value.absent(),
     this.itemId = const Value.absent(),
     this.source = const Value.absent(),
+    this.quantity = const Value.absent(),
+    this.note = const Value.absent(),
     this.rev = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -6640,6 +6696,8 @@ class ShortageNotesCompanion extends UpdateCompanion<ShortageNoteRow> {
     required String name,
     this.itemId = const Value.absent(),
     this.source = const Value.absent(),
+    this.quantity = const Value.absent(),
+    this.note = const Value.absent(),
     this.rev = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
@@ -6652,6 +6710,8 @@ class ShortageNotesCompanion extends UpdateCompanion<ShortageNoteRow> {
     Expression<String>? name,
     Expression<int>? itemId,
     Expression<String>? source,
+    Expression<int>? quantity,
+    Expression<String>? note,
     Expression<int>? rev,
     Expression<int>? rowid,
   }) {
@@ -6662,6 +6722,8 @@ class ShortageNotesCompanion extends UpdateCompanion<ShortageNoteRow> {
       if (name != null) 'name': name,
       if (itemId != null) 'item_id': itemId,
       if (source != null) 'source': source,
+      if (quantity != null) 'quantity': quantity,
+      if (note != null) 'note': note,
       if (rev != null) 'rev': rev,
       if (rowid != null) 'rowid': rowid,
     });
@@ -6674,6 +6736,8 @@ class ShortageNotesCompanion extends UpdateCompanion<ShortageNoteRow> {
       Value<String>? name,
       Value<int?>? itemId,
       Value<String>? source,
+      Value<int>? quantity,
+      Value<String?>? note,
       Value<int>? rev,
       Value<int>? rowid}) {
     return ShortageNotesCompanion(
@@ -6683,6 +6747,8 @@ class ShortageNotesCompanion extends UpdateCompanion<ShortageNoteRow> {
       name: name ?? this.name,
       itemId: itemId ?? this.itemId,
       source: source ?? this.source,
+      quantity: quantity ?? this.quantity,
+      note: note ?? this.note,
       rev: rev ?? this.rev,
       rowid: rowid ?? this.rowid,
     );
@@ -6709,6 +6775,12 @@ class ShortageNotesCompanion extends UpdateCompanion<ShortageNoteRow> {
     if (source.present) {
       map['source'] = Variable<String>(source.value);
     }
+    if (quantity.present) {
+      map['quantity'] = Variable<int>(quantity.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
     if (rev.present) {
       map['rev'] = Variable<int>(rev.value);
     }
@@ -6727,6 +6799,8 @@ class ShortageNotesCompanion extends UpdateCompanion<ShortageNoteRow> {
           ..write('name: $name, ')
           ..write('itemId: $itemId, ')
           ..write('source: $source, ')
+          ..write('quantity: $quantity, ')
+          ..write('note: $note, ')
           ..write('rev: $rev, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -9939,6 +10013,8 @@ typedef $$ShortageNotesTableCreateCompanionBuilder = ShortageNotesCompanion
   required String name,
   Value<int?> itemId,
   Value<String> source,
+  Value<int> quantity,
+  Value<String?> note,
   Value<int> rev,
   Value<int> rowid,
 });
@@ -9950,6 +10026,8 @@ typedef $$ShortageNotesTableUpdateCompanionBuilder = ShortageNotesCompanion
   Value<String> name,
   Value<int?> itemId,
   Value<String> source,
+  Value<int> quantity,
+  Value<String?> note,
   Value<int> rev,
   Value<int> rowid,
 });
@@ -9980,6 +10058,12 @@ class $$ShortageNotesTableFilterComposer
 
   ColumnFilters<String> get source => $composableBuilder(
       column: $table.source, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get quantity => $composableBuilder(
+      column: $table.quantity, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get rev => $composableBuilder(
       column: $table.rev, builder: (column) => ColumnFilters(column));
@@ -10012,6 +10096,12 @@ class $$ShortageNotesTableOrderingComposer
   ColumnOrderings<String> get source => $composableBuilder(
       column: $table.source, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get quantity => $composableBuilder(
+      column: $table.quantity, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get rev => $composableBuilder(
       column: $table.rev, builder: (column) => ColumnOrderings(column));
 }
@@ -10042,6 +10132,12 @@ class $$ShortageNotesTableAnnotationComposer
 
   GeneratedColumn<String> get source =>
       $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<int> get quantity =>
+      $composableBuilder(column: $table.quantity, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
 
   GeneratedColumn<int> get rev =>
       $composableBuilder(column: $table.rev, builder: (column) => column);
@@ -10080,6 +10176,8 @@ class $$ShortageNotesTableTableManager extends RootTableManager<
             Value<String> name = const Value.absent(),
             Value<int?> itemId = const Value.absent(),
             Value<String> source = const Value.absent(),
+            Value<int> quantity = const Value.absent(),
+            Value<String?> note = const Value.absent(),
             Value<int> rev = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -10090,6 +10188,8 @@ class $$ShortageNotesTableTableManager extends RootTableManager<
             name: name,
             itemId: itemId,
             source: source,
+            quantity: quantity,
+            note: note,
             rev: rev,
             rowid: rowid,
           ),
@@ -10100,6 +10200,8 @@ class $$ShortageNotesTableTableManager extends RootTableManager<
             required String name,
             Value<int?> itemId = const Value.absent(),
             Value<String> source = const Value.absent(),
+            Value<int> quantity = const Value.absent(),
+            Value<String?> note = const Value.absent(),
             Value<int> rev = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -10110,6 +10212,8 @@ class $$ShortageNotesTableTableManager extends RootTableManager<
             name: name,
             itemId: itemId,
             source: source,
+            quantity: quantity,
+            note: note,
             rev: rev,
             rowid: rowid,
           ),

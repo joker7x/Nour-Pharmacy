@@ -99,6 +99,16 @@ class MemoryPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<void> saveShortageNote(ShortageNote note) async {
+    _shortageNotes[note.id] = note;
+  }
+
+  @override
+  Future<void> deleteShortageNote(String id) async {
+    _shortageNotes.remove(id);
+  }
+
+  @override
   Future<List<ShortageNote>> shortageNotesBetween(
       String from, String to) async {
     final rows = _shortageNotes.values

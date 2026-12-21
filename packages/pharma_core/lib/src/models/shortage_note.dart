@@ -9,6 +9,8 @@ class ShortageNote {
     required this.name,
     this.itemId,
     this.source = 'manual',
+    this.quantity = 1,
+    this.note,
     this.rev = 1,
   });
 
@@ -20,11 +22,35 @@ class ShortageNote {
   final String name;
   final int? itemId;
 
+  /// How many he is short of. One when he just writes a name down.
+  final int quantity;
+
+  /// Anything he wants to remember about it: the company, who asked for it.
+  final String? note;
+
   /// `manual` when he typed it, `sale` when the till ran the item out.
   final String source;
   final int rev;
 
   bool get fromSale => source == 'sale';
+
+  ShortageNote copyWith({
+    String? name,
+    int? quantity,
+    String? note,
+    bool clearNote = false,
+  }) =>
+      ShortageNote(
+        id: id,
+        date: date,
+        time: time,
+        name: name ?? this.name,
+        itemId: itemId,
+        source: source,
+        quantity: quantity ?? this.quantity,
+        note: clearNote ? null : (note ?? this.note),
+        rev: rev + 1,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -33,6 +59,8 @@ class ShortageNote {
         'name': name,
         'itemId': itemId,
         'source': source,
+        'quantity': quantity,
+        'note': note,
         'rev': rev,
       };
 }

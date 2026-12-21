@@ -36,6 +36,14 @@ abstract class PharmacyStore {
   Future<List<ShortageNote>> shortageNotesBetween(String from, String to);
   Future<bool> insertShortageNoteIfAbsent(ShortageNote note);
 
+  /// Writes over the note with the same id: the name, how many he is short of,
+  /// and the line he wrote beside it. Nothing else about it changes.
+  Future<void> saveShortageNote(ShortageNote note);
+
+  /// Takes a line off the page. It is the notebook, not the ledger: a name
+  /// written by mistake or an item that came back in stock has to be clearable.
+  Future<void> deleteShortageNote(String id);
+
   /// The shop's own settings, kept beside the data so every screen reads the
   /// same name.
   Future<Map<String, String>> appSettings();

@@ -78,6 +78,7 @@ class LabelPrinter {
         itemName: _labelName(item),
         price: '${item.salesPrice.grouped} جم',
         code: item.itemCode,
+        barcode: item.barcodes.isEmpty ? '' : item.barcodes.first,
         expiry: _expiry(item.expiryDate),
       ),
     );

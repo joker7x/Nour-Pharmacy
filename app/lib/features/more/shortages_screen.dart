@@ -26,6 +26,16 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
   DateTime _day = _today();
   int _tab = 0;
 
+  /// Lines already swiped off the page, kept out of the list until the page is
+  /// read again. A dismissed row has to leave the tree in the same frame it is
+  /// dismissed in, or the widget fights the list.
+  final Set<String> _gone = {};
+
+  /// The two fields of the edit sheet, owned by the screen so they outlive the
+  /// sheet's closing animation.
+  final TextEditingController _editName = TextEditingController();
+  final TextEditingController _editNote = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -36,6 +46,8 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _editName.dispose();
+    _editNote.dispose();
     super.dispose();
   }
 
@@ -97,7 +109,9 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
     return FutureBuilder<List<ShortageNote>>(
       future: _notes,
       builder: (context, noteSnapshot) {
-        final notes = noteSnapshot.data ?? const <ShortageNote>[];
+        final notes = (noteSnapshot.data ?? const <ShortageNote>[])
+            .where((note) => !_gone.contains(note.id))
+            .toList();
         return FutureBuilder<List<Item>>(
           future: _items,
           builder: (context, itemSnapshot) {
@@ -152,8 +166,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
                             color: palette.ink)),
                     Text(_dayShort,
                         textDirection: TextDirection.ltr,
-                        style:
-                            TextStyle(fontSize: 11, color: palette.muted)),
+                        style: TextStyle(fontSize: 11, color: palette.muted)),
                   ],
                 ),
               ),
@@ -186,18 +199,204 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
                       Divider(height: 1, color: palette.line),
                   itemBuilder: (context, index) {
                     final note = notes[index];
-                    return ListRow(
-                      title: note.name,
-                      subtitle: note.fromSale
-                          ? '${note.time} · نزل من البيع'
-                          : '${note.time} · كتبته بيدك',
-                      value: '',
-                      tag: MiniTag(note.fromSale ? 'من البيع' : 'يدوي'),
+                    return Dismissible(
+                      key: ValueKey(note.id),
+                      direction: DismissDirection.horizontal,
+                      background: _swipeBackground(palette),
+                      secondaryBackground: _swipeBackground(palette),
+                      onDismissed: (_) => _delete(note),
+                      child: ListRow(
+                        title: note.name,
+                        subtitle: [
+                          note.time,
+                          note.fromSale ? 'نزل من البيع' : 'كتبته بيدك',
+                          if ((note.note ?? '').trim().isNotEmpty)
+                            note.note!.trim(),
+                        ].join(' · '),
+                        value: note.quantity > 1 ? '${note.quantity}' : '',
+                        caption: note.quantity > 1 ? 'ناقص' : null,
+                        tag: MiniTag(note.fromSale ? 'من البيع' : 'يدوي'),
+                        onTap: () => _edit(note),
+                      ),
                     );
                   },
                 ),
         ),
       ],
+    );
+  }
+
+  Widget _swipeBackground(Palette palette) => Container(
+        color: palette.hot,
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          children: [
+            Icon(Icons.delete_outline, size: 18, color: palette.onHot),
+            const SizedBox(width: 6),
+            Text('امسح', style: TextStyle(fontSize: 12, color: palette.onHot)),
+          ],
+        ),
+      );
+
+  /// A line off the page, with the way back in his hand for a few seconds: the
+  /// notebook is written in a hurry and a wrong swipe must not cost him a name.
+  Future<void> _delete(ShortageNote note) async {
+    setState(() => _gone.add(note.id));
+    await ref.read(storeProvider).deleteShortageNote(note.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(
+        content: Text('اتشال «${note.name}»',
+            textDirection: TextDirection.rtl,
+            style: const TextStyle(fontSize: 13)),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: kPalette.ink,
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(
+          label: 'رجّعه',
+          textColor: kPalette.tint,
+          onPressed: () async {
+            await ref.read(storeProvider).insertShortageNoteIfAbsent(note);
+            if (!mounted) return;
+            setState(() => _gone.remove(note.id));
+          },
+        ),
+      ));
+  }
+
+  /// The line itself: the name, how many he is short of, and a note beside it.
+  Future<void> _edit(ShortageNote note) async {
+    final palette = kPalette;
+    _editName.text = note.name;
+    _editNote.text = note.note ?? '';
+    var quantity = note.quantity < 1 ? 1 : note.quantity;
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: palette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+              18, 16, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 16),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('تعديل السطر',
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: palette.ink)),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _editName,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 14, color: palette.ink),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: 'اسم الصنف',
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('ناقص كام؟',
+                          textAlign: TextAlign.end,
+                          style: TextStyle(fontSize: 13, color: palette.ink)),
+                    ),
+                    _round(palette, Icons.remove,
+                        quantity > 1 ? () => setSheet(() => quantity--) : null),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 56),
+                      alignment: Alignment.center,
+                      child: Text('$quantity',
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: palette.ink)),
+                    ),
+                    _round(
+                        palette, Icons.add, () => setSheet(() => quantity++)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _editNote,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 13.5, color: palette.ink),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: 'ملاحظة (اختياري)',
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(sheetContext).pop(false),
+                      child: Text('مسح السطر',
+                          style: TextStyle(color: palette.onHot)),
+                    ),
+                    const Spacer(),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                          minimumSize: const Size(96, Sizes.button)),
+                      onPressed: () => Navigator.of(sheetContext).pop(true),
+                      child: const Text('حفظ'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final keptName = _editName.text.trim();
+    final keptNote = _editNote.text.trim();
+    if (!mounted || saved == null) return;
+    if (saved == false) {
+      await _delete(note);
+      return;
+    }
+    await ref.read(storeProvider).saveShortageNote(note.copyWith(
+          name: keptName.isEmpty ? note.name : keptName,
+          quantity: quantity,
+          note: keptNote.isEmpty ? null : keptNote,
+          clearNote: keptNote.isEmpty,
+        ));
+    _refresh();
+  }
+
+  Widget _round(Palette palette, IconData icon, VoidCallback? onTap) {
+    final live = onTap != null;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Radii.pill),
+      child: Container(
+        width: 34,
+        height: 34,
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(
+          color: live ? palette.tint : palette.surface,
+          borderRadius: BorderRadius.circular(Radii.pill),
+          border: Border.all(color: live ? palette.accent : palette.line),
+        ),
+        child:
+            Icon(icon, size: 18, color: live ? palette.accent : palette.line),
+      ),
     );
   }
 
@@ -218,7 +417,8 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
         final gone = item.stripsOnHand <= 0;
         return ListRow(
           title: item.name,
-          subtitle: '${kBoxes.of(item.stockPacks)} · الحد ${item.minStockAlert}',
+          subtitle:
+              '${kBoxes.of(item.stockPacks)} · الحد ${item.minStockAlert}',
           value: '${_deficit(item)}',
           tag: MiniTag(gone ? 'خلص' : 'ناقص'),
           onTap: () => context.go('/inventory'),
@@ -270,5 +470,6 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
     );
   }
 
-  int _deficit(Item item) => item.stripsOnHand - item.minStockAlert * item.parts;
+  int _deficit(Item item) =>
+      item.stripsOnHand - item.minStockAlert * item.parts;
 }
