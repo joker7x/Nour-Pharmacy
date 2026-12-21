@@ -62,6 +62,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// every item he could buy, and الكل is how he reaches the rest.
   bool _all = false;
 
+  /// Show the deleted items instead of the shelf, so one can be put back.
+  bool _deleted = false;
+
   @override
   void initState() {
     super.initState();
@@ -77,8 +80,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   List<Item> _view(List<Item> all, Set<int> moved) {
     final now = DateTime.now();
-    // A hidden item is off the shelf: it keeps its history but is not listed.
-    var rows = all.where((item) => !item.hidden).toList();
+    // A deleted item is off the shelf: it keeps its history but is not listed
+    // in the shop. The «المحذوفة» chip brings the deleted ones back into view
+    // so one can be put back.
+    var rows =
+        all.where((item) => _deleted ? item.hidden : !item.hidden).toList();
     if (_tab == 1) {
       // نواقص: an item an operation has touched that is under its own limit.
       // It starts empty and fills as he works; an item he never touched is not
@@ -268,6 +274,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           count: null,
                           on: _state != null,
                           onTap: _openStateFilter,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: _filterChip(
+                          label: 'المحذوفة',
+                          count: all.where((item) => item.hidden).length,
+                          on: _deleted,
+                          onTap: () => setState(() => _deleted = !_deleted),
                         ),
                       ),
                       const SizedBox(width: 6),

@@ -55,14 +55,15 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: kPalette.surface,
-        title: Text(hide ? 'إخفاء الصنف' : 'إرجاع الصنف',
+        title: Text(hide ? 'حذف الصنف' : 'إرجاع الصنف',
             style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
                 color: kPalette.ink)),
         content: Text(
           hide
-              ? 'الصنف هيتشال من المخزن والبيع، وفواتيره القديمة تفضل زي ما هي.'
+              ? 'الصنف هيتشال من المخزن والبيع. فواتيره القديمة تفضل زي ما هي، '
+                  'وتلاقيه في المخزن تحت «المحذوفة» لو حبيت ترجّعه.'
               : 'الصنف هيرجع يظهر في المخزن والبيع.',
           style: TextStyle(fontSize: 13.5, color: kPalette.muted),
         ),
@@ -147,7 +148,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
           itemBuilder: (_) => [
             PopupMenuItem(
               value: 0,
-              child: Text(_item.hidden ? 'إرجاع الصنف' : 'إخفاء الصنف'),
+              child: Text(_item.hidden ? 'إرجاع الصنف' : 'حذف الصنف'),
             ),
           ],
         ),
