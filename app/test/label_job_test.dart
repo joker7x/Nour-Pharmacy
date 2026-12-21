@@ -175,7 +175,9 @@ void main() {
     // The label software he was shown rasterizes the sticker in the browser
     // and the driver prints the image. The app does the same: the bars are
     // drawn into the bitmap, and no BARCODE command goes on the wire.
-    final template = const LabelTemplate(name: 't').autoFitLayout();
+    // His own roll, so the picture asserted here is the sticker he prints:
+    // 304 x 100 dots, not the 38 x 25 label.
+    final template = LabelTemplate.ringzRoll.autoFitLayout();
     final label = await renderLabel(
         template,
         const LabelValues(
@@ -195,7 +197,9 @@ void main() {
     expect(ascii, isNot(contains('BARCODE')));
     expect(ascii, isNot(contains('TEXT')));
     expect(ascii, contains('CLS\r\n'));
-    expect(ascii, contains('BITMAP 0,0,38,200,0,'));
+    expect(ascii, contains('SIZE 304 dot, 100 dot\r\n'));
+    expect(ascii, contains('GAP 0 mm, 0 mm\r\n'));
+    expect(ascii, contains('BITMAP 0,0,38,100,0,'));
     expect(ascii, contains('PRINT 1,1\r\n'));
 
     // The bars are in the picture: the band is not blank.
