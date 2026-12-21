@@ -13,7 +13,11 @@ import 'theme/tokens.dart';
 /// brought in from the PharmaFly export. It is done once, in batches, behind a
 /// screen that shows the real count — not a spinner, and not a frozen app.
 class Boot extends StatefulWidget {
-  const Boot({super.key});
+  const Boot({super.key, this.open = openStore});
+
+  /// Where the storage comes from. A test can hand in one that never finishes,
+  /// which is how the first frame is proven not to wait for it.
+  final Future<List<Override>> Function() open;
 
   @override
   State<Boot> createState() => _BootState();
@@ -64,12 +68,12 @@ class _BootState extends State<Boot> {
     try {
       List<Override> overrides;
       try {
-        overrides = await openStore();
+        overrides = await widget.open();
       } catch (_) {
         // A file left locked by the last process is the common one: one more
         // try after a breath, then say what happened.
         await Future<void>.delayed(const Duration(milliseconds: 900));
-        overrides = await openStore();
+        overrides = await widget.open();
       }
       if (!mounted) return;
       setState(() => _overrides = overrides);
