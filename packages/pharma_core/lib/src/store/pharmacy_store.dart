@@ -8,6 +8,7 @@ import '../models/shortage_note.dart';
 import '../models/shift.dart';
 import '../models/stock.dart';
 import '../models/sync.dart';
+import 'invoice_summary.dart';
 
 /// Everything a use case needs from storage.
 ///
@@ -105,6 +106,32 @@ abstract class PharmacyStore {
   Future<List<PosTicket>> ticketsBetween(String fromDate, String toDate);
   Future<int> ticketCount({String? date});
 
+  /// One page of tickets, filtered and searched where the rows live.
+  ///
+  /// [from] and [to] are `yyyy-MM-dd` and empty means "no limit" — the archive
+  /// opens with both empty and must show everything, not nothing. [query] is
+  /// matched against the ticket number, the customer's name and the item names
+  /// on the ticket. [status] of null keeps every state.
+  Future<List<PosTicket>> ticketsMatching({
+    String from = '',
+    String to = '',
+    String query = '',
+    String? status,
+    int limit = 200,
+    int offset = 0,
+  });
+
+  /// How many tickets the same filter covers, and what they come to.
+  Future<InvoiceSummary> ticketsSummary({
+    String from = '',
+    String to = '',
+    String query = '',
+    String? status,
+  });
+
+  /// Every ticket the item was sold on, newest first.
+  Future<List<PosTicket>> ticketsWithItem(int itemId);
+
   Future<bool> insertPurchaseIfAbsent(PurchaseInvoice invoice);
   /// Writes a supplier invoice over the one already saved under the same id.
   Future<void> savePurchase(PurchaseInvoice invoice);
@@ -113,6 +140,29 @@ abstract class PharmacyStore {
 
   /// Supplier invoices dated from [fromDate] to [toDate] inclusive.
   Future<List<PurchaseInvoice>> purchasesBetween(String fromDate, String toDate);
+
+  /// One page of supplier invoices, filtered and searched where the rows live:
+  /// the invoice number, the supplier's name and the item names on it.
+  Future<List<PurchaseInvoice>> purchasesMatching({
+    String from = '',
+    String to = '',
+    String query = '',
+    String? status,
+    int? vendorId,
+    int limit = 200,
+    int offset = 0,
+  });
+
+  Future<InvoiceSummary> purchasesSummary({
+    String from = '',
+    String to = '',
+    String query = '',
+    String? status,
+    int? vendorId,
+  });
+
+  /// Every supplier invoice the item was bought on, newest first.
+  Future<List<PurchaseInvoice>> purchasesWithItem(int itemId);
 
   /// Cash taken out of the drawer between two `yyyy-MM-dd` dates.
   Future<List<Expense>> expensesBetween(String fromDate, String toDate);

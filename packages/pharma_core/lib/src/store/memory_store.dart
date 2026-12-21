@@ -9,7 +9,18 @@ import '../models/shortage_note.dart';
 import '../models/shift.dart';
 import '../models/stock.dart';
 import '../models/sync.dart';
+import 'invoice_summary.dart';
 import 'pharmacy_store.dart';
+
+/// `dd/MM/yyyy` or `yyyy-MM-dd` as `yyyy-MM-dd`, the day every range is
+/// compared on.
+String _isoOf(String printed) {
+  if (printed.length >= 10 && printed[2] == '/' && printed[5] == '/') {
+    return '${printed.substring(6, 10)}-${printed.substring(3, 5)}-'
+        '${printed.substring(0, 2)}';
+  }
+  return printed;
+}
 
 /// In-memory store with the same guarantees as the SQLite one, used by tests
 /// and by the demo mode of the app.
@@ -104,6 +115,122 @@ class MemoryPharmacyStore implements PharmacyStore {
     _shortageNotes[note.id] = note;
     return true;
   }
+
+  /// The same filter the SQLite store puts in one query, done over the maps a
+  /// test holds: one rule, two stores, so a test of a screen proves the screen.
+  Iterable<PosTicket> _ticketMatches(
+      {String from = '',
+      String to = '',
+      String query = '',
+      String? status}) {
+    final q = query.trim();
+    final start = from.isEmpty ? '' : _isoOf(from);
+    final end = to.isEmpty ? '' : _isoOf(to);
+    return _tickets.values.where((ticket) {
+      final day = _isoOf(ticket.date);
+      if (start.isNotEmpty && day.compareTo(start) < 0) return false;
+      if (end.isNotEmpty && day.compareTo(end) > 0) return false;
+      if (status != null && ticket.status != status) return false;
+      if (q.isEmpty) return true;
+      if (ticket.ticketNumber.contains(q)) return true;
+      if ((ticket.customerName ?? '').contains(q)) return true;
+      if (ticket.cashierName.contains(q)) return true;
+      return ticket.lines.any(
+          (line) => line.name.contains(q) || line.itemCode.contains(q));
+    }).toList()
+      ..sort((a, b) => b.ticketNumber.compareTo(a.ticketNumber));
+  }
+
+  @override
+  Future<List<PosTicket>> ticketsMatching({
+    String from = '',
+    String to = '',
+    String query = '',
+    String? status,
+    int limit = 200,
+    int offset = 0,
+  }) async {
+    final all = _ticketMatches(from: from, to: to, query: query, status: status);
+    return all.skip(offset).take(limit).toList();
+  }
+
+  @override
+  Future<InvoiceSummary> ticketsSummary({
+    String from = '',
+    String to = '',
+    String query = '',
+    String? status,
+  }) async {
+    final all = _ticketMatches(from: from, to: to, query: query, status: status);
+    return InvoiceSummary(
+        all.length, all.fold(Money.zero, (sum, t) => sum + t.grandTotal));
+  }
+
+  @override
+  Future<List<PosTicket>> ticketsWithItem(int itemId) async => [
+        for (final ticket in _tickets.values)
+          if (ticket.lines.any((line) => line.itemId == itemId)) ticket
+      ]..sort((a, b) => b.ticketNumber.compareTo(a.ticketNumber));
+
+  Iterable<PurchaseInvoice> _purchaseMatches({
+    String from = '',
+    String to = '',
+    String query = '',
+    String? status,
+    int? vendorId,
+  }) {
+    final q = query.trim();
+    final start = from.isEmpty ? '' : _isoOf(from);
+    final end = to.isEmpty ? '' : _isoOf(to);
+    return _purchases.values.where((invoice) {
+      final day = _isoOf(invoice.invoiceDate);
+      if (start.isNotEmpty && day.compareTo(start) < 0) return false;
+      if (end.isNotEmpty && day.compareTo(end) > 0) return false;
+      if (status != null && invoice.status != status) return false;
+      if (vendorId != null && invoice.vendorId != vendorId) return false;
+      if (q.isEmpty) return true;
+      if (invoice.invoiceCode.contains(q)) return true;
+      if (invoice.vendorName.contains(q)) return true;
+      return invoice.lines.any(
+          (line) => line.name.contains(q) || line.itemCode.contains(q));
+    }).toList()
+      ..sort((a, b) => b.invoiceCode.compareTo(a.invoiceCode));
+  }
+
+  @override
+  Future<List<PurchaseInvoice>> purchasesMatching({
+    String from = '',
+    String to = '',
+    String query = '',
+    String? status,
+    int? vendorId,
+    int limit = 200,
+    int offset = 0,
+  }) async {
+    final all = _purchaseMatches(
+        from: from, to: to, query: query, status: status, vendorId: vendorId);
+    return all.skip(offset).take(limit).toList();
+  }
+
+  @override
+  Future<InvoiceSummary> purchasesSummary({
+    String from = '',
+    String to = '',
+    String query = '',
+    String? status,
+    int? vendorId,
+  }) async {
+    final all = _purchaseMatches(
+        from: from, to: to, query: query, status: status, vendorId: vendorId);
+    return InvoiceSummary(
+        all.length, all.fold(Money.zero, (sum, i) => sum + i.grandTotal));
+  }
+
+  @override
+  Future<List<PurchaseInvoice>> purchasesWithItem(int itemId) async => [
+        for (final invoice in _purchases.values)
+          if (invoice.lines.any((line) => line.itemId == itemId)) invoice
+      ]..sort((a, b) => b.invoiceCode.compareTo(a.invoiceCode));
 
   @override
   Future<Map<String, String>> appSettings() async => {..._settings};

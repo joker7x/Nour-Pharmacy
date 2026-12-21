@@ -132,6 +132,11 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       onAction: _edit,
       extraActions: [
         IconButton(
+          tooltip: 'حركة الصنف',
+          icon: Icon(Icons.history, size: 20, color: palette.ink),
+          onPressed: () => context.push('/item-history', extra: _item),
+        ),
+        IconButton(
           tooltip: 'اطبع ليبل',
           icon: Icon(Icons.print_outlined, size: 20, color: palette.ink),
           onPressed: _printLabel,

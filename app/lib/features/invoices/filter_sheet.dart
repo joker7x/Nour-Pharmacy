@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/invoice_filter.dart';
@@ -88,9 +89,11 @@ class _FilterSheetState extends State<_FilterSheet> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      _chip('الكل', InvoicePeriod.all),
                       _chip('النهاردة', InvoicePeriod.today),
                       _chip('آخر ٧ أيام', InvoicePeriod.week),
                       _chip('آخر ٣٠ يوم', InvoicePeriod.month),
+                      _chip('الشهر ده', InvoicePeriod.thisMonth),
                       _chip('من - إلى', InvoicePeriod.custom),
                     ],
                   ),
@@ -102,6 +105,15 @@ class _FilterSheetState extends State<_FilterSheet> {
                         const SizedBox(width: 10),
                         Expanded(child: _dayField('إلى', _to)),
                       ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'سيبها فاضية تبقى كل الفترات — مش فاضية يعني مفيش فواتير',
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                            fontSize: 11, color: palette.muted, height: 1.4),
+                      ),
                     ),
                   ],
                   const SizedBox(height: 14),
@@ -167,8 +179,8 @@ class _FilterSheetState extends State<_FilterSheet> {
           Row(
             children: [
               TextButton(
-                onPressed: () => Navigator.of(context)
-                    .pop(const InvoiceFilter(period: InvoicePeriod.week)),
+                onPressed: () =>
+                    Navigator.of(context).pop(const InvoiceFilter()),
                 child:
                     Text('مسح الفلتر', style: TextStyle(color: palette.onHot)),
               ),
@@ -239,24 +251,69 @@ class _FilterSheetState extends State<_FilterSheet> {
     );
   }
 
+  /// A day he can type the way he says it (dd/mm/yyyy, the slashes coming in
+  /// by themselves) or pick off a calendar, whichever he reaches for.
   Widget _dayField(String label, TextEditingController controller) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(label, style: TextStyle(fontSize: 11, color: kPalette.muted)),
           const SizedBox(height: 4),
-          TextField(
-            controller: controller,
-            keyboardType: TextInputType.datetime,
-            style: TextStyle(fontSize: 14, color: kPalette.ink),
-            decoration: const InputDecoration(
-              isDense: true,
-              hintText: 'dd/mm/yyyy',
-              contentPadding:
-                  EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  keyboardType: TextInputType.datetime,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, color: kPalette.ink),
+                  inputFormatters: [
+                    TextInputFormatter.withFunction((oldValue, newValue) =>
+                        oldValue.copyWith(
+                            text: maskDay(newValue.text),
+                            selection: TextSelection.collapsed(
+                                offset: maskDay(newValue.text).length))),
+                  ],
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: 'dd/mm/yyyy',
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              InkWell(
+                onTap: () => _pickDay(controller),
+                borderRadius: BorderRadius.circular(Radii.field),
+                child: Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: kPalette.line),
+                    borderRadius: BorderRadius.circular(Radii.field),
+                  ),
+                  child: Icon(Icons.calendar_month_outlined,
+                      size: 18, color: kPalette.muted),
+                ),
+              ),
+            ],
           ),
         ],
       );
+
+  Future<void> _pickDay(TextEditingController controller) async {
+    final now = DateTime.now();
+    final current = parseDay(controller.text) ?? now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      locale: const Locale('ar', 'EG'),
+    );
+    if (picked == null) return;
+    setState(() => controller.text = dmy(picked));
+  }
 
   Future<void> _pickVendor() async {
     final picked = await showModalBottomSheet<Vendor>(

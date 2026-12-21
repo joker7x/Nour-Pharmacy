@@ -14,6 +14,7 @@ import '../models/shift.dart';
 import '../models/stock.dart';
 import '../models/sync.dart';
 import '../money.dart';
+import 'invoice_summary.dart';
 import 'pharmacy_store.dart';
 
 /// The real store: SQLite through drift, on the same tables as the cloud
@@ -748,6 +749,232 @@ class DriftPharmacyStore implements PharmacyStore {
     final row =
         await (db.selectOnly(db.purchaseInvoices)..addColumns([count])).getSingle();
     return row.read(count) ?? 0;
+  }
+
+  /// The WHERE clause the ticket archive shares between its page and its
+  /// count, so the header and the list can never disagree.
+  String _ticketWhere(String from, String to, String query, String? status,
+      List<Variable<Object>> args) {
+    final parts = <String>[];
+    if (from.isNotEmpty) {
+      parts.add('date_iso >= ?');
+      args.add(Variable<String>(isoDay(from)));
+    }
+    if (to.isNotEmpty) {
+      parts.add('date_iso <= ?');
+      args.add(Variable<String>(isoDay(to)));
+    }
+    if (status != null) {
+      parts.add('status = ?');
+      args.add(Variable<String>(status));
+    }
+    final q = query.trim();
+    if (q.isNotEmpty) {
+      final like = '%$q%';
+      parts.add('(ticket_number LIKE ? OR customer_name LIKE ? '
+          'OR cashier LIKE ? OR lines LIKE ?)');
+      args.addAll([
+        Variable<String>(like),
+        Variable<String>(like),
+        Variable<String>(like),
+        Variable<String>(like),
+      ]);
+    }
+    return parts.isEmpty ? '' : 'WHERE ${parts.join(' AND ')}';
+  }
+
+  @override
+  Future<List<PosTicket>> ticketsMatching({
+    String from = '',
+    String to = '',
+    String query = '',
+    String? status,
+    int limit = 200,
+    int offset = 0,
+  }) async {
+    final args = <Variable<Object>>[];
+    final where = _ticketWhere(from, to, query, status, args);
+    final rows = await db.customSelect(
+      'SELECT * FROM pos_tickets $where '
+      'ORDER BY date_iso DESC, time DESC, ticket_number DESC '
+      'LIMIT ? OFFSET ?',
+      variables: [...args, Variable<int>(limit), Variable<int>(offset)],
+    ).get();
+    return [for (final row in rows) _ticketFromRow(row.data)];
+  }
+
+  @override
+  Future<InvoiceSummary> ticketsSummary({
+    String from = '',
+    String to = '',
+    String query = '',
+    String? status,
+  }) async {
+    final args = <Variable<Object>>[];
+    final where = _ticketWhere(from, to, query, status, args);
+    final row = await db.customSelect(
+      'SELECT COUNT(*) AS n, COALESCE(SUM(grand_total), 0) AS total '
+      'FROM pos_tickets $where',
+      variables: args,
+    ).getSingle();
+    return InvoiceSummary(
+      row.read<int>('n'),
+      Money(row.read<int>('total')),
+    );
+  }
+
+  @override
+  Future<List<PosTicket>> ticketsWithItem(int itemId) async {
+    final rows = await db.customSelect(
+      'SELECT * FROM pos_tickets WHERE lines LIKE ? '
+      'ORDER BY date_iso DESC, time DESC',
+      variables: [Variable<String>('%"itemId":$itemId,%')],
+    ).get();
+    return [
+      for (final row in rows)
+        if (_ticketFromRow(row.data).lines.any((l) => l.itemId == itemId))
+          _ticketFromRow(row.data)
+    ];
+  }
+
+  PosTicket _ticketFromRow(Map<String, Object?> row) {
+    final lines = (jsonDecode(row['lines'] as String? ?? '[]') as List<dynamic>)
+        .cast<Map<String, dynamic>>()
+        .map(_saleLine)
+        .toList();
+    Money money(String column) => Money((row[column] as int?) ?? 0);
+    return PosTicket(
+      id: row['id'] as String,
+      ticketNumber: row['ticket_number'] as String? ?? '',
+      type: row['type'] as String? ?? 'cash',
+      date: row['date'] as String? ?? '',
+      time: row['time'] as String? ?? '',
+      createdAt: row['created_at'] as String? ?? '',
+      shiftId: row['shift_id'] as int? ?? 0,
+      cashierName: row['cashier'] as String? ?? '',
+      customerName: row['customer_name'] as String?,
+      customerPhone: row['customer_phone'] as String?,
+      deliveryAddress: row['delivery_address'] as String?,
+      deliveryFee: money('delivery_fee'),
+      lines: lines,
+      subtotal: money('subtotal'),
+      discount: money('discount'),
+      grandTotal: money('grand_total'),
+      paidAmount: money('paid_amount'),
+      changeAmount: money('change_amount'),
+      paymentMethod: row['payment_method'] as String? ?? 'cash',
+      status: row['status'] as String? ?? 'completed',
+      rev: row['rev'] as int? ?? 1,
+    );
+  }
+
+  String _purchaseWhere(String from, String to, String query, String? status,
+      int? vendorId, List<Variable<Object>> args) {
+    final parts = <String>[];
+    if (from.isNotEmpty) {
+      parts.add('date_iso >= ?');
+      args.add(Variable<String>(isoDay(from)));
+    }
+    if (to.isNotEmpty) {
+      parts.add('date_iso <= ?');
+      args.add(Variable<String>(isoDay(to)));
+    }
+    if (status != null) {
+      parts.add('status = ?');
+      args.add(Variable<String>(status));
+    }
+    if (vendorId != null) {
+      parts.add('vendor_id = ?');
+      args.add(Variable<int>(vendorId));
+    }
+    final q = query.trim();
+    if (q.isNotEmpty) {
+      final like = '%$q%';
+      parts.add('(invoice_number LIKE ? OR vendor_name LIKE ? OR lines LIKE ?)');
+      args.addAll([
+        Variable<String>(like),
+        Variable<String>(like),
+        Variable<String>(like),
+      ]);
+    }
+    return parts.isEmpty ? '' : 'WHERE ${parts.join(' AND ')}';
+  }
+
+  @override
+  Future<List<PurchaseInvoice>> purchasesMatching({
+    String from = '',
+    String to = '',
+    String query = '',
+    String? status,
+    int? vendorId,
+    int limit = 200,
+    int offset = 0,
+  }) async {
+    final args = <Variable<Object>>[];
+    final where = _purchaseWhere(from, to, query, status, vendorId, args);
+    final rows = await db.customSelect(
+      'SELECT * FROM purchase_invoices $where '
+      'ORDER BY date_iso DESC, time DESC, invoice_number DESC '
+      'LIMIT ? OFFSET ?',
+      variables: [...args, Variable<int>(limit), Variable<int>(offset)],
+    ).get();
+    return [for (final row in rows) _purchaseFromRow(row.data)];
+  }
+
+  @override
+  Future<InvoiceSummary> purchasesSummary({
+    String from = '',
+    String to = '',
+    String query = '',
+    String? status,
+    int? vendorId,
+  }) async {
+    final args = <Variable<Object>>[];
+    final where = _purchaseWhere(from, to, query, status, vendorId, args);
+    final row = await db.customSelect(
+      'SELECT COUNT(*) AS n, COALESCE(SUM(grand_total), 0) AS total '
+      'FROM purchase_invoices $where',
+      variables: args,
+    ).getSingle();
+    return InvoiceSummary(row.read<int>('n'), Money(row.read<int>('total')));
+  }
+
+  @override
+  Future<List<PurchaseInvoice>> purchasesWithItem(int itemId) async {
+    final rows = await db.customSelect(
+      'SELECT * FROM purchase_invoices WHERE lines LIKE ? '
+      'ORDER BY date_iso DESC, time DESC',
+      variables: [Variable<String>('%"itemId":$itemId,%')],
+    ).get();
+    return [
+      for (final row in rows)
+        if (_purchaseFromRow(row.data).lines.any((l) => l.itemId == itemId))
+          _purchaseFromRow(row.data)
+    ];
+  }
+
+  PurchaseInvoice _purchaseFromRow(Map<String, Object?> row) {
+    final lines = (jsonDecode(row['lines'] as String? ?? '[]') as List<dynamic>)
+        .cast<Map<String, dynamic>>()
+        .map(_purchaseLine)
+        .toList();
+    Money money(String column) => Money((row[column] as int?) ?? 0);
+    return PurchaseInvoice(
+      id: row['id'] as String,
+      invoiceCode: row['invoice_number'] as String? ?? '',
+      vendorId: row['vendor_id'] as int? ?? 0,
+      vendorName: row['vendor_name'] as String? ?? '',
+      invoiceDate: row['date'] as String? ?? '',
+      time: row['time'] as String? ?? '',
+      lines: lines,
+      subtotal: money('subtotal'),
+      taxTotal: money('tax_amount'),
+      discountTotal: money('discount_amount'),
+      grandTotal: money('grand_total'),
+      status: row['status'] as String? ?? 'received',
+      notes: row['notes'] as String?,
+      rev: row['rev'] as int? ?? 1,
+    );
   }
 
   @override

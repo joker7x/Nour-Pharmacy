@@ -81,8 +81,13 @@ void main() {
   test('the period covers the days he asked for', () {
     expect(const InvoiceFilter(period: InvoicePeriod.today).days(now),
         (DateTime(2026, 12, 19), DateTime(2026, 12, 19)));
+    // The archive opens on everything: a default week would hide his history.
     expect(const InvoiceFilter().days(now),
+        (DateTime(2000, 1, 1), DateTime(2026, 12, 19)));
+    expect(const InvoiceFilter(period: InvoicePeriod.week).days(now),
         (DateTime(2026, 12, 13), DateTime(2026, 12, 19)));
+    expect(const InvoiceFilter(period: InvoicePeriod.thisMonth).days(now),
+        (DateTime(2026, 12, 1), DateTime(2026, 12, 19)));
     expect(const InvoiceFilter(period: InvoicePeriod.month).days(now),
         (DateTime(2026, 11, 20), DateTime(2026, 12, 19)));
     expect(
@@ -95,11 +100,14 @@ void main() {
   });
 
   test('a day is inside or outside the range', () {
-    final (from, to) = const InvoiceFilter().days(now);
+    final (from, to) = const InvoiceFilter(period: InvoicePeriod.week).days(now);
     expect(dayInRange('19/12/2026', from, to), isTrue);
     expect(dayInRange('13/12/2026', from, to), isTrue);
     expect(dayInRange('12/12/2026', from, to), isFalse);
     expect(dayInRange('22/11/2026', from, to), isFalse);
+    // A custom period with nothing typed covers every day there is.
+    final (wideFrom, wideTo) = const InvoiceFilter(period: InvoicePeriod.custom).days(now);
+    expect(dayInRange('22/11/2024', wideFrom, wideTo), isTrue);
   });
 
   test('the number narrows to one invoice', () {

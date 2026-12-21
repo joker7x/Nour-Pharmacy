@@ -1,13 +1,17 @@
 import 'package:pharma_core/pharma_core.dart';
 
 /// The period a list of invoices covers.
-enum InvoicePeriod { today, week, month, custom }
+///
+/// [all] is the one the archive opens on: his shop has years of invoices in it,
+/// and a screen that opens on the last seven days looks exactly like a screen
+/// that lost them.
+enum InvoicePeriod { all, today, week, month, thisMonth, custom }
 
 /// What he is looking for in the invoices: a stretch of days, a number, a
 /// state, an item, and — for supplier invoices — a supplier.
 class InvoiceFilter {
   const InvoiceFilter({
-    this.period = InvoicePeriod.week,
+    this.period = InvoicePeriod.all,
     this.from,
     this.to,
     this.query = '',
@@ -18,11 +22,12 @@ class InvoiceFilter {
 
   final InvoicePeriod period;
 
-  /// The two days of a custom period, inclusive.
+  /// The two days of a custom period, inclusive. Either may be null, and a
+  /// custom period with both empty means "every day there is", never "none".
   final DateTime? from;
   final DateTime? to;
 
-  /// An invoice number, an item name, or an item's code.
+  /// An invoice number, a customer or supplier, an item name or an item code.
   final String query;
 
   /// completed | returned for a sale, received | returned for a purchase.
@@ -32,30 +37,70 @@ class InvoiceFilter {
   final int? vendorId;
   final String? vendorName;
 
-  /// The first and last day it covers, at midnight.
+  /// The first day of what he is looking at, as `yyyy-MM-dd`, or empty when the
+  /// period has no beginning.
+  String get fromIso => period == InvoicePeriod.custom
+      ? (from == null ? '' : isoDay(from!))
+      : isoDay(days(DateTime.now()).$1);
+
+  /// The last day, as `yyyy-MM-dd`.
+  String get toIso => period == InvoicePeriod.custom
+      ? (to == null ? '' : isoDay(to!))
+      : isoDay(days(DateTime.now()).$2);
+
+  /// The first and last day it covers, at midnight. A custom period with no
+  /// dates covers everything.
   (DateTime, DateTime) days(DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
     switch (period) {
+      case InvoicePeriod.all:
+        return (DateTime(2000, 1, 1), today);
       case InvoicePeriod.today:
         return (today, today);
       case InvoicePeriod.week:
         return (today.subtract(const Duration(days: 6)), today);
       case InvoicePeriod.month:
         return (today.subtract(const Duration(days: 29)), today);
+      case InvoicePeriod.thisMonth:
+        return (DateTime(today.year, today.month, 1), today);
       case InvoicePeriod.custom:
-        final start = from ?? today;
+        final start = from ?? DateTime(2000, 1, 1);
         final end = to ?? today;
         return start.isAfter(end) ? (end, start) : (start, end);
     }
+  }
+
+  /// Which of the three things he typed this ticket matched: its number, the
+  /// name on it, or an item inside it.
+  InvoiceMatch matchOf(PosTicket ticket) {
+    final q = query.trim();
+    if (q.isEmpty) return InvoiceMatch.none;
+    if (ticket.ticketNumber.contains(q)) return InvoiceMatch.number;
+    if ((ticket.customerName ?? '').contains(q)) return InvoiceMatch.party;
+    if (ticket.lines.any(
+        (line) => line.name.contains(q) || line.itemCode.contains(q))) {
+      return InvoiceMatch.item;
+    }
+    return InvoiceMatch.none;
+  }
+
+  InvoiceMatch matchOfPurchase(PurchaseInvoice invoice) {
+    final q = query.trim();
+    if (q.isEmpty) return InvoiceMatch.none;
+    if (invoice.invoiceCode.contains(q)) return InvoiceMatch.number;
+    if (invoice.vendorName.contains(q)) return InvoiceMatch.party;
+    if (invoice.lines.any(
+        (line) => line.name.contains(q) || line.itemCode.contains(q))) {
+      return InvoiceMatch.item;
+    }
+    return InvoiceMatch.none;
   }
 
   bool matchesTicket(PosTicket ticket) {
     if (status != null && ticket.status != status) return false;
     final q = query.trim();
     if (q.isEmpty) return true;
-    if (ticket.ticketNumber.contains(q)) return true;
-    return ticket.lines.any(
-        (line) => line.name.contains(q) || line.itemCode.contains(q));
+    return matchOf(ticket) != InvoiceMatch.none;
   }
 
   bool matchesPurchase(PurchaseInvoice invoice) {
@@ -63,14 +108,11 @@ class InvoiceFilter {
     if (vendorId != null && invoice.vendorId != vendorId) return false;
     final q = query.trim();
     if (q.isEmpty) return true;
-    if (invoice.invoiceCode.contains(q)) return true;
-    if (invoice.vendorName.contains(q)) return true;
-    return invoice.lines.any(
-        (line) => line.name.contains(q) || line.itemCode.contains(q));
+    return matchOfPurchase(invoice) != InvoiceMatch.none;
   }
 
   bool get isDefault =>
-      period == InvoicePeriod.week &&
+      period == InvoicePeriod.all &&
       query.trim().isEmpty &&
       status == null &&
       vendorId == null;
@@ -78,19 +120,27 @@ class InvoiceFilter {
   /// How many things he narrowed by, for the chip on the filter button.
   int get narrowed {
     var count = 0;
-    if (period != InvoicePeriod.week) count++;
+    if (period != InvoicePeriod.all) count++;
     if (query.trim().isNotEmpty) count++;
     if (status != null) count++;
     if (vendorId != null) count++;
     return count;
   }
 
+  /// The period as one line he can read without opening anything.
   String get periodLabel => switch (period) {
+        InvoicePeriod.all => 'كل الفترات',
         InvoicePeriod.today => 'النهاردة',
         InvoicePeriod.week => 'آخر ٧ أيام',
         InvoicePeriod.month => 'آخر ٣٠ يوم',
-        InvoicePeriod.custom =>
-          '${from == null ? '' : dmy(from!)}${to == null ? '' : ' — ${dmy(to!)}'}',
+        InvoicePeriod.thisMonth => 'الشهر ده',
+        InvoicePeriod.custom => switch ((from, to)) {
+            (null, null) => 'كل الفترات',
+            (final f?, null) => 'من \u2066${dmy(f)}\u2069',
+            (null, final t?) => 'لحد \u2066${dmy(t)}\u2069',
+            (final f?, final t?) =>
+              '\u2066${dmy(f)}\u2069 إلى \u2066${dmy(t)}\u2069',
+          },
       };
 
   InvoiceFilter copyWith({
@@ -103,11 +153,12 @@ class InvoiceFilter {
     int? vendorId,
     String? vendorName,
     bool clearVendor = false,
+    bool clearDays = false,
   }) =>
       InvoiceFilter(
         period: period ?? this.period,
-        from: from ?? this.from,
-        to: to ?? this.to,
+        from: clearDays ? null : (from ?? this.from),
+        to: clearDays ? null : (to ?? this.to),
         query: query ?? this.query,
         status: clearStatus ? null : (status ?? this.status),
         vendorId: clearVendor ? null : (vendorId ?? this.vendorId),
@@ -142,4 +193,17 @@ DateTime? parseDay(String printed) {
   final year = int.tryParse(parts[2]);
   if (day == null || month == null || year == null) return null;
   return DateTime(year, month, day);
+}
+
+/// Turns whatever he types into dd/mm/yyyy as the digits go in, so the field
+/// never shows him something the app will not read back.
+String maskDay(String raw) {
+  final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+  final capped = digits.length > 8 ? digits.substring(0, 8) : digits;
+  final out = StringBuffer();
+  for (var i = 0; i < capped.length; i++) {
+    if (i == 2 || i == 4) out.write('/');
+    out.write(capped[i]);
+  }
+  return out.toString();
 }
