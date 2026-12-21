@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/arabic_counts.dart';
@@ -37,6 +38,24 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   /// Opens the one form behind both «عميل جديد» and a tap on a row. The same
   /// fields either way: a name is what a customer is, the phone is how the
   /// counter recognises them next time, and the note is the one free line.
+  /// A tap on a row opens what he bought, not the form: the row advertises
+  /// إجمالي الشراء and آخر زيارة, so it has to lead to them.
+  Future<void> _openHistory(CustomerRowView row) async {
+    final store = ref.read(storeProvider);
+    final saved =
+        row.id == null ? null : await store.customerById(row.id!);
+    if (!mounted) return;
+    if (saved == null) {
+      await _openForm(row);
+      if (!mounted) return;
+      _reload();
+      return;
+    }
+    await context.push('/customer', extra: saved);
+    if (!mounted) return;
+    _reload();
+  }
+
   Future<void> _openForm(CustomerRowView? row) async {
     final store = ref.read(storeProvider);
     final saved = row?.id == null ? null : await store.customerById(row!.id!);
@@ -150,7 +169,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                             caption: row.visits == 0
                                 ? 'مسجل'
                                 : 'إجمالي الشراء',
-                            onTap: () => _openForm(row),
+                            onTap: () => _openHistory(row),
                           );
                         },
                       ),

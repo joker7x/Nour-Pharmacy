@@ -13,6 +13,7 @@ import 'features/more/label_editor_screen.dart';
 import 'features/more/receipt_barcode_screen.dart';
 import 'features/more/returns_screen.dart';
 import 'features/more/printer_screen.dart';
+import 'features/more/customer_history_screen.dart';
 import 'features/more/customers_screen.dart';
 import 'features/more/dead_screen.dart';
 import 'features/more/expiry_screen.dart';
@@ -202,6 +203,17 @@ final appRouter = GoRouter(
         back: '/more',
         child: const PrinterScreen(),
       ),
+    ),
+    GoRoute(
+      path: '/customer',
+      builder: (_, state) {
+        final customer = state.extra;
+        if (customer is! Customer) return const CustomersScreen();
+        return BackScope(
+          back: '/customers',
+          child: CustomerHistoryScreen(customer: customer),
+        );
+      },
     ),
     GoRoute(
       path: '/returns',

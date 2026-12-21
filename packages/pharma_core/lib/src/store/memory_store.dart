@@ -333,6 +333,9 @@ class MemoryPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<void> deleteCustomer(int id) async => _customers.remove(id);
+
+  @override
   Future<Customer?> customerById(int id) async => _customers[id];
 
   @override

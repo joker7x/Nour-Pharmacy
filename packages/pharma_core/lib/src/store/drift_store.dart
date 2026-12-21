@@ -262,6 +262,11 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<void> deleteCustomer(int id) async {
+    await (db.delete(db.customers)..where((t) => t.id.equals(id))).go();
+  }
+
+  @override
   Future<Customer?> customerById(int id) async {
     final row = await (db.select(db.customers)..where((t) => t.id.equals(id)))
         .getSingleOrNull();

@@ -62,6 +62,9 @@ abstract class PharmacyStore {
 
   Future<List<Customer>> customers();
   Future<void> upsertCustomer(Customer customer);
+  /// Takes the card out of the book. The tickets he made stay: they carry the
+  /// name he sold to, and money already taken is never rewritten.
+  Future<void> deleteCustomer(int id);
   Future<Customer?> customerById(int id);
 
   Future<Vendor?> vendorById(int id);
