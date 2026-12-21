@@ -1,0 +1,141 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+
+import 'label_bitmap.dart';
+import 'label_template.dart';
+
+/// Draws a label from the template he built, at the printer's own resolution.
+///
+/// This is the one place a label is turned into dots. The preview on his screen
+/// and the bytes that go down the cable both come from here, which is the only
+/// way what he sees can be what comes out.
+///
+/// The barcode is not drawn: it is left as a blank band and the printer draws
+/// the bars itself, because a scanner reads the printer's bars far better than
+/// a phone's. The band's place is recorded on the result.
+Future<LabelBitmap> renderLabel(LabelTemplate template, LabelValues values) async {
+  final dotsWide = template.widthMm * 8;
+  final dotsHigh = template.heightMm * 8;
+  final turn = ((template.rotation % 360) + 360) % 360;
+  final sideways = turn == 90 || turn == 270;
+  final outW = sideways ? dotsHigh : dotsWide;
+  final outH = sideways ? dotsWide : dotsHigh;
+
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()));
+  canvas.drawRect(Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
+      Paint()..color = const Color(0xFFFFFFFF));
+
+  canvas.save();
+  canvas.translate(outW / 2, outH / 2);
+  canvas.rotate(turn * math.pi / 180);
+  canvas.translate(-dotsWide / 2, -dotsHigh / 2);
+
+  const margin = 4.0;
+  var top = margin;
+  var barcodeTop = 0;
+  var barcodeHeight = 0;
+
+  for (final field in template.fields) {
+    if (!field.visible) continue;
+    if (field.kind == LabelFieldKind.barcode) {
+      final band = field.height.toDouble();
+      if (top + band > dotsHigh - margin) break;
+      barcodeTop = top.round();
+      barcodeHeight = field.height;
+      top += band;
+      continue;
+    }
+    final text = values.forField(field);
+    if (text.isEmpty) continue;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: 'IBM Plex Sans Arabic',
+          fontSize: field.fontSize,
+          height: 1.15,
+          fontWeight: field.kind == LabelFieldKind.itemName ||
+                  field.kind == LabelFieldKind.price
+              ? FontWeight.w700
+              : FontWeight.w600,
+          color: const Color(0xFF000000),
+        ),
+      ),
+      textDirection: TextDirection.rtl,
+      textAlign: switch (field.align) {
+        LabelAlign.start => TextAlign.right,
+        LabelAlign.center => TextAlign.center,
+        LabelAlign.end => TextAlign.left,
+      },
+      maxLines: field.kind == LabelFieldKind.itemName ? 2 : 1,
+      ellipsis: '…',
+    )..layout(maxWidth: dotsWide - margin * 2);
+    final height = painter.height;
+    if (top + height > dotsHigh - margin) break;
+    final dx = switch (field.align) {
+      LabelAlign.start => dotsWide - margin - painter.width,
+      LabelAlign.center => (dotsWide - painter.width) / 2,
+      LabelAlign.end => margin,
+    };
+    painter.paint(canvas, Offset(dx, top));
+    top += height + 1;
+  }
+  canvas.restore();
+
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(outW, outH);
+  final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  image.dispose();
+  picture.dispose();
+
+  final rowBytes = outW ~/ 8;
+  final rows = Uint8List(rowBytes * outH);
+  if (data != null) {
+    final pixels = data.buffer.asUint8List();
+    for (var y = 0; y < outH; y++) {
+      for (var x = 0; x < outW; x++) {
+        final at = (y * outW + x) * 4;
+        final alpha = pixels[at + 3];
+        final luma = (pixels[at] * 299 +
+                pixels[at + 1] * 587 +
+                pixels[at + 2] * 114) ~/
+            1000;
+        if (alpha > 127 && luma < 128) {
+          rows[y * rowBytes + (x >> 3)] |= 0x80 >> (x & 7);
+        }
+      }
+    }
+  }
+  return LabelBitmap(
+    width: outW,
+    height: outH,
+    rows: rows,
+    rotation: turn,
+    barcodeTop: sideways ? barcodeTop : barcodeTop,
+    barcodeHeight: barcodeHeight,
+  );
+}
+
+/// The label as it was drawn before he had a template: the same five lines in
+/// the same order, so every existing call site keeps working through the one
+/// renderer.
+Future<LabelBitmap> labelDots({
+  required String pharmacy,
+  required String name,
+  required String price,
+  String expiry = '',
+  int rotation = 0,
+}) =>
+    renderLabel(
+      LabelTemplate(name: 'ليبل', rotation: rotation),
+      LabelValues(
+        pharmacy: pharmacy,
+        itemName: name,
+        price: price,
+        expiry: expiry,
+      ),
+    );

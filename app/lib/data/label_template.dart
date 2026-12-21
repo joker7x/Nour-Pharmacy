@@ -1,0 +1,225 @@
+import 'dart:convert';
+
+/// One line on the label: what it is, how big, where it sits, and whether it
+/// prints at all. He asked for full control over the label, so the label is
+/// this list rather than a fixed drawing.
+enum LabelFieldKind { pharmacy, itemName, price, barcode, expiry, batch, freeText }
+
+enum LabelAlign { start, center, end }
+
+class LabelField {
+  const LabelField({
+    required this.kind,
+    this.visible = true,
+    this.fontSize = 17,
+    this.align = LabelAlign.center,
+    this.text = '',
+    this.height = 46,
+  });
+
+  final LabelFieldKind kind;
+  final bool visible;
+
+  /// Type size in printer dots. 8 dots is a millimetre at 203 dpi.
+  final double fontSize;
+  final LabelAlign align;
+
+  /// Only for [LabelFieldKind.freeText]: the words he typed.
+  final String text;
+
+  /// Only for the barcode: how tall the bars are, in dots.
+  final int height;
+
+  LabelField copyWith({
+    bool? visible,
+    double? fontSize,
+    LabelAlign? align,
+    String? text,
+    int? height,
+  }) =>
+      LabelField(
+        kind: kind,
+        visible: visible ?? this.visible,
+        fontSize: fontSize ?? this.fontSize,
+        align: align ?? this.align,
+        text: text ?? this.text,
+        height: height ?? this.height,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'kind': kind.name,
+        'visible': visible,
+        'fontSize': fontSize,
+        'align': align.name,
+        'text': text,
+        'height': height,
+      };
+
+  static LabelField fromJson(Map<String, dynamic> json) => LabelField(
+        kind: LabelFieldKind.values.firstWhere(
+            (k) => k.name == json['kind'],
+            orElse: () => LabelFieldKind.itemName),
+        visible: json['visible'] != false,
+        fontSize: (json['fontSize'] as num?)?.toDouble() ?? 17,
+        align: LabelAlign.values.firstWhere((a) => a.name == json['align'],
+            orElse: () => LabelAlign.center),
+        text: (json['text'] as String?) ?? '',
+        height: (json['height'] as num?)?.toInt() ?? 46,
+      );
+
+  /// What the field is called on the screen.
+  String get label => switch (kind) {
+        LabelFieldKind.pharmacy => 'اسم الصيدلية',
+        LabelFieldKind.itemName => 'اسم الصنف',
+        LabelFieldKind.price => 'السعر',
+        LabelFieldKind.barcode => 'الباركود',
+        LabelFieldKind.expiry => 'الصلاحية',
+        LabelFieldKind.batch => 'التشغيلة',
+        LabelFieldKind.freeText => 'سطر من عندك',
+      };
+}
+
+/// A whole label as he designed it: the paper, the gap, the order of the lines,
+/// the copies, and how hard the printer hits it.
+class LabelTemplate {
+  const LabelTemplate({
+    required this.name,
+    this.widthMm = 38,
+    this.heightMm = 25,
+    this.gapMm = 2,
+    this.copies = 1,
+    this.density = 8,
+    this.speed = 4,
+    this.rotation = 0,
+    this.narrow = 2,
+    this.fields = defaultFields,
+  });
+
+  final String name;
+  final int widthMm;
+  final int heightMm;
+  final int gapMm;
+  final int copies;
+
+  /// 0 to 15, the printer's own darkness.
+  final int density;
+
+  /// Inches per second, the printer's own speed.
+  final int speed;
+
+  /// The quarter turn, in degrees.
+  final int rotation;
+
+  /// Narrow bar width in dots. Two is the floor for a scanner at 203 dpi.
+  final int narrow;
+
+  final List<LabelField> fields;
+
+  static const List<LabelField> defaultFields = [
+    LabelField(kind: LabelFieldKind.pharmacy, fontSize: 13),
+    LabelField(kind: LabelFieldKind.itemName, fontSize: 17),
+    LabelField(kind: LabelFieldKind.barcode, height: 46),
+    LabelField(kind: LabelFieldKind.price, fontSize: 26),
+    LabelField(kind: LabelFieldKind.expiry, fontSize: 11),
+  ];
+
+  LabelTemplate copyWith({
+    String? name,
+    int? widthMm,
+    int? heightMm,
+    int? gapMm,
+    int? copies,
+    int? density,
+    int? speed,
+    int? rotation,
+    int? narrow,
+    List<LabelField>? fields,
+  }) =>
+      LabelTemplate(
+        name: name ?? this.name,
+        widthMm: widthMm ?? this.widthMm,
+        heightMm: heightMm ?? this.heightMm,
+        gapMm: gapMm ?? this.gapMm,
+        copies: copies ?? this.copies,
+        density: density ?? this.density,
+        speed: speed ?? this.speed,
+        rotation: rotation ?? this.rotation,
+        narrow: narrow ?? this.narrow,
+        fields: fields ?? this.fields,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'widthMm': widthMm,
+        'heightMm': heightMm,
+        'gapMm': gapMm,
+        'copies': copies,
+        'density': density,
+        'speed': speed,
+        'rotation': rotation,
+        'narrow': narrow,
+        'fields': [for (final field in fields) field.toJson()],
+      };
+
+  static LabelTemplate fromJson(Map<String, dynamic> json) => LabelTemplate(
+        name: (json['name'] as String?) ?? 'ليبل',
+        widthMm: (json['widthMm'] as num?)?.toInt() ?? 38,
+        heightMm: (json['heightMm'] as num?)?.toInt() ?? 25,
+        gapMm: (json['gapMm'] as num?)?.toInt() ?? 2,
+        copies: (json['copies'] as num?)?.toInt() ?? 1,
+        density: (json['density'] as num?)?.toInt() ?? 8,
+        speed: (json['speed'] as num?)?.toInt() ?? 4,
+        rotation: (json['rotation'] as num?)?.toInt() ?? 0,
+        narrow: (json['narrow'] as num?)?.toInt() ?? 2,
+        fields: [
+          for (final field in (json['fields'] as List? ?? const []))
+            LabelField.fromJson(field as Map<String, dynamic>)
+        ],
+      );
+
+  /// The whole set he saved, as one string in the settings table.
+  static String encodeAll(List<LabelTemplate> templates) =>
+      jsonEncode([for (final t in templates) t.toJson()]);
+
+  static List<LabelTemplate> decodeAll(String raw) {
+    try {
+      final data = jsonDecode(raw);
+      if (data is! List) return const [];
+      return [
+        for (final entry in data)
+          if (entry is Map<String, dynamic>) LabelTemplate.fromJson(entry)
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+}
+
+/// What goes in the fields for one item.
+class LabelValues {
+  const LabelValues({
+    required this.pharmacy,
+    required this.itemName,
+    required this.price,
+    this.code = '',
+    this.expiry = '',
+    this.batch = '',
+  });
+
+  final String pharmacy;
+  final String itemName;
+  final String price;
+  final String code;
+  final String expiry;
+  final String batch;
+
+  String forField(LabelField field) => switch (field.kind) {
+        LabelFieldKind.pharmacy => pharmacy,
+        LabelFieldKind.itemName => itemName,
+        LabelFieldKind.price => price,
+        LabelFieldKind.barcode => code,
+        LabelFieldKind.expiry => expiry.isEmpty ? '' : 'صلاحية $expiry',
+        LabelFieldKind.batch => batch.isEmpty ? '' : 'تشغيلة $batch',
+        LabelFieldKind.freeText => field.text,
+      };
+}

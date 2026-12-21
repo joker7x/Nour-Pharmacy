@@ -3,7 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pharmacy_app/data/label_bitmap.dart';
+import 'package:pharmacy_app/data/label_render.dart';
+import 'package:pharmacy_app/data/label_template.dart';
 import 'package:pharmacy_app/data/label_png.dart';
 import 'package:pharmacy_app/data/label_tspl.dart';
 
@@ -49,8 +50,8 @@ void main() {
 
     // The bar band is left empty for the printer's own BARCODE command.
     final band = label.rows.sublist(
-        kLabelBarcodeTop * label.rowBytes,
-        (kLabelBarcodeTop + kLabelBarcodeHeight) * label.rowBytes);
+        label.barcodeTop * label.rowBytes,
+        (label.barcodeTop + label.barcodeHeight) * label.rowBytes);
     expect(band.every((b) => b == 0), isTrue,
         reason: 'nothing is drawn where the bar goes');
   });
@@ -61,7 +62,8 @@ void main() {
       name: 'مبيعات غير مكودة',
       price: '1.00 جم',
     );
-    final job = labelJob(label: label, code: 'I1');
+    final job = labelJob(
+        label: label, code: 'I1', template: const LabelTemplate(name: 't'));
     final ascii = latin1.decode(job.where((b) => b < 128).toList());
 
     expect(ascii, contains('SIZE 38 mm, 25 mm\r\n'));
@@ -69,10 +71,13 @@ void main() {
     expect(ascii, contains('DIRECTION 0\r\n'));
     expect(ascii, contains('CLS\r\n'));
     expect(ascii, contains('BITMAP 0,0,38,200,0,'));
-    expect(ascii, contains('BARCODE 95,72,"128",46,1,0,2,2,"I1"\r\n'));
+    expect(ascii, contains('DENSITY 8\r\n'));
+    expect(ascii, contains('SPEED 4\r\n'));
+    expect(ascii, contains('BARCODE 95,41,"128",46,1,0,2,2,"I1"\r\n'));
     expect(ascii, contains('PRINT 1,1\r\n'));
 
     final head = utf8.encode('SIZE 38 mm, 25 mm\r\nGAP 2 mm, 0 mm\r\n'
+        'DENSITY 8\r\nSPEED 4\r\n'
         'DIRECTION 0\r\nCLS\r\nBITMAP 0,0,38,200,0,');
     expect(job.sublist(0, head.length), head);
 
@@ -100,7 +105,8 @@ void main() {
     expect(label.height, 304);
     expect(label.rowBytes, 25);
     expect(label.sizeCommand, 'SIZE 25 mm, 38 mm');
-    final job = labelJob(label: label, code: 'I69881');
+    final job = labelJob(
+        label: label, code: 'I69881', template: const LabelTemplate(name: 't'));
     final ascii = latin1.decode(job.where((b) => b < 128).toList());
     expect(ascii, contains('BITMAP 0,0,25,304,0,'));
     expect(ascii, contains('PRINT 1,1\r\n'));
@@ -109,7 +115,10 @@ void main() {
   test('three copies are three copies', () async {
     final label = await labelDots(
         pharmacy: 'صيدلية النور', name: 'أوجمنتين 1 جم', price: '87.50 جم');
-    final job = labelJob(label: label, code: 'I69881', copies: 3);
+    final job = labelJob(
+        label: label,
+        code: 'I69881',
+        template: const LabelTemplate(name: 't', copies: 3));
     final ascii = latin1.decode(job.where((b) => b < 128).toList());
     expect(ascii, contains('PRINT 3,1\r\n'));
     expect(barcodeModules('I1'), 57);
@@ -125,7 +134,10 @@ void main() {
     // A GS1 code of that length does not, and neither does Arabic.
     expect(barcodeFits(label, ']C16224008407430'), isFalse);
     expect(barcodeFits(label, 'د}16225000052949'), isFalse);
-    final job = labelJob(label: label, code: ']C16224008407430');
+    final job = labelJob(
+        label: label,
+        code: ']C16224008407430',
+        template: const LabelTemplate(name: 't'));
     final ascii = latin1.decode(job.where((b) => b < 128).toList());
     expect(ascii.contains('BARCODE'), isFalse);
     expect(ascii, contains('PRINT 1,1\r\n'));

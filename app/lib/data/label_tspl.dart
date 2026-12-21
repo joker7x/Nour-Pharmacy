@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'label_bitmap.dart';
+import 'label_template.dart';
 
 /// The TSPL job for one label on the XP-233B.
 ///
@@ -25,22 +26,25 @@ import 'label_bitmap.dart';
 Uint8List labelJob({
   required LabelBitmap label,
   required String code,
-  int copies = 1,
-  int narrow = 2,
+  required LabelTemplate template,
   int quietZone = kLabelQuietDots,
 }) {
+  final copies = template.copies;
+  final narrow = template.narrow;
   final job = BytesBuilder(copy: false)
     ..add(utf8.encode('${label.sizeCommand}\r\n'
-        'GAP 2 mm, 0 mm\r\n'
+        'GAP ${template.gapMm} mm, 0 mm\r\n'
+        'DENSITY ${template.density}\r\n'
+        'SPEED ${template.speed}\r\n'
         'DIRECTION 0\r\n'
         'CLS\r\n'
         'BITMAP 0,0,${label.rowBytes},${label.height},0,'))
     ..add(tsplBits(label.rows))
     ..add(utf8.encode('\r\n'));
-  if (barcodeFits(label, code, narrow: narrow, quietZone: quietZone)) {
-    final rotation = label.rotation == 180 ? 180 : 0;
+  if (label.barcodeHeight > 0 &&
+      barcodeFits(label, code, narrow: narrow, quietZone: quietZone)) {
     job.add(utf8.encode('BARCODE ${barcodeX(label, code, narrow)},'
-        '$kLabelBarcodeTop,"128",$kLabelBarcodeHeight,1,$rotation,'
+        '${label.barcodeTop},"128",${label.barcodeHeight},1,0,'
         '$narrow,$narrow,"$code"\r\n'));
   }
   job.add(utf8.encode('PRINT $copies,1\r\n'));

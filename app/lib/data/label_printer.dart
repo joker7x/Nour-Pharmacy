@@ -2,8 +2,9 @@ import 'dart:typed_data';
 
 import 'package:pharma_core/pharma_core.dart';
 
-import 'label_bitmap.dart';
 import 'label_png.dart';
+import 'label_render.dart';
+import 'label_template.dart';
 import 'label_tspl.dart';
 import 'printer_usb.dart';
 
@@ -68,17 +69,21 @@ class LabelPrinter {
     }
     final device = remembered.isNotEmpty ? remembered.first : devices.first;
 
-    final label = await labelDots(
-      pharmacy: pharmacy,
-      name: _labelName(item),
-      price: '${item.salesPrice.grouped} جم',
-      expiry: _expiry(item.expiryDate),
-      rotation: _rotation(settings),
+    final template = _template(settings).copyWith(copies: copies);
+    final label = await renderLabel(
+      template,
+      LabelValues(
+        pharmacy: pharmacy,
+        itemName: _labelName(item),
+        price: '${item.salesPrice.grouped} جم',
+        code: item.itemCode,
+        expiry: _expiry(item.expiryDate),
+      ),
     );
     final job = labelJob(
       label: label,
       code: item.itemCode,
-      copies: copies,
+      template: template,
     );
     final result = await _deliver(device, job);
     if (result.ok) await store.setAppSetting(_remembered, device.key);
@@ -142,21 +147,33 @@ class LabelPrinter {
           'فيه أكتر من طابعة متوصلة. سيب واحدة بس على الكابل وجرّب تاني.');
     }
     final device = remembered.isNotEmpty ? remembered.first : devices.first;
-    final label = await labelDots(
-      pharmacy: pharmacy,
-      name: 'مبيعات غير مكودة',
-      price: '1.00 جم',
-      rotation: _rotation(settings),
+    final template = _template(settings);
+    final label = await renderLabel(
+      template,
+      LabelValues(
+        pharmacy: pharmacy,
+        itemName: 'مبيعات غير مكودة',
+        price: '1.00 جم',
+        code: 'I1',
+      ),
     );
-    final job = labelJob(label: label, code: 'I1');
+    final job = labelJob(label: label, code: 'I1', template: template);
     final result = await _deliver(device, job);
     if (result.ok) await store.setAppSetting(_remembered, device.key);
     return result;
   }
 
-  /// The quarter turn he settled on, if he has settled one.
-  static int _rotation(Map<String, String> settings) =>
-      int.tryParse(settings['printer.rotation'] ?? '') ?? 0;
+  /// The label as he designed it, or the one the app ships with.
+  static LabelTemplate _template(Map<String, String> settings) {
+    final saved = LabelTemplate.decodeAll(settings['label.templates'] ?? '');
+    final wanted = settings['label.default'] ?? '';
+    final chosen = saved.where((t) => t.name == wanted);
+    final base = chosen.isNotEmpty
+        ? chosen.first
+        : (saved.isNotEmpty ? saved.first : const LabelTemplate(name: 'ليبل'));
+    return base.copyWith(
+        rotation: int.tryParse(settings['printer.rotation'] ?? '') ?? base.rotation);
+  }
 
   /// His own words for the box, with the count in front of it.
   static String _labelName(Item item) => item.name;

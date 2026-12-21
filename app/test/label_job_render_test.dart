@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:barcode/barcode.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pharmacy_app/data/label_bitmap.dart';
+import 'package:pharmacy_app/data/label_render.dart';
+import 'package:pharmacy_app/data/label_template.dart';
 import 'package:pharmacy_app/data/label_tspl.dart';
 
 /// Reads the job back out of the bytes that go down the cable and draws them,
@@ -39,7 +39,6 @@ class ParsedJob {
 ParsedJob parse(Uint8List job) {
   final text = latin1.decode(job.where((b) => b < 128).toList());
   final bitmapAt = text.indexOf('BITMAP ');
-  final header = text.substring(bitmapAt, text.indexOf(',', bitmapAt + 20));
   final parts = text.substring(bitmapAt + 7).split(',');
   final widthBytes = int.parse(parts[2]);
   final height = int.parse(parts[3]);
@@ -148,7 +147,8 @@ void main() {
       name: 'مبيعات غير مكودة',
       price: '1.00 جم',
     );
-    final job = labelJob(label: label, code: 'I1');
+    final job = labelJob(
+        label: label, code: 'I1', template: const LabelTemplate(name: 't'));
     final parsed = parse(job);
     expect(parsed.widthBytes, 38);
     expect(parsed.height, 200);
@@ -166,7 +166,10 @@ void main() {
       name: 'أوجمنتين 1 جم',
       price: '87.50 جم',
     );
-    final job = labelJob(label: label, code: '0100707387769383');
+    final job = labelJob(
+        label: label,
+        code: '0100707387769383',
+        template: const LabelTemplate(name: 't'));
     await draw(parse(job), '/downloads/proof/label-job-long.png');
   });
 }
