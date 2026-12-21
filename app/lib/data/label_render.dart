@@ -64,8 +64,9 @@ Future<LabelBitmap> renderLabel(
     if (!field.visible) continue;
     if (field.kind == LabelFieldKind.barcode) {
       final band = field.height.toDouble();
-      final code =
-          values.barPayload(field, room: (dotsWide - margin * 2).round());
+      final choice =
+          values.barChoice(field, room: (dotsWide - margin * 2).round());
+      final code = choice.value;
       // The bar goes on the label whatever the lines above it did: a run of
       // labels where the last one came out without its bar is worse than one
       // line losing a letter.
@@ -76,7 +77,8 @@ Future<LabelBitmap> renderLabel(
       bandHeight = field.height;
       top = at + band;
       if (drawBars && code.isNotEmpty) {
-        _drawBars(canvas, code, field, margin, at, dotsWide, band);
+        _drawBars(canvas, code, field, margin, at, dotsWide, band,
+            allowEan: choice.allowEan);
       }
       continue;
     }
@@ -176,7 +178,8 @@ Future<LabelBitmap> renderLabel(
 /// Draws the bars where the printer would put them, so the picture on the
 /// screen is the label on the paper.
 void _drawBars(Canvas canvas, String code, LabelField field, double margin,
-    double top, int dotsWide, double band) {
+    double top, int dotsWide, double band,
+    {bool allowEan = true}) {
   final width = dotsWide - margin * 2;
   if (width <= 0 || band <= 0) return;
   // The same choice the printer is given: EAN-13 for a real 13-digit code,
@@ -185,7 +188,7 @@ void _drawBars(Canvas canvas, String code, LabelField field, double margin,
       room: width.round(),
       quiet: field.quietZone,
       asked: field.symbology,
-      allowEan: field.encode != BarcodeEncode.composite);
+      allowEan: allowEan);
   if (fit == null) return;
   final type = switch (fit.symbology) {
     BarcodeSymbology.code128 => bc.Barcode.code128(),

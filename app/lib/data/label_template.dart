@@ -381,33 +381,58 @@ class LabelValues {
   final String expiry;
   final String batch;
 
-  /// What the bar will actually carry in [room] dots. The composite bar keeps
-  /// its expiry only when the paper has room for it: the first digit of the
-  /// payload says which of the two shapes it is, so the till always parses it.
-  String barPayload(LabelField field, {required int room}) {
+  /// What the bar will actually carry in [room] dots, and what to tell him
+  /// when it is not the first choice. The composite bar keeps its expiry only
+  /// where the paper has room, falls back to his own item code when the box
+  /// barcode is too long, and prints the plain code when no payload fits: a
+  /// label he can scan is worth more than a bar that carries nothing.
+  BarChoice barChoice(LabelField field, {required int room}) {
     final full = forField(field);
-    if (full.isEmpty || field.kind != LabelFieldKind.barcode) return full;
-    if (field.encode != BarcodeEncode.composite) return full;
-    if (fitBarcode(full,
-            room: room, quiet: field.quietZone, allowEan: false) !=
-        null) {
-      return full;
+    if (field.kind != LabelFieldKind.barcode || full.isEmpty) {
+      return BarChoice(full);
     }
-    final short = compositePayload(code: code, price: price, withExpiry: false);
-    final other = compositePayload(
-        code: barcode.isEmpty ? code : barcode,
-        price: price,
-        withExpiry: false);
-    for (final candidate in [short, other]) {
-      if (candidate == null) continue;
-      if (fitBarcode(candidate,
-              room: room, quiet: field.quietZone, allowEan: false) !=
-          null) {
-        return candidate;
+    if (field.encode != BarcodeEncode.composite) return BarChoice(full);
+
+    bool fits(String value) =>
+        fitBarcode(value, room: room, quiet: field.quietZone, allowEan: false) !=
+        null;
+
+    final box = barcode.isEmpty ? code : barcode;
+    final candidates = <(String?, String, String)>[
+      (compositePayload(code: box, price: price, expiry: expiry), 'box', 'full'),
+      (compositePayload(code: box, price: price, withExpiry: false), 'box',
+          'short'),
+      (compositePayload(code: code, price: price, expiry: expiry), 'code',
+          'full'),
+      (compositePayload(code: code, price: price, withExpiry: false), 'code',
+          'short'),
+    ];
+    for (final (value, which, shape) in candidates) {
+      if (value == null || !fits(value)) continue;
+      final notes = <String>[];
+      if (which == 'code' && box != code) {
+        notes.add('مش داخل بباركود العلبة، استخدمت كود الصنف');
       }
+      if (shape == 'short' && expiry.isNotEmpty) {
+        notes.add('الصلاحية مش داخلة في البار على المقاس ده');
+      }
+      return BarChoice(value,
+          allowEan: false, note: notes.isEmpty ? null : notes.join('، '));
     }
-    return '';
+    // No payload fits at all: the bar still carries the code, so the label
+    // scans and the price is on the paper as words.
+    final plain = box;
+    if (fitBarcode(plain, room: room, quiet: field.quietZone) != null) {
+      return BarChoice(plain,
+          note: 'السعر مش داخل في البار على المقاس ده — البار شايل الكود بس');
+    }
+    return const BarChoice('',
+        note: 'مفيش بار بيدخل على المقاس ده — سيب «كود الصنف»');
   }
+
+  /// What the bar carries, without the note.
+  String barPayload(LabelField field, {required int room}) =>
+      barChoice(field, room: room).value;
 
   String forField(LabelField field) => switch (field.kind) {
         LabelFieldKind.pharmacy => pharmacy,
@@ -435,4 +460,18 @@ class LabelValues {
         LabelFieldKind.batch => batch.isEmpty ? '' : 'تشغيلة $batch',
         LabelFieldKind.freeText => field.text,
       };
+}
+
+/// What a bar carries, and what to say when it is not the first choice.
+class BarChoice {
+  const BarChoice(this.value, {this.allowEan = true, this.note});
+
+  final String value;
+
+  /// A payload is digits that only look like a code: it is never drawn as an
+  /// EAN, so it can never be mistaken for the box's own code.
+  final bool allowEan;
+
+  /// The quiet line under the payload when the bar had to give something up.
+  final String? note;
 }

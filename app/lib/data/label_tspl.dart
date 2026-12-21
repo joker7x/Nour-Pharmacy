@@ -47,6 +47,7 @@ Uint8List labelJob({
   required String code,
   required LabelTemplate template,
   int quietZone = kLabelQuietDots,
+  bool allowEan = true,
 }) {
   // The same fitted layout the bitmap was drawn from, so the bar the printer
   // draws lands in the band the bitmap left for it.
@@ -77,7 +78,7 @@ Uint8List labelJob({
           // The composite payload is digits, and a 13-digit one could pass for
           // an EAN by accident: it is a payload, not a box code, so it stays
           // a Code 128.
-          allowEan: field.encode != BarcodeEncode.composite);
+          allowEan: allowEan);
   if (field != null && fit != null) {
     final bar = barPlacement(label, fit.value,
         narrow: fit.module,

@@ -36,7 +36,8 @@ Future<void> prove(String tag, LabelValues values, BarcodeEncode encode,
   final bar = fields
       .where((f) => f.kind == LabelFieldKind.barcode && f.visible)
       .firstOrNull!;
-  final code = values.barPayload(bar, room: label.barcodeWidth);
+  final choice = values.barChoice(bar, room: label.barcodeWidth);
+  final code = choice.value;
   final job = labelJob(label: label, code: code, template: template);
   final text = latin1
       .decode(job.where((b) => b == 13 || b == 10 || b >= 32).toList());
@@ -44,7 +45,9 @@ Future<void> prove(String tag, LabelValues values, BarcodeEncode encode,
       .split('\r\n')
       .firstWhere((l) => l.startsWith('BARCODE'), orElse: () => 'NO BARCODE');
   final fit = fitBarcode(code,
-      room: label.barcodeWidth, quiet: bar.quietZone, allowEan: encode != BarcodeEncode.composite);
+      room: label.barcodeWidth,
+      quiet: bar.quietZone,
+      allowEan: choice.allowEan);
   // ignore: avoid_print
   print('PROOF $tag size=${label.width}x${label.height} '
       'band=${label.barcodeWidth} quiet=${bar.quietZone} '
@@ -52,7 +55,7 @@ Future<void> prove(String tag, LabelValues values, BarcodeEncode encode,
       'module=${fit?.module} dots=${fit?.dots} '
       'ends=${(fit?.dots ?? 0) + bar.quietZone * 2} payload=$code');
   // ignore: avoid_print
-  print('PROOF $tag line=$line');
+  print('PROOF $tag line=$line note=${choice.note ?? '-'}');
   // ignore: avoid_print
   print('PROOF $tag print=${text.split('\r\n').firstWhere((l) => l.startsWith('PRINT'), orElse: () => '?')}');
   File('/tmp/$tag.png').writeAsBytesSync(await dotsToPng(label));
@@ -71,6 +74,14 @@ void main() {
     expiry: '06/2028',
     batch: 'B1234',
   );
+  const both = LabelValues(
+    pharmacy: 'صيدلية النور',
+    itemName: 'أوجمنتين 1 جم',
+    price: '87.50 جم',
+    code: '69881',
+    barcode: '6224000437435',
+    expiry: '06/2028',
+  );
   const short = LabelValues(
     pharmacy: 'صيدلية النور',
     itemName: 'أوجمنتين 1 جم',
@@ -84,5 +95,6 @@ void main() {
     await prove('roll-ean-2056', ean, BarcodeEncode.itemBarcode);
     await prove('roll-all-2056', short, BarcodeEncode.composite);
     await prove('roll-all-long-2056', ean, BarcodeEncode.composite);
+    await prove('roll-all-both-2057', both, BarcodeEncode.composite);
   });
 }

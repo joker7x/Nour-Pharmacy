@@ -85,14 +85,16 @@ class LabelPrinter {
     final bar = chosen.fields
         .where((field) => field.kind == LabelFieldKind.barcode && field.visible)
         .firstOrNull;
+    // The bar carries what it can fit on the paper: the composite payload
+    // gives up its expiry, then the box barcode, before it gives up the bar.
+    final choice = bar == null
+        ? BarChoice(item.itemCode)
+        : values.barChoice(bar, room: label.barcodeWidth);
     final job = labelJob(
       label: label,
-      // The bar carries what it can fit on the paper: the composite payload
-      // keeps its expiry only where there is room for it.
-      code: bar == null
-          ? item.itemCode
-          : values.barPayload(bar, room: label.barcodeWidth),
+      code: choice.value,
       template: chosen,
+      allowEan: choice.allowEan,
     );
     final result = await _deliver(device, job);
     if (result.ok) await store.setAppSetting(_remembered, device.key);

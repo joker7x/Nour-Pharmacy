@@ -49,7 +49,7 @@ void main() {
     expect(short.dots, 246);
   });
 
-  test('the label drops the expiry from the bar before it drops the bar', () {
+  test('the label drops the expiry, then the box barcode, before the bar', () {
     const field = LabelField(kind: LabelFieldKind.barcode);
     const values = LabelValues(
       pharmacy: 'صيدلية النور',
@@ -62,12 +62,36 @@ void main() {
     expect(values.forField(composite), '169881087500628');
     expect(values.barPayload(composite, room: room), '26988108750');
 
-    // On a label wide enough for it, the expiry rides along.
+    // On a label wide enough for it, the expiry rides along and there is
+    // nothing to say.
     expect(values.barPayload(composite, room: 400), '169881087500628');
+    expect(values.barChoice(composite, room: 400).note, isNull);
 
-    // A code with no digits in it has no composite bar at all.
-    const letters = LabelValues(
-        pharmacy: 'ص', itemName: 'ص', price: '10.00', code: 'I1');
-    expect(letters.barPayload(composite, room: room), '');
+    // A thirteen-digit box barcode does not fit with a price on 38 mm, so the
+    // bar quietly uses his own short code instead of asking him to choose.
+    const both = LabelValues(
+      pharmacy: 'صيدلية النور',
+      itemName: 'أوجمنتين 1 جم',
+      price: '87.50 جم',
+      code: '69881',
+      barcode: '6224000437435',
+      expiry: '06/2028',
+    );
+    final choice = both.barChoice(composite, room: room);
+    expect(choice.value, '26988108750');
+    expect(choice.note, contains('استخدمت كود الصنف'));
+
+    // When the code itself is thirteen digits, the bar still goes out with the
+    // code on it: a label that scans beats a label with no bar.
+    const long = LabelValues(
+      pharmacy: 'صيدلية النور',
+      itemName: 'أوجمنتين 1 جم',
+      price: '87.50 جم',
+      code: '6224000437435',
+    );
+    final plain = long.barChoice(composite, room: room);
+    expect(plain.value, '6224000437435');
+    expect(plain.allowEan, isTrue);
+    expect(plain.note, contains('السعر مش داخل في البار'));
   });
 }
