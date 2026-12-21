@@ -68,14 +68,15 @@ class LabelPrinter {
     }
     final device = remembered.isNotEmpty ? remembered.first : devices.first;
 
-    final dots = await labelDots(
+    final label = await labelDots(
       pharmacy: pharmacy,
       name: _labelName(item),
       price: '${item.salesPrice.grouped} جم',
       expiry: _expiry(item.expiryDate),
+      rotation: _rotation(settings),
     );
     final job = labelJob(
-      dots: dots,
+      label: label,
       code: item.itemCode,
       copies: copies,
     );
@@ -141,16 +142,21 @@ class LabelPrinter {
           'فيه أكتر من طابعة متوصلة. سيب واحدة بس على الكابل وجرّب تاني.');
     }
     final device = remembered.isNotEmpty ? remembered.first : devices.first;
-    final dots = await labelDots(
+    final label = await labelDots(
       pharmacy: pharmacy,
       name: 'مبيعات غير مكودة',
       price: '1.00 جم',
+      rotation: _rotation(settings),
     );
-    final job = labelJob(dots: dots, code: 'I1');
+    final job = labelJob(label: label, code: 'I1');
     final result = await _deliver(device, job);
     if (result.ok) await store.setAppSetting(_remembered, device.key);
     return result;
   }
+
+  /// The quarter turn he settled on, if he has settled one.
+  static int _rotation(Map<String, String> settings) =>
+      int.tryParse(settings['printer.rotation'] ?? '') ?? 0;
 
   /// His own words for the box, with the count in front of it.
   static String _labelName(Item item) => item.name;

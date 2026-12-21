@@ -161,6 +161,11 @@ class PharmaFlyImporter {
 
     await for (final chunk in chunks) {
       parser.add(chunk);
+      // Say where the reading has got to on every chunk, not only on every
+      // flush: the counters are the only thing telling him it is alive.
+      onProgress?.call('t', (done['t'] ?? 0) + tickets.length);
+      onProgress?.call('p', (done['p'] ?? 0) + purchases.length);
+      onProgress?.call('v', (done['v'] ?? 0) + vendors.length);
       if (vendors.length >= batchSize) {
         await _flushVendors(vendors, done, onProgress, knownVendors);
       }

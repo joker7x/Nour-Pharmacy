@@ -153,6 +153,7 @@ class _BootState extends State<Boot> {
         const SizedBox(height: 22),
         LinearProgressIndicator(
           minHeight: 6,
+          value: _fractionDone,
           backgroundColor: kPalette.tint,
           color: kPalette.accent,
         ),
@@ -162,6 +163,16 @@ class _BootState extends State<Boot> {
         _line('الموردين', _vendors, 584),
       ],
     );
+  }
+
+  /// How far along the whole import is, from the three counts he can see, so
+  /// the bar and the numbers never disagree.
+  double get _fractionDone {
+    const total = 49250 + 1718 + 584;
+    final done = _tickets + _purchases + _vendors;
+    if (done <= 0) return 0;
+    final value = done / total;
+    return value > 1 ? 1 : value;
   }
 
   Widget _line(String label, int done, int total) => Padding(
