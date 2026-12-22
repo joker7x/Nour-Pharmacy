@@ -207,6 +207,10 @@ class LabelTemplate {
     return band > most ? most : band;
   }
 
+  /// The pharmacy's own name on the sticker. It is its own setting, not the
+  /// one the receipts print, because the label is a separate thing he tunes.
+  static const String defaultPharmacyName = 'صيدلية الزين الحديثة';
+
   /// The label the app ships with, and the one every fresh install prints on:
   /// his own roll. A 38 × 25 default here is what made the printer advance a
   /// 25 mm page on a 12.5 mm sticker and leave every other label blank.
@@ -218,8 +222,9 @@ class LabelTemplate {
     perPage: 2,
     narrow: 4,
     fields: [
-      LabelField(kind: LabelFieldKind.itemName, fontSize: 27),
-      LabelField(kind: LabelFieldKind.barcode, height: 45, quietZone: 6),
+      LabelField(kind: LabelFieldKind.pharmacy, fontSize: 12),
+      LabelField(kind: LabelFieldKind.itemName, fontSize: 20),
+      LabelField(kind: LabelFieldKind.barcode, height: 29, quietZone: 6),
     ],
   );
 
@@ -347,6 +352,7 @@ class LabelTemplate {
     int? rotation,
     int? narrow,
     bool? autoFit,
+    int? perPage,
     List<LabelField>? fields,
   }) =>
       LabelTemplate(

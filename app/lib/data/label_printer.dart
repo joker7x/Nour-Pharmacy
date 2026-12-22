@@ -71,8 +71,9 @@ class LabelPrinter {
     final device = remembered.isNotEmpty ? remembered.first : devices.first;
 
     final chosen = (template ?? templateFor(settings)).copyWith(copies: copies);
+    final labelShop = (settings['label.pharmacy'] ?? '').trim();
     final values = LabelValues(
-      pharmacy: pharmacy,
+      pharmacy: labelShop.isEmpty ? LabelTemplate.defaultPharmacyName : labelShop,
       itemName: _labelName(item),
       price: '${item.salesPrice.grouped} جم',
       code: item.itemCode,
@@ -117,7 +118,8 @@ class LabelPrinter {
       bytes: job,
     );
     if (outcome.ok) {
-      return LabelPrintResult.sent(outcome.written, device.name, job.length);
+      return LabelPrintResult.sent(
+          outcome.written, 'USB مباشر — ${device.name}', job.length);
     }
     const deviceLevel = {
       'no_endpoint',
@@ -127,15 +129,12 @@ class LabelPrinter {
       'no_plugin',
     };
     if (deviceLevel.contains(outcome.code)) {
-      final fallback = await usb.printThroughRawBt(job);
-      if (fallback.ok) {
-        return LabelPrintResult.sent(fallback.written, 'RawBT', job.length,
-            note: 'أندرويد مش ساب التطبيق يمسك الطابعة، فالليبل اتبعت عن طريق RawBT بنفس الأوامر.');
-      }
-      if (fallback.code == 'rawbt_missing') {
-        return LabelPrintResult.failed(
-            '${outcome.error ?? ''} وكمان RawBT مش متسطب على الموبايل.');
-      }
+      // No silent handover to another app. RawBT has its own rotation and its
+      // own idea of the paper, and a label that comes out sideways from a road
+      // we did not take is worse than a label that did not print at all.
+      return LabelPrintResult.failed(
+          '${outcome.error ?? 'أندرويد مش ساب التطبيق يمسك الطابعة.'} '
+          'افصل الكابل وركّبه تاني وجرّب — الليبل مش هيتبعت لأي تطبيق تاني.');
     }
     final status = await usb.status(
       vendorId: device.vendorId,

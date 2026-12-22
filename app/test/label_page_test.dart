@@ -36,7 +36,7 @@ int inkIn(LabelBitmap label, int top, int high) {
 }
 
 const values = LabelValues(
-  pharmacy: 'صيدلية النور',
+  pharmacy: 'صيدلية الزين الحديثة',
   itemName: 'NESTLE NAN OPTIPRO 1 400GM',
   price: '87.50 جم',
   code: '7613034977270',
@@ -70,9 +70,24 @@ void main() {
     expect(ascii, isNot(contains('BARCODE')));
     expect(ascii, isNot(contains('TEXT')));
 
-    // Both halves are the sticker: one printed, one spare, never a blank half.
+    // One item fills the top half and leaves the second half empty: repeating
+    // the same item wastes a label.
     expect(inkIn(page, 0, 100), greaterThan(1000));
-    expect(inkIn(page, 100, 100), inkIn(page, 0, 100));
+    expect(inkIn(page, 100, 100), 0);
+
+    // Two items fill the page, one sticker each, in the order they were given.
+    const second = LabelValues(
+      pharmacy: 'صيدلية الزين الحديثة',
+      itemName: 'BRONCHOPHANE 125ML SYP',
+      price: '42.00 جم',
+      code: '6224008407430',
+      barcode: '6224008407430',
+      expiry: '11/2027',
+    );
+    final two = await renderPage(template, [values, second], drawBars: true);
+    expect(inkIn(two, 0, 100), greaterThan(1000));
+    expect(inkIn(two, 100, 100), greaterThan(1000));
+    expect(two.height, 200);
   });
 
   test('an old 38 x 25 template is migrated on the way in', () {

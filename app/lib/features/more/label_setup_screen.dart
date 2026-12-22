@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../data/label_bitmap.dart';
 import '../../data/label_png.dart';
 import '../../data/label_render.dart';
 import '../../data/label_template.dart';
@@ -31,11 +30,18 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   Uint8List? _picture;
   int _draws = 0;
   bool _loading = true;
+  final TextEditingController _shopName = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _shopName.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -44,14 +50,15 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     final saved = LabelTemplate.decodeAll(settings['label.templates'] ?? '');
     final wanted = settings['label.default'] ?? '';
     final chosen = saved.where((t) => t.name == wanted).toList();
-    final shop = (settings['shop_name'] ?? '').trim();
+    final shop = (settings['label.pharmacy'] ?? '').trim();
     if (!mounted) return;
     setState(() {
       _saved = saved;
       _template = chosen.isNotEmpty
           ? chosen.first
           : (saved.isNotEmpty ? saved.first : LabelTemplate.shipped);
-      _shop = shop.isEmpty ? 'صيدلية النور' : shop;
+      _shop = shop.isEmpty ? LabelTemplate.defaultPharmacyName : shop;
+      _shopName.text = _shop;
       _loading = false;
     });
     await _draw();
@@ -80,6 +87,15 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
           price: '87.50 جم',
           code: '6224000437435',
           barcode: '6224000437435',
+          expiry: '06/2028',
+        ),
+        LabelValues(
+          pharmacy: _shop,
+          itemName: 'BRONCHOPHANE 125ML SYP',
+          price: '42.00 جم',
+          code: '6224008407430',
+          barcode: '6224008407430',
+          expiry: '11/2027',
         ),
       ],
       drawBars: true,
@@ -107,6 +123,9 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     final store = ref.read(storeProvider);
     await store.setAppSetting('label.templates', LabelTemplate.encodeAll(list));
     await store.setAppSetting('label.default', name);
+    final shopName = _shop.trim();
+    await store.setAppSetting('label.pharmacy',
+        shopName.isEmpty ? LabelTemplate.defaultPharmacyName : shopName);
     if (!mounted) return;
     setState(() {
       _saved = list;
@@ -129,17 +148,16 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
-                    : Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    : SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _preview(palette),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
                             _card(palette),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
                             _facts(palette),
-                            const Spacer(),
                             TextButton(
                               onPressed: () => context.push('/label-full'),
                               child: Text('تحكم كامل في الليبل',
@@ -194,7 +212,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              height: 190,
+              height: 170,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: palette.ink,
@@ -219,10 +237,11 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     final rows = <(IconData, String)>[
       (Icons.straighten,
           'الصفحة 38 × 25 مم فيها ليبلين 12.5 مم — كل طبعة بتطلع الاتنين'),
-      (Icons.qr_code_2, 'البار بيملأ عرض الليبل، وبيتقص لوحده لو الكود طويل'),
+      (Icons.qr_code_2, 'البار بيملأ العرض، وبيتقص لوحده لو الكود طويل'),
       (Icons.numbers,
           _barField.showText ? 'الأرقام تحت البار بتتطبع' : 'من غير أرقام تحت البار'),
-      (Icons.copy_all_outlined, 'التاني نسخة احتياطية من نفس الصنف'),
+      (Icons.playlist_add,
+          'النص التاني بياخد الصنف اللي بعده، ولو صنف واحد بس بيفضل فاضي'),
       (Icons.check_circle_outline, 'أي حفظ هنا بيتطبق على كل الأصناف'),
     ];
     return Container(
@@ -264,6 +283,33 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
         ),
         child: Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
+              child: TextField(
+                controller: _shopName,
+                textAlign: TextAlign.end,
+                style: TextStyle(fontSize: 14, color: palette.ink),
+                onChanged: (value) {
+                  setState(() => _shop = value);
+                  _draw();
+                },
+                decoration: InputDecoration(
+                  isDense: true,
+                  labelText: 'اسم الصيدلية على الليبل',
+                  labelStyle: TextStyle(fontSize: 12.5, color: palette.muted),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(Radii.field),
+                    borderSide: BorderSide(color: palette.line),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(Radii.field),
+                    borderSide: BorderSide(color: palette.line),
+                  ),
+                ),
+              ),
+            ),
             _stepper(
               palette,
               'حجم اسم الصنف',

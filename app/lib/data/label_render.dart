@@ -194,9 +194,12 @@ Future<LabelBitmap> renderPage(
   final count = template.perPage < 1 ? 1 : template.perPage;
   final drawn = <LabelBitmap>[];
   for (var i = 0; i < count; i++) {
-    final values = stickers.isEmpty
-        ? const LabelValues(pharmacy: '', itemName: '', price: '')
-        : stickers[i % stickers.length];
+    // In order, one sticker per item. A page with only one item leaves the
+    // second half empty: repeating the same item wastes a label, and he prints
+    // labels in queues, not one at a time.
+    final values = i < stickers.length
+        ? stickers[i]
+        : const LabelValues(pharmacy: '', itemName: '', price: '');
     drawn.add(await renderLabel(template, values, drawBars: drawBars));
   }
   if (drawn.length == 1) return drawn.first;
@@ -235,20 +238,32 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
   final nameField = template.fields
       .where((f) => f.kind == LabelFieldKind.itemName && f.visible)
       .firstOrNull;
+  final shopField = template.fields
+      .where((f) => f.kind == LabelFieldKind.pharmacy && f.visible)
+      .firstOrNull;
 
-  // Three bands, top to bottom: the name, the bar, the code under it. The
-  // name's size and the bar's height are the two numbers he can set, and they
-  // come from the template so the picture on the screen and the sticker on the
-  // paper are the same sticker.
-  final codeHigh = showCode ? (dotsHigh * 0.15).roundToDouble() : 0.0;
-  final nameHigh = (nameField?.fontSize ?? 27) * 1.1;
-  // The sticker's own edge is the margin on a roll this short: the white round
-  // the drawing comes from the paper, not from a gap drawn into it.
+  // Four bands, top to bottom, the way his own label software lays it out:
+  // the pharmacy's name, the item's name, the bar with the digits under it,
+  // then the expiry. The two numbers he can set — the item name's size and the
+  // bar's height — come from the template, so the picture on the screen and
+  // the sticker on the paper are the same sticker.
   final vMargin = 4.0;
-  final most = dotsHigh - vMargin * 2 - nameHigh - codeHigh - 2;
-  final barHigh = (band?.height ?? most).clamp(16.0, most).toDouble();
+  final shopHigh = shopField == null ? 0.0 : 13.0;
+  final nameHigh = (nameField?.fontSize ?? 20) * 1.1;
+  final codeHigh = showCode ? (dotsHigh * 0.12).roundToDouble() : 0.0;
+  final expiryHigh = 13.0;
+  final gaps = (shopHigh > 0 ? 1 : 0) + 1 + 1;
+  final most = dotsHigh -
+      vMargin * 2 -
+      shopHigh -
+      nameHigh -
+      codeHigh -
+      expiryHigh -
+      gaps;
+  final barHigh =
+      (band?.height ?? most).clamp(14.0, most < 14 ? 14.0 : most).toDouble();
 
-  void line(String text, double fontSize, double top) {
+  void line(String text, double fontSize, double top, double high) {
     if (text.isEmpty) return;
     TextPainter make(double size) => TextPainter(
           text: TextSpan(
@@ -272,30 +287,53 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
     if (painter.width > wide && painter.width > 0) {
       painter = make(fontSize * wide / painter.width);
     }
+    if (painter.height > high && painter.height > 0) {
+      painter = make(fontSize * high / painter.height);
+    }
     painter.paint(canvas, Offset(margin + (wide - painter.width) / 2, top));
   }
 
-  line(values.itemName, nameField?.fontSize ?? 27, vMargin);
+  var top = vMargin;
+  if (shopField != null) {
+    line(values.pharmacy, shopHigh / 1.15, top, shopHigh);
+    top += shopHigh + 1;
+  }
+  // The item's name in capitals, the way the sticker in his hand reads.
+  line(values.itemName.toUpperCase(), nameField?.fontSize ?? 20, top, nameHigh);
+  top += nameHigh + 1;
 
-  final barTop = vMargin + nameHigh + 1;
   final field = band ?? const LabelField(kind: LabelFieldKind.barcode);
   // The bar gets the paper, not the text margin: on a 38 mm sticker the code
   // runs almost edge to edge, the way the sticker in his hand does.
   const barMargin = 2.0;
   final barWide = dotsWide - barMargin * 2;
   final choice = values.barChoice(field, room: barWide.round());
+  final barTop = top;
   if (drawBars && choice.value.isNotEmpty) {
     _drawBars(canvas, choice.value, field, barMargin, barTop, dotsWide, barHigh,
         allowEan: choice.allowEan, maxModule: template.narrow);
   }
+  top += barHigh;
 
-  // The code as words under the bar: the printer is told not to draw its own,
-  // so the digits are the ones the bar carries and they sit where the picture
-  // shows them.
+  // The digits under the bar: drawn by us, once, where the picture shows them.
   if (showCode && choice.value.isNotEmpty) {
-    line(choice.value, codeHigh / 1.25, barTop + barHigh + 1);
+    line(choice.value, codeHigh / 1.2, top + 1, codeHigh);
   }
+  top += codeHigh + 1;
+
+  // The expiry as MM/YY, at the bottom, readable at a glance.
+  line(_shortExpiry(values.expiry), expiryHigh / 1.15, top, expiryHigh);
+
   return Rect.fromLTWH(barMargin, barTop, barWide, barHigh);
+}
+
+/// 06/2028 becomes 06/28: the short form his stickers carry.
+String _shortExpiry(String expiry) {
+  final match = RegExp(r'(\d{1,2})\s*[/\-.]\s*(\d{2,4})').firstMatch(expiry);
+  if (match == null) return '';
+  final month = match.group(1)!.padLeft(2, '0');
+  final year = match.group(2)!;
+  return '$month/${year.length == 4 ? year.substring(2) : year}';
 }
 
 /// A rectangle from the label's own frame as it lands in the turned bitmap.
