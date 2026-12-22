@@ -31,6 +31,11 @@ import 'label_template.dart';
 /// change what size the label is. A half millimetre is sent in dots, because a
 /// whole number in millimetres cannot say 12.5 and the printer would guess.
 String _sizeLine(LabelTemplate template, LabelBitmap label) {
+  // A page of two stickers is not a whole number of anything: it is the paper
+  // the job feeds, so it goes out in dots.
+  if (template.perPage > 1) {
+    return 'SIZE ${label.width} dot, ${label.height} dot';
+  }
   final whole = template.widthMm == template.widthMm.roundToDouble() &&
       template.heightMm == template.heightMm.roundToDouble();
   if (whole) {

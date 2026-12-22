@@ -185,6 +185,42 @@ Future<LabelBitmap> renderLabel(
   );
 }
 
+/// One printed page: the same sticker drawn [LabelTemplate.perPage] times,
+/// stacked with no gap, because the printer feeds a whole page per job and
+/// anything less leaves the rest of the page blank.
+Future<LabelBitmap> renderPage(
+    LabelTemplate template, List<LabelValues> stickers,
+    {bool drawBars = false}) async {
+  final count = template.perPage < 1 ? 1 : template.perPage;
+  final drawn = <LabelBitmap>[];
+  for (var i = 0; i < count; i++) {
+    final values = stickers.isEmpty
+        ? const LabelValues(pharmacy: '', itemName: '', price: '')
+        : stickers[i % stickers.length];
+    drawn.add(await renderLabel(template, values, drawBars: drawBars));
+  }
+  if (drawn.length == 1) return drawn.first;
+  final first = drawn.first;
+  final height = drawn.fold<int>(0, (sum, label) => sum + label.height);
+  final rows = Uint8List(first.rowBytes * height);
+  var at = 0;
+  for (final label in drawn) {
+    rows.setRange(at, at + label.rows.length, label.rows);
+    at += label.rows.length;
+  }
+  return LabelBitmap(
+    width: first.width,
+    height: height,
+    rows: rows,
+    rotation: first.rotation,
+    barcodeLeft: first.barcodeLeft,
+    barcodeTop: first.barcodeTop,
+    barcodeWidth: first.barcodeWidth,
+    barcodeHeight: first.barcodeHeight,
+    barcodeRotation: first.barcodeRotation,
+  );
+}
+
 /// The sticker he was shown: the item's name across the top, the bar across
 /// the full width with white either side, and the code printed under the bar.
 /// Nothing turned, nothing split, one label on the paper.

@@ -69,15 +69,19 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
 
   Future<void> _draw() async {
     final ticket = ++_draws;
-    final label = await renderLabel(
+    // The picture is the printed page, not one sticker: two stickers on a
+    // 38 x 25 page, which is what the printer feeds.
+    final label = await renderPage(
       _template,
-      LabelValues(
-        pharmacy: _shop,
-        itemName: 'ABIMOL 500MG 20TAB',
-        price: '87.50 جم',
-        code: '6224000437435',
-        barcode: '6224000437435',
-      ),
+      [
+        LabelValues(
+          pharmacy: _shop,
+          itemName: 'ABIMOL 500MG 20TAB',
+          price: '87.50 جم',
+          code: '6224000437435',
+          barcode: '6224000437435',
+        ),
+      ],
       drawBars: true,
     );
     final png = await dotsToPng(label);
@@ -214,10 +218,11 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   Widget _facts(Palette palette) {
     final rows = <(IconData, String)>[
       (Icons.straighten,
-          'المقاس 38 × 12.5 مم — ليبل واحد في المرة، والرول بيمشي 12.5 مم'),
+          'الصفحة 38 × 25 مم فيها ليبلين 12.5 مم — كل طبعة بتطلع الاتنين'),
       (Icons.qr_code_2, 'البار بيملأ عرض الليبل، وبيتقص لوحده لو الكود طويل'),
       (Icons.numbers,
           _barField.showText ? 'الأرقام تحت البار بتتطبع' : 'من غير أرقام تحت البار'),
+      (Icons.copy_all_outlined, 'التاني نسخة احتياطية من نفس الصنف'),
       (Icons.check_circle_outline, 'أي حفظ هنا بيتطبق على كل الأصناف'),
     ];
     return Container(

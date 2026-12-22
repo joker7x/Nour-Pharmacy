@@ -131,6 +131,7 @@ class LabelTemplate {
     this.rotation = 0,
     this.narrow = 2,
     this.autoFit = true,
+    this.perPage = 1,
     this.fields = defaultFields,
   });
 
@@ -161,6 +162,14 @@ class LabelTemplate {
   /// he picked, so he chooses the roll and nothing else. False keeps every
   /// number exactly as he set it by hand.
   final bool autoFit;
+
+  /// How many stickers one printed page holds, stacked with no gap between
+  /// them. His roll is a 38 × 25 mm page carrying two 38 × 12.5 mm labels, and
+  /// the printer feeds a whole page per job, so the job must fill the page.
+  final int perPage;
+
+  /// What the printer is told to feed for one job.
+  double get pageHeightMm => heightMm * (perPage < 1 ? 1 : perPage);
 
   static const List<LabelField> defaultFields = [
     LabelField(kind: LabelFieldKind.pharmacy, fontSize: 13),
@@ -206,6 +215,7 @@ class LabelTemplate {
     widthMm: 38,
     heightMm: 12.5,
     gapMm: 0,
+    perPage: 2,
     narrow: 4,
     fields: [
       LabelField(kind: LabelFieldKind.itemName, fontSize: 27),
@@ -350,6 +360,7 @@ class LabelTemplate {
         rotation: rotation ?? this.rotation,
         narrow: narrow ?? this.narrow,
         autoFit: autoFit ?? this.autoFit,
+        perPage: perPage ?? this.perPage,
         fields: fields ?? this.fields,
       );
 
@@ -364,14 +375,28 @@ class LabelTemplate {
         'rotation': rotation,
         'narrow': narrow,
         'autoFit': autoFit,
+        'perPage': perPage,
         'fields': [for (final field in fields) field.toJson()],
       };
 
-  static LabelTemplate fromJson(Map<String, dynamic> json) => LabelTemplate(
+  static LabelTemplate fromJson(Map<String, dynamic> json) {
+    final width = (json['widthMm'] as num?)?.toInt() ?? 38;
+    final height = (json['heightMm'] as num?)?.toDouble() ?? 25;
+    final gap = (json['gapMm'] as num?)?.toInt() ?? 2;
+    // A template saved before pages existed is the old 38 × 25 single-sticker
+    // default, and printing it on his roll feeds 25 mm for a 12.5 mm sticker.
+    // It is migrated once, on the way in, so his device cannot keep printing
+    // the old geometry after the update.
+    final legacy = !json.containsKey('perPage') &&
+        width == 38 &&
+        height == 25 &&
+        gap == 2;
+    return LabelTemplate(
         name: (json['name'] as String?) ?? 'ليبل صنف',
-        widthMm: (json['widthMm'] as num?)?.toInt() ?? 38,
-        heightMm: (json['heightMm'] as num?)?.toDouble() ?? 25,
-        gapMm: (json['gapMm'] as num?)?.toInt() ?? 2,
+        widthMm: width,
+        heightMm: legacy ? 12.5 : height,
+        gapMm: legacy ? 0 : gap,
+        perPage: (json['perPage'] as num?)?.toInt() ?? (legacy ? 2 : 1),
         copies: (json['copies'] as num?)?.toInt() ?? 1,
         density: (json['density'] as num?)?.toInt() ?? 8,
         speed: (json['speed'] as num?)?.toInt() ?? 4,
@@ -382,6 +407,7 @@ class LabelTemplate {
             LabelField.fromJson(field as Map<String, dynamic>)
         ],
       );
+  }
 
   /// The whole set he saved, as one string in the settings table.
   static String encodeAll(List<LabelTemplate> templates) =>

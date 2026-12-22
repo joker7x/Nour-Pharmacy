@@ -83,7 +83,9 @@ class LabelPrinter {
     // nothing but the picture: the same model as the label software he was
     // shown, where the browser rasterized the sticker and the driver printed
     // the image. Nothing printer-side draws a bar.
-    final label = await renderLabel(chosen, values, drawBars: true);
+    // The page, not the sticker: two stickers per printed page, the way the
+    // label software he was shown lays it out, so the feed and the paper agree.
+    final label = await renderPage(chosen, [values], drawBars: true);
     // The bar the sticker carries is the one he told it to carry: the box's
     // own barcode when it has one, not the app's internal code.
     final bar = chosen.fields
