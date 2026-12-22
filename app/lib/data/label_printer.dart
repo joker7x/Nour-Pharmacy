@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:pharma_core/pharma_core.dart';
 
 import 'label_png.dart';
+import 'print_log.dart';
 import 'label_render.dart';
 import 'label_template.dart';
 import 'label_tspl.dart';
@@ -84,29 +85,65 @@ class LabelPrinter {
     // nothing but the picture: the same model as the label software he was
     // shown, where the browser rasterized the sticker and the driver printed
     // the image. Nothing printer-side draws a bar.
-    // The page, not the sticker: two stickers per printed page, the way the
-    // label software he was shown lays it out, so the feed and the paper agree.
-    final label = await renderPage(chosen, [values], drawBars: true);
     // The bar the sticker carries is the one he told it to carry: the box's
     // own barcode when it has one, not the app's internal code.
     final bar = chosen.fields
         .where((field) => field.kind == LabelFieldKind.barcode && field.visible)
         .firstOrNull;
+    final probe = await renderLabel(chosen, values);
     // The bar carries what it can fit on the paper: the composite payload
     // gives up its expiry, then the box barcode, before it gives up the bar.
     final choice = bar == null
         ? BarChoice(item.itemCode)
-        : values.barChoice(bar, room: label.barcodeWidth);
-    final job = labelJob(
-      label: label,
-      code: choice.value,
-      template: chosen,
-      allowEan: choice.allowEan,
-      barsInBitmap: true,
-    );
-    final result = await _deliver(device, job);
-    if (result.ok) await store.setAppSetting(_remembered, device.key);
-    return result;
+        : values.barChoice(bar, room: probe.barcodeWidth);
+    if (choice.value.isEmpty) {
+      const message = 'الصنف ده مفيهوش كود يتطبع. صحّح كود الصنف أو باركوده الأول، '
+          'وبعدين اطبع الليبل.';
+      await PrintLog(store).add(PrintEntry(
+          at: DateTime.now(),
+          device: device.name,
+          kind: 'label',
+          ok: false,
+          message: message));
+      return const LabelPrintResult.failed(message);
+    }
+
+    // One sticker per copy, two stickers to a page, in the order he asked for.
+    final per = chosen.perPage < 1 ? 1 : chosen.perPage;
+    final stickers = List<LabelValues>.filled(copies < 1 ? 1 : copies, values);
+    var sent = 0;
+    var bytes = 0;
+    LabelPrintResult last = const LabelPrintResult.failed('مفيش رد من الطابعة.');
+    for (var at = 0; at < stickers.length; at += per) {
+      final slice = stickers.sublist(
+          at, at + per > stickers.length ? stickers.length : at + per);
+      final page = await renderPage(chosen, slice, drawBars: true);
+      final job = labelJob(
+        label: page,
+        code: choice.value,
+        template: chosen,
+        allowEan: choice.allowEan,
+        barsInBitmap: true,
+      );
+      last = await _deliver(device, job);
+      if (!last.ok) break;
+      sent++;
+      bytes += job.length;
+    }
+    await PrintLog(store).add(PrintEntry(
+        at: DateTime.now(),
+        device: device.name,
+        kind: 'label',
+        ok: last.ok,
+        message: last.ok
+            ? '${stickers.length} ليبل على $sent صفحة'
+            : (last.message ?? '')));
+    if (last.ok) {
+      await store.setAppSetting(_remembered, device.key);
+      return LabelPrintResult.sent(bytes, last.device, bytes,
+          note: sent > 1 ? '$sent صفحة · ${stickers.length} ليبل' : null);
+    }
+    return last;
   }
 
   /// The app's own USB claim first; when Android will not give up the device,

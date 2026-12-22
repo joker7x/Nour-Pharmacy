@@ -351,10 +351,15 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 children: [
-                  Switch(
-                    value: _barField.showText,
-                    onChanged: (on) =>
-                        _setField(_barField.copyWith(showText: on)),
+                  // Pinned to left-to-right: an Arabic layout mirrors a
+                  // switch, so ON drew the thumb on the left and read as OFF.
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Switch(
+                      value: _barField.showText,
+                      onChanged: (on) =>
+                          _setField(_barField.copyWith(showText: on)),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(

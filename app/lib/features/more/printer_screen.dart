@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 import '../../data/arabic_counts.dart';
 import '../../data/label_printer.dart';
+import '../../data/print_log.dart';
 import '../../data/printer_usb.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
@@ -30,12 +31,26 @@ class _PrinterScreenState extends ConsumerState<PrinterScreen> {
   String? _outcome;
   bool _sending = false;
   int _rotation = 0;
+  List<PrintEntry> _log = const [];
+  String _rememberedName = '';
 
   @override
   void initState() {
     super.initState();
     _refresh();
     _loadRotation();
+    _loadLog();
+  }
+
+  Future<void> _loadLog() async {
+    final store = ref.read(storeProvider);
+    final log = await PrintLog(store).read();
+    final settings = await store.appSettings();
+    if (!mounted) return;
+    setState(() {
+      _log = log;
+      _rememberedName = settings['printer.device'] ?? '';
+    });
   }
 
   Future<void> _loadRotation() async {
@@ -85,6 +100,8 @@ class _PrinterScreenState extends ConsumerState<PrinterScreen> {
       pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
     );
     if (!mounted) return;
+    await _loadLog();
+    if (!mounted) return;
     setState(() {
       _sending = false;
       _outcome = result.ok
@@ -101,6 +118,129 @@ class _PrinterScreenState extends ConsumerState<PrinterScreen> {
       _devices = devices;
       _loading = false;
     });
+  }
+
+  /// What the printer is, how it is plugged in, and which one the labels go
+  /// to. The receipts are the phone's own print service, a different road.
+  Widget _stateCard(Palette palette) {
+    final device = _printer;
+    final rows = <(String, String)>[
+      ('التوصيل', 'USB-OTG على الموبايل — مش بلوتوث ومش شبكة'),
+      (
+        'الحالة',
+        _loading
+            ? 'بيدور…'
+            : device == null
+                ? 'مفيش طابعة متوصلة'
+                : 'متوصلة: ${device.name}'
+      ),
+      (
+        'الطابعة الافتراضية لليبلات',
+        _rememberedName.isEmpty
+            ? (device == null ? 'لسه ما اتظبطتش' : device.name)
+            : _rememberedName
+      ),
+      ('فواتير الكاشير', 'بتطلع من خدمة الطباعة في الموبايل، مش من الكابل'),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(color: palette.line),
+      ),
+      child: Column(
+        children: [
+          for (final (title, value) in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(value,
+                        textAlign: TextAlign.end,
+                        style: TextStyle(fontSize: 12.5, color: palette.ink)),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(title,
+                      style: TextStyle(fontSize: 12, color: palette.muted)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The last prints, newest first: time, printer, what it was, and what went
+  /// wrong. No prices, no customers — the log is about the printer.
+  Widget _logCard(Palette palette) {
+    final failed = _log.where((entry) => !entry.ok).toList();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(color: palette.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (failed.isNotEmpty)
+                TextButton(
+                  onPressed: _sending ? null : _printSampleItem,
+                  child: const Text('جرّب تاني', style: TextStyle(fontSize: 12.5)),
+                ),
+              const Spacer(),
+              Text('سجل الطباعة',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: palette.ink)),
+            ],
+          ),
+          if (_log.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text('لسه مفيش طبعة',
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 12, color: palette.muted)),
+            )
+          else
+            for (final entry in _log.take(8))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Icon(entry.ok ? Icons.check_circle : Icons.error_outline,
+                        size: 15,
+                        color: entry.ok ? palette.accent : palette.onHot),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        entry.ok
+                            ? '${_when(entry.at)} · ${entry.device} · ${entry.message}'
+                            : '${_when(entry.at)} · ${entry.device} · ${entry.message}',
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.35,
+                            color: entry.ok ? palette.ink : palette.onHot),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  String _when(DateTime at) {
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(at.day)}/${two(at.month)} ${two(at.hour)}:${two(at.minute)}';
   }
 
   UsbDeviceInfo? get _printer =>
@@ -171,6 +311,10 @@ class _PrinterScreenState extends ConsumerState<PrinterScreen> {
             _empty(palette)
           else
             for (final device in _devices) _deviceRow(device, palette),
+          const SizedBox(height: 16),
+          _stateCard(palette),
+          const SizedBox(height: 12),
+          _logCard(palette),
           const SizedBox(height: 16),
           if (_outcome != null)
             Container(

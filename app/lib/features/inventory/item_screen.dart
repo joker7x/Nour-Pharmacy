@@ -89,14 +89,14 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
   }
 
   /// One tap from the item to a label on the printer: no dialog, no picker.
-  Future<void> _printLabel() async {
+  Future<void> _printLabel({int copies = 1}) async {
     final store = ref.read(storeProvider);
     final settings = await store.appSettings();
     final shop = (settings['shop_name'] ?? '').trim();
     final result = await const LabelPrinter().print(
       store: store,
       item: _item,
-      copies: 1,
+      copies: copies,
       pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
     );
     if (!mounted) return;
@@ -106,6 +106,39 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
           ? (result.note ?? 'الليبل طلع على ${result.device}')
           : (result.message ?? '')),
     ));
+  }
+
+  /// How many stickers for this item: one tap prints one, a long press asks.
+  Future<void> _askCopies() async {
+    final copies = await showModalBottomSheet<int>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: Text('كام ليبل للصنف ده؟',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: kPalette.ink)),
+            ),
+            for (final count in const [1, 2, 3, 4, 5, 6])
+              ListTile(
+                dense: true,
+                title: Text('$count',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, color: kPalette.ink)),
+                onTap: () => Navigator.of(sheet).pop(count),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (copies == null || !mounted) return;
+    await _printLabel(copies: copies);
   }
 
   void _order() {
@@ -138,9 +171,10 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
           onPressed: () => context.push('/item-history', extra: _item),
         ),
         IconButton(
-          tooltip: 'اطبع ليبل',
+          tooltip: 'اطبع ليبل — اضغط مطوّل وتختار عدد النسخ',
           icon: Icon(Icons.print_outlined, size: 20, color: palette.ink),
-          onPressed: _printLabel,
+          onPressed: () => _printLabel(),
+          onLongPress: _askCopies,
         ),
         PopupMenuButton<int>(
           icon: Icon(Icons.more_vert, size: 20, color: palette.ink),
