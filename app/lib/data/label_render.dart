@@ -196,16 +196,21 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
       .where((f) => f.kind == LabelFieldKind.barcode && f.visible)
       .firstOrNull;
   final showCode = band == null ? false : band.showText;
+  final nameField = template.fields
+      .where((f) => f.kind == LabelFieldKind.itemName && f.visible)
+      .firstOrNull;
 
   // Three bands, top to bottom: the name, the bar, the code under it. The
-  // name is what he reads across the counter, so it gets its third of the
-  // sticker and the bar takes what is left.
+  // name's size and the bar's height are the two numbers he can set, and they
+  // come from the template so the picture on the screen and the sticker on the
+  // paper are the same sticker.
   final codeHigh = showCode ? (dotsHigh * 0.15).roundToDouble() : 0.0;
-  final nameHigh = (dotsHigh * 0.30).roundToDouble();
+  final nameHigh = (nameField?.fontSize ?? 27) * 1.1;
   // The sticker's own edge is the margin on a roll this short: the white round
   // the drawing comes from the paper, not from a gap drawn into it.
   final vMargin = 4.0;
-  final barHigh = dotsHigh - vMargin * 2 - nameHigh - codeHigh - 2;
+  final most = dotsHigh - vMargin * 2 - nameHigh - codeHigh - 2;
+  final barHigh = (band?.height ?? most).clamp(16.0, most).toDouble();
 
   void line(String text, double fontSize, double top) {
     if (text.isEmpty) return;
@@ -234,7 +239,7 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
     painter.paint(canvas, Offset(margin + (wide - painter.width) / 2, top));
   }
 
-  line(values.itemName, nameHigh / 1.1, vMargin);
+  line(values.itemName, nameField?.fontSize ?? 27, vMargin);
 
   final barTop = vMargin + nameHigh + 1;
   final field = band ?? const LabelField(kind: LabelFieldKind.barcode);
@@ -245,7 +250,7 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
   final choice = values.barChoice(field, room: barWide.round());
   if (drawBars && choice.value.isNotEmpty) {
     _drawBars(canvas, choice.value, field, barMargin, barTop, dotsWide, barHigh,
-        allowEan: choice.allowEan);
+        allowEan: choice.allowEan, maxModule: template.narrow);
   }
 
   // The code as words under the bar: the printer is told not to draw its own,
@@ -262,7 +267,7 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
 /// screen is the label on the paper.
 void _drawBars(Canvas canvas, String code, LabelField field, double margin,
     double top, int dotsWide, double band,
-    {bool allowEan = true}) {
+    {bool allowEan = true, int maxModule = 4}) {
   final width = dotsWide - margin * 2;
   if (width <= 0 || band <= 0) return;
   // The same choice the printer is given: EAN-13 for a real 13-digit code,
@@ -271,7 +276,8 @@ void _drawBars(Canvas canvas, String code, LabelField field, double margin,
       room: width.round(),
       quiet: field.quietZone,
       asked: field.symbology,
-      allowEan: allowEan);
+      allowEan: allowEan,
+      maxModule: maxModule);
   if (fit == null) return;
   final type = switch (fit.symbology) {
     BarcodeSymbology.code128 => bc.Barcode.code128(),

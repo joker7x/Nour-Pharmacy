@@ -198,6 +198,21 @@ class LabelTemplate {
     return band > most ? most : band;
   }
 
+  /// The label the app ships with, and the one every fresh install prints on:
+  /// his own roll. A 38 × 25 default here is what made the printer advance a
+  /// 25 mm page on a 12.5 mm sticker and leave every other label blank.
+  static const LabelTemplate shipped = LabelTemplate(
+    name: 'ليبل صنف',
+    widthMm: 38,
+    heightMm: 12.5,
+    gapMm: 0,
+    narrow: 4,
+    fields: [
+      LabelField(kind: LabelFieldKind.itemName, fontSize: 27),
+      LabelField(kind: LabelFieldKind.barcode, height: 45, quietZone: 6),
+    ],
+  );
+
   /// His own roll, from the label software he set up by hand: a 41 × 28 mm
   /// page carrying two 38 × 12.5 mm labels, no gaps.
   static const LabelTemplate ringzRoll = LabelTemplate(
@@ -238,6 +253,22 @@ class LabelTemplate {
     final visible =
         fields.where((field) => field.visible && fits(field)).toList();
     if (visible.isEmpty) return this;
+
+    if (short) {
+      // The short sticker has one structure, and its two numbers — the name's
+      // size and the bar's height — are his to set on the label screen. They
+      // are not recomputed here, or a setting he saved would be overwritten
+      // the next time the label is drawn.
+      return copyWith(fields: [
+        for (final field in fields)
+          switch (field.kind) {
+            LabelFieldKind.batch ||
+            LabelFieldKind.freeText =>
+              field.copyWith(visible: false),
+            _ => field,
+          },
+      ]);
+    }
 
     final margin = marginFor(widthMm);
     final usable = heightMm * 8 - margin * 2;

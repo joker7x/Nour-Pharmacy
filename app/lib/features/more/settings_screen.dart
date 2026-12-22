@@ -177,7 +177,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final chosen = saved.where((t) => t.name == _defaultTemplate);
     if (chosen.isNotEmpty) return chosen.first;
     if (saved.isNotEmpty) return saved.first;
-    return const LabelTemplate(name: 'ليبل صنف');
+    return LabelTemplate.shipped;
   }
 
   String get _labelSize =>

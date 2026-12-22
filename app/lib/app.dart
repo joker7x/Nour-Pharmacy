@@ -10,6 +10,7 @@ import 'features/inventory/item_history_screen.dart';
 import 'features/inventory/item_screen.dart';
 import 'features/more/barcode_screen.dart';
 import 'features/more/label_editor_screen.dart';
+import 'features/more/label_setup_screen.dart';
 import 'features/more/receipt_barcode_screen.dart';
 import 'features/more/returns_screen.dart';
 import 'features/more/printer_screen.dart';
@@ -233,6 +234,13 @@ final appRouter = GoRouter(
       path: '/label',
       builder: (_, __) => BackScope(
         back: '/printer',
+        child: const LabelSetupScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/label-full',
+      builder: (_, __) => BackScope(
+        back: '/label',
         child: const LabelEditorScreen(),
       ),
     ),

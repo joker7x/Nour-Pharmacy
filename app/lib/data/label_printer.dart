@@ -70,7 +70,7 @@ class LabelPrinter {
     }
     final device = remembered.isNotEmpty ? remembered.first : devices.first;
 
-    final chosen = (template ?? _template(settings)).copyWith(copies: copies);
+    final chosen = (template ?? templateFor(settings)).copyWith(copies: copies);
     final values = LabelValues(
       pharmacy: pharmacy,
       itemName: _labelName(item),
@@ -164,7 +164,7 @@ class LabelPrinter {
           'فيه أكتر من طابعة متوصلة. سيب واحدة بس على الكابل وجرّب تاني.');
     }
     final device = remembered.isNotEmpty ? remembered.first : devices.first;
-    final chosen = template ?? _template(settings);
+    final chosen = template ?? templateFor(settings);
     final label = await renderLabel(
       chosen,
       LabelValues(
@@ -181,13 +181,13 @@ class LabelPrinter {
   }
 
   /// The label as he designed it, or the one the app ships with.
-  static LabelTemplate _template(Map<String, String> settings) {
+  static LabelTemplate templateFor(Map<String, String> settings) {
     final saved = LabelTemplate.decodeAll(settings['label.templates'] ?? '');
     final wanted = settings['label.default'] ?? '';
     final chosen = saved.where((t) => t.name == wanted);
     final base = chosen.isNotEmpty
         ? chosen.first
-        : (saved.isNotEmpty ? saved.first : const LabelTemplate(name: 'ليبل صنف'));
+        : (saved.isNotEmpty ? saved.first : LabelTemplate.shipped);
     return base.copyWith(
         rotation: int.tryParse(settings['printer.rotation'] ?? '') ?? base.rotation);
   }

@@ -33,7 +33,7 @@ class LabelEditorScreen extends ConsumerStatefulWidget {
 class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
   bool _loading = true;
   bool _printing = false;
-  LabelTemplate _template = const LabelTemplate(name: 'ليبل صنف');
+  LabelTemplate _template = LabelTemplate.shipped;
   List<LabelTemplate> _saved = const [];
   String _defaultName = '';
   int _deviceRotation = 0;
@@ -66,7 +66,7 @@ class _LabelEditorScreenState extends ConsumerState<LabelEditorScreen> {
     final chosen = saved.where((t) => t.name == wanted).toList();
     final start = chosen.isNotEmpty
         ? chosen.first
-        : (saved.isNotEmpty ? saved.first : const LabelTemplate(name: 'ليبل صنف'));
+        : (saved.isNotEmpty ? saved.first : LabelTemplate.shipped);
     final shop = (settings['shop_name'] ?? '').trim();
     if (!mounted) return;
     setState(() {

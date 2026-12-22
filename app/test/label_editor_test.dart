@@ -73,12 +73,21 @@ void main() {
   }
 
   Future<ProviderContainer> mount(WidgetTester tester,
-      {MemoryPharmacyStore? store}) async {
+      {MemoryPharmacyStore? store, bool seed = true}) async {
     tester.view.physicalSize = const Size(kWidth * 2, kHeight * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final shop = store ?? MemoryPharmacyStore();
     await shop.setAppSetting('shop_name', 'صيدلية النور');
+    // The editor's controls are tested on a label with every line on it. What
+    // the app ships with is a 38 x 12.5 sticker with two lines, and that has a
+    // test of its own below.
+    final settings = await shop.appSettings();
+    if (seed && (settings['label.templates'] ?? '').isEmpty) {
+      await shop.setAppSetting('label.templates',
+          LabelTemplate.encodeAll([const LabelTemplate(name: 'ليبل صنف')]));
+      await shop.setAppSetting('label.default', 'ليبل صنف');
+    }
     final container = ProviderContainer(
       overrides: [storeProvider.overrideWithValue(shop)],
     );
@@ -91,13 +100,26 @@ void main() {
     return container;
   }
 
-  testWidgets('the editor with the label he ships with', (tester) async {
+  testWidgets('the editor with a 38 x 25 label', (tester) async {
     await mount(tester);
     expect(find.byType(CircularProgressIndicator), findsNothing,
         reason: 'the label itself is on the screen, not a spinner');
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('screens/label_editor.png'),
+    );
+  });
+
+  testWidgets('the editor with the sticker the app ships with',
+      (tester) async {
+    final store = MemoryPharmacyStore();
+    await store.setAppSetting('shop_name', 'صيدلية النور');
+    // Nothing saved: the app's own 38 x 12.5 sticker.
+    await mount(tester, store: store, seed: false);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('screens/label_editor_short.png'),
     );
   });
 
