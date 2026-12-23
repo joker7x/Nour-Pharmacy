@@ -61,7 +61,17 @@ void main() {
           'elements=${design.elements.length} '
           'types=${design.elements.map((e) => e.type).toList()} '
           'unknown=${design.unknownTypes}');
-      final page = await renderDesignPage(design, const [values]);
+      final page = await renderDesignPage(design, const [
+        values,
+        LabelValues(
+          pharmacy: shop,
+          itemName: 'LORATIN 10MG 20T',
+          price: '42.00 جم',
+          code: '6666660905',
+          barcode: '6666660905',
+          expiry: '11/2027',
+        ),
+      ]);
       File('/tmp/import-$label.png').writeAsBytesSync(await dotsToPng(page));
       final one = await renderDesignLabel(design, values);
       File('/tmp/one-$label.png').writeAsBytesSync(await dotsToPng(one));

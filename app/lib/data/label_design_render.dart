@@ -69,6 +69,15 @@ Rect paintDesignLabel(
     }
     final text = sample ? element.sample : _textFor(element, values);
     if (text.isEmpty) continue;
+    // A sticker with no item on it prints nothing at all: the design's own
+    // mark would otherwise sit alone on a blank label.
+    if (!sample &&
+        element.kind == LabelFieldKind.freeText &&
+        values.itemName.isEmpty &&
+        values.code.isEmpty &&
+        values.pharmacy.isEmpty) {
+      continue;
+    }
     _paintText(canvas, text, x, y, size, element, width, origin);
   }
   return band;
