@@ -1,4 +1,9 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pharmacy_app/data/label_bitmap.dart';
 import 'package:pharmacy_app/data/label_design.dart';
 import 'package:pharmacy_app/data/label_design_render.dart';
 import 'package:pharmacy_app/data/label_template.dart';
@@ -34,8 +39,25 @@ const LabelValues avetrix = LabelValues(
   expiry: '09/2029',
 );
 
+/// The label is measured with the app's own Arabic face: without it the test
+/// measures a stand-in font and every number here would be about that font.
+Future<void> loadFonts() async {
+  final arabic = FontLoader('IBM Plex Sans Arabic');
+  for (final file in const [
+    'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+    'assets/fonts/IBMPlexSansArabic-Medium.ttf',
+    'assets/fonts/IBMPlexSansArabic-SemiBold.ttf',
+    'assets/fonts/IBMPlexSansArabic-Bold.ttf',
+  ]) {
+    arabic.addFont(
+        Future.value(ByteData.view(File(file).readAsBytesSync().buffer)));
+  }
+  await arabic.load();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadFonts);
 
   test('his own file reads as the five elements it holds', () {
     final design = LabelDesign.parse(hisFile, fileName: 'الاساسي.fld')!;
@@ -127,9 +149,60 @@ void main() {
     expect(page.height, design.pageHeightDots);
     expect(page.width, 1678);
     expect(page.height, 2398);
-    // The first sticker on the sheet is drawn: its top-left corner has ink.
-    final firstRow = page.rows.sublist(0, page.rowBytes);
-    expect(firstRow.any((byte) => byte != 0), isTrue);
+    // The first sticker on the sheet is drawn: its top rows carry ink.
+    final top = page.rows.sublist(0, page.rowBytes * 30);
+    expect(top.any((byte) => byte != 0), isTrue);
+  });
+
+  /// The rows and columns that carry ink inside a column band.
+  (int, int, int, int) inkOf(LabelBitmap label,
+      {int left = 0, int? right, int? until}) {
+    final end = right ?? label.width - 1;
+    final lastRow = until ?? label.height - 1;
+    var minRow = 999, maxRow = -1, minCol = 999, maxCol = -1;
+    for (var y = 0; y <= lastRow; y++) {
+      for (var x = left; x <= end; x++) {
+        final on =
+            (label.rows[y * label.rowBytes + (x >> 3)] & (0x80 >> (x & 7))) != 0;
+        if (!on) continue;
+        if (y < minRow) minRow = y;
+        if (y > maxRow) maxRow = y;
+        if (x < minCol) minCol = x;
+        if (x > maxCol) maxCol = x;
+      }
+    }
+    return (minRow, maxRow, minCol, maxCol);
+  }
+
+  test('the price lands in the same rows whatever the item name is', () async {
+    final design = LabelDesign.parse(hisFile)!;
+    LabelValues withName(String name) => LabelValues(
+          pharmacy: 'صيدلية الزين الحديثة',
+          itemName: name,
+          price: '135.00 جم',
+          code: '6224000437435',
+          barcode: '6224000437435',
+          expiry: '09/2029',
+        );
+    final short = await renderDesignLabel(design, withName('AVETRIX 20MG 10TAB'));
+    final cut =
+        await renderDesignLabel(design, withName('AMOXICILLIN 500MG CAPS 24T'));
+    final long = await renderDesignLabel(design,
+        withName('AMOXICILLIN 500MG CAPSULES 24 CAPS EXTRA LONG'));
+    // The price is turned up the right edge: its rows come from its own y and
+    // the sticker's width, and from nothing else on the sticker.
+    for (final label in [short, cut, long]) {
+      final (top, bottom, _, _) =
+          inkOf(label, left: 245, right: 262, until: 78);
+      expect(top, 7);
+      expect(bottom, 77);
+    }
+    // The long name is cut at his 28 characters and stays inside the sticker.
+    final (top, bottom, left, right) = inkOf(long);
+    expect(top, greaterThan(0));
+    expect(bottom, lessThan(99));
+    expect(left, greaterThan(0));
+    expect(right, lessThan(303));
   });
 
   test('the design survives the settings table', () {
