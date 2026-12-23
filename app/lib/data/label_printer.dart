@@ -165,7 +165,6 @@ class LabelPrinter {
       // Always the printer's own measurement: it calibrates before the job,
       // and the gap number on the page is kept only as the fallback for a
       // printer that will not calibrate.
-      usePrinterGap: true,
     );
     // Calibrate first: the printer measures the gap on his roll itself, and
     // from then on it indexes by that measurement. The job carries no GAP line

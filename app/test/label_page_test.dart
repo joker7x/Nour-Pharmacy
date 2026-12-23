@@ -65,8 +65,8 @@ void main() {
         barsInBitmap: true);
     final ascii = latin1.decode(job.where((b) => b < 128).toList());
     expect(ascii, contains('SIZE 304 dot, 100 dot\r\n'));
-    // One sticker per job, and no gap declared: the printer finds it.
-    expect(ascii.contains('GAP '), isFalse);
+    // One sticker per job, and the gap declared: the printer indexes by it.
+    expect(ascii, contains('GAP 2 mm, 0 mm\r\n'));
     expect(ascii, contains('BITMAP 0,0,38,100,0,'));
     expect(ascii, contains('PRINT 1,1\r\n'));
     expect(ascii, isNot(contains('BARCODE')));

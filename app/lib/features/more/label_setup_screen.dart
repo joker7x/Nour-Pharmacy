@@ -720,8 +720,10 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   String get _caption {
     final size = 'ليبل ${_mm(_template.widthMm.toDouble())} × '
         '${_mm(_template.heightMm)}';
+    // «تلقائي» still declares a gap, so it says the number it sends: 2 mm,
+    // the paper he uses, until he sets one of his own.
     final gap = _template.gapMm == 0
-        ? 'الفراغ تلقائي من الطابعة'
+        ? 'الفراغ 2 مم (تلقائي)'
         : 'الفراغ ${_template.gapMm} مم';
     final design = _template.design;
     return design == null ? '$size، $gap' : '${design.name} — $size، $gap';
