@@ -162,7 +162,7 @@ class _FastMoversScreenState extends ConsumerState<FastMoversScreen> {
                                               fontSize: 13.5,
                                               fontWeight: FontWeight.w600,
                                               color: palette.ink)),
-                                      Text('على الرف $shelf علبة',
+                                      Text('الرف: $shelf علبة',
                                           style: TextStyle(
                                               fontSize: 11.5,
                                               color: shelf == 0
@@ -172,15 +172,19 @@ class _FastMoversScreenState extends ConsumerState<FastMoversScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 10),
+                                // The number the list is sorted by comes
+                                // first and biggest, and the boxes are under
+                                // it: a row that shows 9 above 12 reads as a
+                                // broken sort even when it is right.
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
-                                    Text(row.counted,
+                                    Text('${row.strips} شريط',
                                         style: TextStyle(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w800,
                                             color: palette.ink)),
-                                    Text('اتباع',
+                                    Text(row.counted,
                                         style: TextStyle(
                                             fontSize: 11,
                                             color: palette.muted)),
