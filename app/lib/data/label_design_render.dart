@@ -41,13 +41,16 @@ Rect paintDesignLabel(
     if (kind == null || kind == LabelFieldKind.barcode) continue;
     final text = sample ? element.sample : _textFor(element, values);
     if (text.isEmpty) continue;
-    final painter = _painter(text, element);
+    // A turned column is as wide as its type is tall; the line box is a
+    // shade taller than the ink, and reserving that would take the width the
+    // bar needs.
+    final half = element.sizePt * kDotsPerPt / 2;
     final centre = origin.dx + element.xCm * kDotsPerCm;
     if (element.xCm < design.widthCm / 2) {
-      final edge = centre + painter.height / 2;
+      final edge = centre + half;
       if (edge > leftEdge) leftEdge = edge;
     } else {
-      final edge = centre - painter.height / 2;
+      final edge = centre - half;
       if (edge < rightEdge) rightEdge = edge;
     }
   }

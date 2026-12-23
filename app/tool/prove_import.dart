@@ -63,6 +63,8 @@ void main() {
           'unknown=${design.unknownTypes}');
       final page = await renderDesignPage(design, const [values]);
       File('/tmp/import-$label.png').writeAsBytesSync(await dotsToPng(page));
+      final one = await renderDesignLabel(design, values);
+      File('/tmp/one-$label.png').writeAsBytesSync(await dotsToPng(one));
       final shown =
           await renderDesignPage(design, const [values], sample: true);
       File('/tmp/import-$label-sample.png')
