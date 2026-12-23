@@ -162,7 +162,17 @@ class LabelPrinter {
       allowEan: choice.allowEan,
       barsInBitmap: true,
       copies: count,
+      // Always the printer's own measurement: it calibrates before the job,
+      // and the gap number on the page is kept only as the fallback for a
+      // printer that will not calibrate.
+      usePrinterGap: true,
     );
+    // Calibrate first: the printer measures the gap on his roll itself, and
+    // from then on it indexes by that measurement. The job carries no GAP line
+    // of its own, because a gap the app declares is a guess about paper it
+    // cannot see — and a guess out by a millimetre is exactly what makes the
+    // printer print one sticker and skip the next.
+    await _deliver(device, calibrateJob());
     final last = await _deliver(device, job);
     final bytes = job.length;
     await PrintLog(store).add(PrintEntry(

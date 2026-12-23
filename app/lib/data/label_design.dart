@@ -308,6 +308,52 @@ class LabelDesign {
         ],
       );
 
+  /// The design written back out as the file his own program reads: the same
+  /// twelve-value header and one line per element, in the same units, so what
+  /// he tuned here can leave the app.
+  String toFld() {
+    final buffer = StringBuffer()
+      ..write([
+        name.isEmpty ? 'design' : name,
+        _cm(widthCm),
+        _cm(heightCm),
+        _cm(topMarginCm),
+        _cm(leftMarginCm),
+        _cm(hGapCm),
+        _cm(vGapCm),
+        '$columns',
+        '$rows',
+        _cm(pageWidthCm),
+        _cm(pageHeightCm),
+        '1',
+      ].join(':=:'))
+      ..write('\r\n');
+    for (final element in elements) {
+      buffer.write([
+        '${element.type}',
+        _cm(element.xCm),
+        _cm(element.yCm),
+        '${element.align}',
+        element.font,
+        _cm(element.sizePt),
+        element.bold ? 'True' : 'False',
+        '${element.angle}',
+        element.sample,
+      ].join(':=:'));
+      buffer.write('\r\n');
+    }
+    return buffer.toString();
+  }
+
+  /// A number the way the file writes it: no trailing zeros, a dot for the
+  /// decimal point.
+  static String _cm(double value) {
+    final text = value.toStringAsFixed(3);
+    return text
+        .replaceAll(RegExp(r'0+$'), '')
+        .replaceAll(RegExp(r'\.$'), '');
+  }
+
   /// A design file straight off the phone, in whichever of the two encodings
   /// it happens to be in: plain text, or his program's old Arabic code page.
   static LabelDesign? fromBytes(List<int> bytes, {String fileName = ''}) {

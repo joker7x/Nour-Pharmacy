@@ -67,7 +67,10 @@ void main() {
     final ascii = latin1.decode(job.where((b) => b < 128).toList());
 
     expect(ascii, contains('SIZE 38 mm, 25 mm\r\n'));
-    expect(ascii, contains('GAP 2 mm, 0 mm\r\n'));
+    // No GAP line at all: the printer indexes by the gap it measured for
+    // itself, because a gap the app declares is a guess about paper it cannot
+    // see, and a guess out by a millimetre makes it skip a sticker.
+    expect(ascii.contains('GAP '), isFalse);
     expect(ascii, contains('DIRECTION 0\r\n'));
     expect(ascii, contains('CLS\r\n'));
     expect(ascii, contains('BITMAP 0,0,38,200,0,'));
@@ -78,7 +81,7 @@ void main() {
     expect(bar, isNotNull);
     expect(ascii, contains('PRINT 1,1\r\n'));
 
-    final head = utf8.encode('SIZE 38 mm, 25 mm\r\nGAP 2 mm, 0 mm\r\n'
+    final head = utf8.encode('SIZE 38 mm, 25 mm\r\n'
         'DENSITY 8\r\nSPEED 4\r\n'
         'DIRECTION 0\r\nCLS\r\nBITMAP 0,0,38,200,0,');
     expect(job.sublist(0, head.length), head);
@@ -202,7 +205,7 @@ void main() {
     expect(ascii, isNot(contains('TEXT')));
     expect(ascii, contains('CLS\r\n'));
     expect(ascii, contains('SIZE 304 dot, 100 dot\r\n'));
-    expect(ascii, contains('GAP 0 mm, 0 mm\r\n'));
+    expect(ascii.contains('GAP '), isFalse);
     expect(ascii, contains('BITMAP 0,0,38,100,0,'));
     expect(ascii, contains('PRINT 1,1\r\n'));
 

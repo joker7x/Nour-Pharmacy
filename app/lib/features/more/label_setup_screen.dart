@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -37,6 +38,9 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   int _picked = -1;
   List<String> _importWarnings = const [];
   final TextEditingController _shopName = TextEditingController();
+  /// A date he types here goes on this sticker only: it never overwrites the
+  /// item's own expiry, which the purchases set.
+  final TextEditingController _expiry = TextEditingController();
 
   @override
   void initState() {
@@ -47,6 +51,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   @override
   void dispose() {
     _shopName.dispose();
+    _expiry.dispose();
     super.dispose();
   }
 
@@ -148,6 +153,32 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     await _save(quiet: true);
   }
 
+  /// Writes the design back out as the file his own program reads, so what he
+  /// tuned here can leave the app.
+  Future<void> _exportDesign() async {
+    final design = _template.design;
+    if (design == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('مفيش قالب مستورد تصدّره — استورد ملف فارما فلاي الأول')));
+      return;
+    }
+    final name = '${design.name.isEmpty ? 'label' : design.name}.fld';
+    try {
+      final where = await getSaveLocation(suggestedName: name);
+      if (where == null) return;
+      await XFile.fromData(utf8.encode(design.toFld()),
+              mimeType: 'text/plain', name: name)
+          .saveTo(where.path);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('اتصدّر: ${where.path.split('/').last}')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('مقدرتش أصدّر: $error')));
+    }
+  }
+
   Future<void> _save({bool quiet = false}) async {
     final name = _template.name;
     final list = [..._saved.where((t) => t.name != name), _template];
@@ -175,6 +206,42 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     if (chosen == null || !mounted) return;
     setState(() => _item = chosen);
     await _draw();
+  }
+
+  /// A label with no bars is not a label, and he will not be sent to another
+  /// screen to fix a code so he can come back. A code starting with 2 is an
+  /// EAN-13 reserved for use inside the shop, so it can never collide with a
+  /// real product code.
+  static String internalCode(int id) {
+    final body = '2${id.toString().padLeft(11, '0')}';
+    var sum = 0;
+    for (var i = 0; i < 12; i++) {
+      final digit = body.codeUnitAt(i) - 48;
+      sum += i.isEven ? digit : digit * 3;
+    }
+    final check = (10 - sum % 10) % 10;
+    return '$body$check';
+  }
+
+  Future<void> _makeCode() async {
+    final item = _item;
+    if (item == null) return;
+    final code = internalCode(item.id);
+    await ref.read(storeProvider).upsertItem(item.copyWith(itemCode: code));
+    if (!mounted) return;
+    setState(() => _item = item.copyWith(itemCode: code));
+    await _draw();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('اتعمل كود للصنف: $code — واتحفظ في الصنف')),
+    );
+  }
+
+  bool get _itemHasCode {
+    final item = _item;
+    if (item == null) return false;
+    return RegExp(r'^[0-9]{6,}$').hasMatch(item.itemCode.trim()) ||
+        item.barcodes.any((b) => RegExp(r'^[0-9]{6,}$').hasMatch(b.trim()));
   }
 
   Future<void> _print() async {
@@ -226,6 +293,10 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                             _paper(palette),
                             const SizedBox(height: 8),
                             _itemCard(palette),
+                            if (_item != null) ...[
+                              const SizedBox(height: 8),
+                              _expiryField(palette),
+                            ],
                           ],
                         ),
                       ),
@@ -250,6 +321,11 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
               onPressed: _importDesign,
               tooltip: 'استيراد قالب فارما فلاي',
               icon: Icon(Icons.upload_file, color: palette.accent),
+            ),
+            IconButton(
+              onPressed: _exportDesign,
+              tooltip: 'تصدير القالب كملف فارما فلاي',
+              icon: Icon(Icons.download_outlined, color: palette.accent),
             ),
             const Spacer(),
             Column(
@@ -661,10 +737,56 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                             textAlign: TextAlign.end,
                             style: TextStyle(
                                 fontSize: 12, color: palette.muted)),
+                      if (_item != null && !_itemHasCode)
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton.icon(
+                            onPressed: _makeCode,
+                            icon: Icon(Icons.qr_code_2,
+                                size: 17, color: palette.accent),
+                            label: Text('الصنف ده مفيهوش باركود — اعمله كود',
+                                style: TextStyle(
+                                    fontSize: 12.5, color: palette.accent)),
+                          ),
+                        ),
                     ],
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      );
+
+  /// The date on this sticker. Typed here it stays here: the item's own
+  /// expiry is what the purchases wrote, and this does not touch it.
+  Widget _expiryField(Palette palette) => Container(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+        decoration: BoxDecoration(
+          color: palette.surface,
+          borderRadius: BorderRadius.circular(Radii.card),
+          border: Border.all(color: palette.line),
+        ),
+        child: TextField(
+          controller: _expiry,
+          textAlign: TextAlign.end,
+          keyboardType: TextInputType.datetime,
+          style: TextStyle(fontSize: 14, color: palette.ink),
+          onChanged: (_) => _draw(),
+          decoration: InputDecoration(
+            isDense: true,
+            labelText: 'الصلاحية على الليبل (شهر/سنة)',
+            hintText: _item?.expiryDate ?? 'مثال 09/2029',
+            labelStyle: TextStyle(fontSize: 12.5, color: palette.muted),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(Radii.field),
+              borderSide: BorderSide(color: palette.line),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(Radii.field),
+              borderSide: BorderSide(color: palette.line),
             ),
           ),
         ),

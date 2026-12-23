@@ -56,6 +56,11 @@ Uint8List labelJob({
   /// advances to the next gap itself between copies, so ten come out as ten
   /// consecutive stickers with nothing skipped and no blank between them.
   int? copies,
+  /// True means the job carries no GAP line at all, so the printer indexes by
+  /// the gap it measured for itself during calibration. A gap the app declares
+  /// is a guess about paper it cannot see, and a guess that is out by a
+  /// millimetre makes the printer resync by skipping a sticker.
+  bool usePrinterGap = true,
 }) {
   // The same fitted layout the bitmap was drawn from, so the bar the printer
   // draws lands in the band the bitmap left for it.
@@ -63,7 +68,7 @@ Uint8List labelJob({
   final count = copies ?? template.copies;
   final job = BytesBuilder(copy: false)
     ..add(utf8.encode('${_sizeLine(template, label)}\r\n'
-        'GAP ${template.gapMm} mm, 0 mm\r\n'
+        '${usePrinterGap ? '' : 'GAP ${template.gapMm} mm, 0 mm\r\n'}'
         'DENSITY ${template.density}\r\n'
         'SPEED ${template.speed}\r\n'
         'DIRECTION 0\r\n'
