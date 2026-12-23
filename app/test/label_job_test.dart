@@ -56,6 +56,10 @@ void main() {
         reason: 'nothing is drawn where the bar goes');
   });
 
+  // This one runs on the app's default paper (38 x 25), not on his 38 x 12.5
+  // roll: the numbers below are that paper's. His roll is asserted in "the
+  // printer is sent one picture and nothing to interpret", which is the job
+  // that actually goes to his printer: SIZE 304 dot, 100 dot.
   test('the job carries his label, and the printer does the bar', () async {
     final label = await labelDots(
       pharmacy: 'صيدلية النور',
@@ -68,6 +72,7 @@ void main() {
 
     // The sticker's own length, and the gap on its own line: a job with no
     // GAP line is a continuous job, and the printer then ignores its sensor.
+    // 25 mm here is the default paper this test builds; his roll is 12.5.
     expect(ascii, contains('SIZE 38 mm, 25 mm\r\n'));
     expect(ascii, contains('GAP 2 mm, 0 mm\r\n'));
     expect(ascii, contains('DIRECTION 0\r\n'));
