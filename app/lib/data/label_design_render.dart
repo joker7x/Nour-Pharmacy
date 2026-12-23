@@ -78,7 +78,8 @@ Rect paintDesignLabel(
         values.pharmacy.isEmpty) {
       continue;
     }
-    _paintText(canvas, text, x, y, size, element, width, origin);
+    _paintText(canvas, text, x, y, size, element, width, origin,
+        height: design.heightCm * kDotsPerCm);
   }
   return band;
 }
@@ -109,12 +110,18 @@ String shortExpiry(String expiry) {
 
 /// One line where the file puts it. A turned line runs up the sticker from the
 /// point the file gives, which is how his price and expiry columns print.
-TextPainter _painter(String text, LabelDesignElement element) => TextPainter(
+/// The smallest a line is allowed to shrink to: below this it is not worth
+/// printing, and the design's own size is kept as far as it can be.
+const double kMinTypeDots = 7;
+const double kShrinkFloor = 0.6;
+
+TextPainter _measure(String text, LabelDesignElement element, double size) =>
+    TextPainter(
       text: TextSpan(
         text: text,
         style: TextStyle(
           fontFamily: 'IBM Plex Sans Arabic',
-          fontSize: element.sizePt * kDotsPerPt,
+          fontSize: size,
           height: 1.0,
           fontWeight: element.bold ? FontWeight.w700 : FontWeight.w400,
           color: const Color(0xFF000000),
@@ -124,8 +131,44 @@ TextPainter _painter(String text, LabelDesignElement element) => TextPainter(
       maxLines: 1,
     )..layout();
 
+/// The type size that lets [text] sit whole inside the sticker, starting from
+/// the size the file asks for and shrinking until it fits. Nothing is ever
+/// clipped, wrapped or moved: a price with a digit missing is worse than a
+/// price set a point smaller.
+double fitTypeSize(
+  String text,
+  LabelDesignElement element,
+  double startSize, {
+  required double labelWidth,
+  required double labelHeight,
+}) {
+  final floor = startSize * kShrinkFloor < kMinTypeDots
+      ? kMinTypeDots
+      : startSize * kShrinkFloor;
+  var size = startSize;
+  for (var i = 0; i < 24; i++) {
+    final painter = _measure(text, element, size);
+    final fits = element.turned
+        // A turned line runs up the sticker from its y, so its length has to
+        // fit above that point and its thickness inside the sticker's width.
+        ? painter.width <= element.yCm * kDotsPerCm - 2 &&
+            painter.height <= labelWidth - 2
+        : painter.width <= labelWidth - 4 &&
+            element.yCm * kDotsPerCm + painter.height <= labelHeight - 2;
+    if (fits || size <= floor) {
+      return size < floor ? floor : size;
+    }
+    size = size * 0.94;
+    if (size < floor) size = floor;
+  }
+  return size;
+}
+
 void _paintText(Canvas canvas, String text, double x, double y, double size,
-    LabelDesignElement element, double labelWidth, Offset origin) {
+    LabelDesignElement element, double labelWidth, Offset origin,
+    {required double height}) {
+  size = fitTypeSize(text, element, size,
+      labelWidth: labelWidth, labelHeight: height);
   final painter = TextPainter(
     text: TextSpan(
       text: text,
