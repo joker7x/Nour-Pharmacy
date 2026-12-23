@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/arabic_counts.dart';
@@ -38,6 +39,19 @@ class _InvoiceSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                Navigator.of(context).pop();
+                context.push('/invoice-labels', extra: invoice);
+              },
+              icon: const Icon(Icons.print_outlined, size: 18),
+              label: const Text('لواصق الفاتورة',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+            ),
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
               Text('فاتورة رقم ${invoice.invoiceCode}',

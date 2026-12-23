@@ -8,7 +8,10 @@ import 'features/inventory/inventory_screen.dart';
 import 'features/inventory/item_edit_screen.dart';
 import 'features/inventory/item_history_screen.dart';
 import 'features/inventory/item_screen.dart';
+import 'features/more/fast_movers_screen.dart';
+import 'features/more/invoice_labels_screen.dart';
 import 'features/more/label_setup_screen.dart';
+import 'features/more/stock_count_screen.dart';
 import 'features/more/returns_screen.dart';
 import 'features/more/customer_history_screen.dart';
 import 'features/more/customers_screen.dart';
@@ -210,6 +213,31 @@ final appRouter = GoRouter(
       builder: (_, __) => BackScope(
         back: '/more',
         child: const ReturnsScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/invoice-labels',
+      builder: (_, state) {
+        final invoice = state.extra;
+        return BackScope(
+          back: '/purchases',
+          child: InvoiceLabelsScreen(
+              invoice: invoice is PurchaseInvoice ? invoice : null),
+        );
+      },
+    ),
+    GoRoute(
+      path: '/stock-count',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const StockCountScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/fast-movers',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const FastMoversScreen(),
       ),
     ),
     GoRoute(

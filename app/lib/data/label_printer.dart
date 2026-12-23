@@ -54,22 +54,31 @@ class LabelPrinter {
     required int copies,
     required String pharmacy,
     LabelTemplate? template,
+    /// A device the caller already resolved, so a batch of stickers opens the
+    /// cable once instead of once a line.
+    UsbDeviceInfo? on,
+    /// False for every sticker after the first in a batch: the printer is
+    /// already calibrated, and calibrating again feeds paper for nothing.
+    bool calibrate = true,
   }) async {
-    final devices = await attached();
-    if (devices.isEmpty) {
-      return const LabelPrintResult.failed(
-          'الطابعة مش متوصلة. اتأكد إن كابل USB راكب في الموبايل والطابعة مولعة، وبعدين جرّب تاني.');
+    var device = on;
+    if (device == null) {
+      final devices = await attached();
+      if (devices.isEmpty) {
+        return const LabelPrintResult.failed(
+            'الطابعة مش متوصلة. اتأكد إن كابل USB راكب في الموبايل والطابعة مولعة، وبعدين جرّب تاني.');
+      }
+      final settings = await store.appSettings();
+      final wanted = settings[_remembered];
+      final remembered =
+          devices.where((candidate) => candidate.key == wanted).toList();
+      if (remembered.isEmpty && devices.length > 1) {
+        return const LabelPrintResult.failed(
+            'فيه أكتر من طابعة متوصلة. سيب واحدة بس على الكابل وجرّب تاني.');
+      }
+      device = remembered.isNotEmpty ? remembered.first : devices.first;
     }
     final settings = await store.appSettings();
-    final wanted = settings[_remembered];
-    final remembered = devices
-        .where((device) => device.key == wanted)
-        .toList();
-    if (remembered.isEmpty && devices.length > 1) {
-      return const LabelPrintResult.failed(
-          'فيه أكتر من طابعة متوصلة. سيب واحدة بس على الكابل وجرّب تاني.');
-    }
-    final device = remembered.isNotEmpty ? remembered.first : devices.first;
 
     final chosen = (template ?? templateFor(settings)).copyWith(copies: copies);
     final labelShop = (settings['label.pharmacy'] ?? '').trim();
@@ -171,7 +180,7 @@ class LabelPrinter {
     // of its own, because a gap the app declares is a guess about paper it
     // cannot see — and a guess out by a millimetre is exactly what makes the
     // printer print one sticker and skip the next.
-    await _deliver(device, calibrateJob());
+    if (calibrate) await _deliver(device, calibrateJob());
     final last = await _deliver(device, job);
     final bytes = job.length;
     await PrintLog(store).add(PrintEntry(
