@@ -73,12 +73,12 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   LabelValues get _values => LabelValues(
         pharmacy: _shop,
         itemName: _item?.name ?? 'اسم الصنف',
-        price: _item == null ? '0.00 جم' : '${_item!.salesPrice.grouped} جم',
-        code: _item?.itemCode ?? '',
+        price: _item == null ? '135.00 جم' : '${_item!.salesPrice.grouped} جم',
+        code: _item?.itemCode ?? '6224000437435',
         barcode: _item == null || _item!.barcodes.isEmpty
-            ? ''
+            ? '6224000437435'
             : _item!.barcodes.first,
-        expiry: _item?.expiryDate ?? '',
+        expiry: _item?.expiryDate ?? '09/2029',
       );
 
   Future<void> _draw() async {
@@ -219,7 +219,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                           children: [
                             // The sticker takes the room that is left, so the
                             // page has no empty band above the print button.
-                            Expanded(child: _canvas(palette)),
+                            _canvas(palette),
                             const SizedBox(height: 8),
                             _pickedBar(palette),
                             const SizedBox(height: 8),
@@ -273,17 +273,17 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   Widget _canvas(Palette palette) {
     final design = _template.design;
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
       decoration: BoxDecoration(
         color: palette.surface,
         borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: palette.line),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Center(
+          Center(
             child: AspectRatio(
               aspectRatio: _template.widthMm /
                   (_template.heightMm <= 0 ? 1 : _template.heightMm),
@@ -305,10 +305,10 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                   },
                   child: Container(
                     decoration: BoxDecoration(
-                      color: palette.ink,
-                      borderRadius: BorderRadius.circular(Radii.field),
+                      color: Colors.white,
+                      border: Border.all(color: palette.line),
                     ),
-                    padding: const EdgeInsets.all(3),
+                    padding: const EdgeInsets.all(2),
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -328,11 +328,14 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
               }),
             ),
           ),
-          ),
           const SizedBox(height: 6),
           Text(_caption,
               textAlign: TextAlign.end,
               style: TextStyle(fontSize: 11.5, color: palette.muted)),
+          if (_item == null)
+            Text('ده شكل التصميم — والطباعة بتاخد الصنف اللي تختاره',
+                textAlign: TextAlign.end,
+                style: TextStyle(fontSize: 11.5, color: palette.muted)),
           for (final warning in _importWarnings)
             Text(warning,
                 textAlign: TextAlign.end,
@@ -582,7 +585,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   Widget _stepper(Palette palette, String title, String value,
           {VoidCallback? onMinus, VoidCallback? onPlus}) =>
       Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
             _round(palette, Icons.remove, onMinus),
@@ -629,7 +632,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
           borderRadius: BorderRadius.circular(Radii.card),
           onTap: _pickItem,
           child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(Radii.card),
               border: Border.all(
