@@ -228,12 +228,15 @@ class LabelTemplate {
       LabelField(kind: LabelFieldKind.itemName, fontSize: 16),
       LabelField(kind: LabelFieldKind.expiry, fontSize: 13),
       LabelField(kind: LabelFieldKind.price, fontSize: 20),
+      // His PharmaFly label, measured off the photo: the bars stand about
+      // 5 mm tall and the digits are printed under them. 40 dots of bar and
+      // 18 dots of white either side is what a 38 mm sticker can hold.
       LabelField(
           kind: LabelFieldKind.barcode,
-          height: 34,
+          height: 40,
           quietZone: 6,
           symbology: BarcodeSymbology.itf,
-          showText: false),
+          showText: true),
     ],
   );
 

@@ -96,6 +96,21 @@ class LabelPrinter {
     final choice = bar == null
         ? BarChoice(item.itemCode)
         : values.barChoice(bar, room: probe.barcodeWidth);
+    // An item with no barcode and no numeric code of its own has nothing to
+    // put in a bar: printing a bar out of letters makes a sticker that looks
+    // printed and scans as nothing, which is worse than saying so.
+    final numeric = RegExp(r'^[0-9]+$').hasMatch(values.code.trim());
+    if (values.barcode.trim().isEmpty && !numeric) {
+      const message = 'الصنف ده مفيهوش باركود ولا كود أرقام. '
+          'حطله باركود أو كود من شاشة الصنف، وبعدين اطبع الليبل.';
+      await PrintLog(store).add(PrintEntry(
+          at: DateTime.now(),
+          device: device.name,
+          kind: 'label',
+          ok: false,
+          message: message));
+      return const LabelPrintResult.failed(message);
+    }
     if (choice.value.isEmpty) {
       const message = 'الصنف ده مفيهوش كود يتطبع. صحّح كود الصنف أو باركوده الأول، '
           'وبعدين اطبع الليبل.';
