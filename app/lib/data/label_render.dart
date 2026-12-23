@@ -315,7 +315,7 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
   if (drawBars && choice.value.isNotEmpty) {
     _drawBars(canvas, choice.value, field, barLeft, barTop,
         (barLeft * 2 + barWide).round(), barHigh,
-        allowEan: choice.allowEan,
+        allowEan: true,
         maxModule: template.narrow,
         minModule: 1);
   }

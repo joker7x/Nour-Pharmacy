@@ -107,6 +107,10 @@ int code128Symbols(String value) {
 /// for: a real EAN-13 goes out as EAN-13, because 95 modules fit where a
 /// Code 128 of the same digits does not, and everything else stays Code 128.
 BarcodeSymbology symbologyFor(String value, BarcodeSymbology asked) {
+  // A real EAN-13 is an EAN-13 whatever the template asks for: squeezing
+  // thirteen digits into Interleaved 2 of 5 puts the bars at a dot a module,
+  // which most scanners will not read, and he would blame the app.
+  if (isEan13(value)) return BarcodeSymbology.ean13;
   if (asked == BarcodeSymbology.code39) return asked;
   // Interleaved 2 of 5 is what his own software prints: when it is asked for,
   // it is what goes on the paper, as long as the value is digits.
