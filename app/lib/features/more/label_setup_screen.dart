@@ -236,7 +236,8 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   Widget _facts(Palette palette) {
     final rows = <(IconData, String)>[
       (Icons.straighten, 'ليبل واحد 38 × 12.5 مم في كل طبعة، على طول عرض الرول'),
-      (Icons.qr_code_2, 'البار بيملأ العرض، وبيتقص لوحده لو الكود طويل'),
+      (Icons.qr_code_2,
+          'البار في نص الليبل بمسافة بيضا على جنبينه، وبيتقص لوحده لو الكود طويل'),
       (Icons.numbers,
           _barField.showText ? 'الأرقام تحت البار بتتطبع' : 'من غير أرقام تحت البار'),
       (Icons.playlist_add,

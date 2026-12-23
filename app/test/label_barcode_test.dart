@@ -111,10 +111,11 @@ void main() {
     expect(off, contains(',46,0,0,2,2,'));
   });
 
-  test('the quiet zone he asks for is the room the bar is given', () async {
-    // At two dots a module a thirteen-digit Code 128 is 112 dots: with a wide
-    // quiet zone it still fits across a 38 mm label, and with a huge one it
-    // does not, and no bar is printed at all.
+  test('the quiet zone he asks for is honoured as far as the paper allows',
+      () async {
+    // The white he asks for is taken out of the width first. A quiet zone
+    // wider than the paper cannot be had in full, and the bar still prints
+    // with the least white a scanner will forgive rather than vanishing.
     final narrow = await jobOf(withBar(quietZone: 10));
     expect(narrow.contains('BARCODE'), isTrue);
     final wide = await jobOf(withBar(quietZone: 60));

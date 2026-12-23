@@ -111,6 +111,12 @@ BarcodeSymbology symbologyFor(String value, BarcodeSymbology asked) {
   // thirteen digits into Interleaved 2 of 5 puts the bars at a dot a module,
   // which most scanners will not read, and he would blame the app.
   if (isEan13(value)) return BarcodeSymbology.ean13;
+  // Thirteen digits that fail the check digit are still the item's number:
+  // Code 128 carries them exactly, where Interleaved 2 of 5 would have to
+  // invent a leading zero and print a number that is not the item's.
+  if (value.length == 13 && value.codeUnits.every((c) => c >= 48 && c <= 57)) {
+    return BarcodeSymbology.code128;
+  }
   if (asked == BarcodeSymbology.code39) return asked;
   // Interleaved 2 of 5 is what his own software prints: when it is asked for,
   // it is what goes on the paper, as long as the value is digits.
@@ -163,9 +169,13 @@ BarcodeFit? fitBarcode(
               : BarcodeSymbology.code128));
   if (!symbologyAccepts(symbology, value)) return null;
   final modules = modulesFor(value, symbology);
-  final needed = modules + quiet * 2;
-  if (needed <= 0 || room <= 0) return null;
-  final module = room ~/ needed;
+  if (modules <= 0 || room <= 0) return null;
+  // The white either side is what a scanner needs, so it comes out of the
+  // width first: the widest module that still leaves the full quiet zone
+  // wins, and a code that cannot have it gets no bar rather than a bar with
+  // no white beside it.
+  final white = quiet < 7 ? 7 : quiet;
+  final module = room ~/ (modules + white * 2);
   if (module < minModule) return null;
   return BarcodeFit(
     value: value,

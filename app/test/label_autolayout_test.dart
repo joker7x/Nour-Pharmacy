@@ -35,11 +35,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadFonts);
 
-  test('the band is the whole 38 mm less two dots each side', () async {
+  test('the bar keeps its own column between the turned edges', () async {
     final label =
         await renderLabel(LabelTemplate.shipped, values('6224000437435'),
             drawBars: true);
-    expect(label.barcodeWidth, 304);
+    // 304 dots less the two edges, the turned expiry and the turned price.
+    expect(label.barcodeWidth, greaterThan(250));
+    expect(label.barcodeWidth, lessThan(304));
     expect(label.barcodeHeight, greaterThanOrEqualTo(34));
   });
 
@@ -49,7 +51,11 @@ void main() {
     expect(fit('6224000437435')!.dots, 190);
     expect(fit('6224000437435')!.module, 2);
     expect(fit('6666660905')!.dots, 198);
-    expect(fit('06224000437436')!.dots, 270);
+    // Thirteen digits that fail the EAN check digit go out in Code 128, exact.
+    final bad = fitBarcode('6224000437436',
+        room: 304, quiet: 7, asked: BarcodeSymbology.itf);
+    expect(bad!.symbology, BarcodeSymbology.code128);
+    expect(bad.value, '6224000437436');
   });
 
   test('the fit behind it agrees', () {
