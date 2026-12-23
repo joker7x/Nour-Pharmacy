@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_app/data/label_bitmap.dart';
 import 'package:pharmacy_app/data/label_design.dart';
 import 'package:pharmacy_app/data/label_design_render.dart';
+import 'package:pharmacy_app/data/label_render.dart';
 import 'package:pharmacy_app/data/label_template.dart';
 
 /// His own design, exactly as his program writes it: five elements, no PHO,
@@ -203,6 +204,57 @@ void main() {
     expect(bottom, lessThan(99));
     expect(left, greaterThan(0));
     expect(right, lessThan(303));
+  });
+
+  test('the preview and the printer are the same bytes', () async {
+    // The screen draws through renderPage, the job draws through renderLabel.
+    // With one sticker to a page they must be the same rows, bit for bit, or
+    // he tunes five numbers against a picture that is not what comes out.
+    final design = LabelDesign.parse(hisFile)!;
+    final template = LabelTemplate(
+      name: design.name,
+      widthMm: design.widthMm,
+      heightMm: design.heightMm,
+      gapMm: 2,
+      perPage: 1,
+      autoFit: false,
+      design: design,
+      fields: design.asFields(),
+    );
+    final printed = await renderLabel(template, avetrix, drawBars: true);
+    final previewed =
+        await renderPage(template, const [avetrix], drawBars: true);
+    expect(previewed.width, printed.width);
+    expect(previewed.height, printed.height);
+    expect(previewed.rows, printed.rows);
+  });
+
+  test('his file prints no digits under the bar', () async {
+    final design = LabelDesign.parse(hisFile)!;
+    final label = await renderDesignLabel(design, avetrix);
+    // The bar sits between rows 28 and 61. His file has no text element for
+    // the code, so the rows under the bar, where the app's own sticker prints
+    // the digits, are empty.
+    // Below the pharmacy's name and above the item's name: only the bar.
+    var top = -1, bottom = -1;
+    for (var y = 26; y <= 79; y++) {
+      for (var x = 40; x <= 240; x++) {
+        final on =
+            (label.rows[y * label.rowBytes + (x >> 3)] & (0x80 >> (x & 7))) != 0;
+        if (!on) continue;
+        if (top < 0) top = y;
+        bottom = y;
+      }
+    }
+    expect(top, 28);
+    expect(bottom, 61);
+    for (var y = 62; y <= 79; y++) {
+      for (var x = 40; x <= 240; x++) {
+        final on =
+            (label.rows[y * label.rowBytes + (x >> 3)] & (0x80 >> (x & 7))) != 0;
+        expect(on, isFalse, reason: 'ink at row $y column $x under the bar');
+      }
+    }
   });
 
   test('the design survives the settings table', () {
