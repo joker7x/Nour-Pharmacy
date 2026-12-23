@@ -138,6 +138,19 @@ class LabelDesignElement {
         showText: false,
       );
 
+  LabelDesignElement copyWith({double? xCm, double? yCm, double? sizePt}) =>
+      LabelDesignElement(
+        type: type,
+        xCm: xCm ?? this.xCm,
+        yCm: yCm ?? this.yCm,
+        align: align,
+        font: font,
+        sizePt: sizePt ?? this.sizePt,
+        bold: bold,
+        angle: angle,
+        sample: sample,
+      );
+
   Map<String, dynamic> toJson() => {
         'type': type,
         'x': xCm,
@@ -240,6 +253,22 @@ class LabelDesign {
       topMarginCm + row * (heightCm + vGapCm),
     );
   }
+
+  LabelDesign copyWith({List<LabelDesignElement>? elements}) => LabelDesign(
+        name: name,
+        widthCm: widthCm,
+        heightCm: heightCm,
+        topMarginCm: topMarginCm,
+        leftMarginCm: leftMarginCm,
+        hGapCm: hGapCm,
+        vGapCm: vGapCm,
+        columns: columns,
+        rows: rows,
+        pageWidthCm: pageWidthCm,
+        pageHeightCm: pageHeightCm,
+        elements: elements ?? this.elements,
+        unknownTypes: unknownTypes,
+      );
 
   Map<String, dynamic> toJson() => {
         'name': name,

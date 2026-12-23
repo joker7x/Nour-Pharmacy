@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharma_core/pharma_core.dart';
+import 'package:pharmacy_app/data/label_design.dart';
 import 'package:pharmacy_app/data/label_template.dart';
 import 'package:pharmacy_app/data/providers.dart';
 import 'package:pharmacy_app/features/more/label_setup_screen.dart';
@@ -14,6 +15,14 @@ import 'package:pharmacy_app/theme/tokens.dart';
 
 /// The one screen that changes the sticker for every item, at 392 × 850 with
 /// the real fonts, showing the bitmap the printer would get.
+const String hisDesign =
+    'x:=:3.8:=:1.25:=:0.01:=:0.15:=:0:=:0:=:1:=:2:=:4.1:=:2.8:=:1\r\n'
+    '3:=:3.2:=:0.99:=:0:=:Arial Narrow:=:10:=:True:=:91:=:10\r\n'
+    '5:=:0.4:=:0.9:=:0:=:Arial Narrow:=:6:=:True:=:90:=:11-09\r\n'
+    '2:=:0:=:0.04:=:1:=:MS PGothic:=:8:=:True:=:0:=:zain pharmacy\r\n'
+    '1:=:0.5:=:0.355:=:1:=:I2of5PF2:=:12:=:False:=:0:=:6666660905\r\n'
+    '0:=:0:=:1:=:1:=:Arabic Transparent:=:5.8:=:True:=:0:=:LORATIN 10MG 20T\r\n';
+
 const double kWidth = 392;
 const double kHeight = 850;
 
@@ -71,12 +80,28 @@ void main() {
     }
   }
 
-  testWidgets('the sticker screen: four numbers and one save', (tester) async {
+  testWidgets('one page: the sticker under the finger, the paper, a real item',
+      (tester) async {
     tester.view.physicalSize = const Size(kWidth * 2, kHeight * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final shop = MemoryPharmacyStore();
     await shop.setAppSetting('shop_name', 'صيدلية النور');
+    // His own design, already imported: five elements with their own numbers.
+    final design = LabelDesign.parse(hisDesign)!;
+    final template = LabelTemplate(
+      name: design.name,
+      widthMm: design.widthMm,
+      heightMm: design.heightMm,
+      gapMm: 2,
+      perPage: 1,
+      autoFit: false,
+      design: design,
+      fields: design.asFields(),
+    );
+    await shop.setAppSetting(
+        'label.templates', LabelTemplate.encodeAll([template]));
+    await shop.setAppSetting('label.default', template.name);
     final container = ProviderContainer(
       overrides: [storeProvider.overrideWithValue(shop)],
     );
@@ -85,27 +110,41 @@ void main() {
     await settle(tester);
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    // Five numbers, the paper and the printer: nothing else on the page.
+    expect(find.text('إعدادات الطباعة'), findsOneWidget);
     expect(find.text('عرض الليبل'), findsOneWidget);
     expect(find.text('طول الليبل'), findsOneWidget);
     expect(find.text('الفراغ بين الليبلين'), findsOneWidget);
     expect(find.text('السواد'), findsOneWidget);
     expect(find.text('السرعة'), findsOneWidget);
-    // Two taps: a sticker out of the printer, and his own design file in.
-    expect(find.text('اطبع ليبل تجربة'), findsOneWidget);
-    expect(find.text('استيراد قالب'), findsOneWidget);
+    // Nothing prints a sample any more: the button waits for a real item.
+    expect(find.text('اختار صنف واطبع'), findsOneWidget);
+
+    // Pick the price on the sticker: it sits in the right-hand column.
+    final canvas = find.byType(AspectRatio).first;
+    final box = tester.getRect(canvas);
+    await tester.tapAt(
+        Offset(box.left + box.width * 0.88, box.top + box.height * 0.5));
+    await settle(tester);
+    expect(find.text('السعر'), findsOneWidget);
+    expect(find.text('10.0 pt'), findsOneWidget);
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('screens/label_setup.png'));
 
-    // There is no save button: changing a number writes the template every
-    // print reads.
-    await tester.tap(find.byIcon(Icons.add).first);
+    // Moving it writes the element's own numbers.
+    final before = LabelTemplate.decodeAll(
+            (await shop.appSettings())['label.templates'] ?? '')
+        .first
+        .design!
+        .elementOf(LabelFieldKind.price)!;
+    await tester.dragFrom(
+        Offset(box.left + box.width * 0.88, box.top + box.height * 0.5),
+        const Offset(0, 24));
     await settle(tester);
-    final settings = await shop.appSettings();
-    final saved = LabelTemplate.decodeAll(settings['label.templates'] ?? '');
-    expect(saved, hasLength(1));
-    expect(saved.first.heightMm, 12.5);
-    expect(saved.first.perPage, 1);
-    expect(settings['label.default'], saved.first.name);
+    final after = LabelTemplate.decodeAll(
+            (await shop.appSettings())['label.templates'] ?? '')
+        .first
+        .design!
+        .elementOf(LabelFieldKind.price)!;
+    expect(after.yCm, isNot(before.yCm));
   });
 }
