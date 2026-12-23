@@ -127,16 +127,20 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   /// on the desktop, opened on the phone, and printed exactly as it is drawn.
   /// No questions and no wizard — whatever the file says is what prints.
   Future<void> _importDesign() async {
-    const group = XTypeGroup(
-        label: 'قالب ليبل فارما فلاي', extensions: ['fld', 'FLD', 'txt']);
-    final file = await openFile(acceptedTypeGroups: [group]);
+    // No type filter at all. Android filters by MIME type, and a `.fld` file
+    // has none registered, so asking for that extension makes the system grey
+    // the file out or hide it: the picker opens and his own design is not
+    // there to tap. Any file is allowed in, and what it is gets decided after
+    // it is read.
+    final file = await openFile();
     if (file == null) return;
     final bytes = await file.readAsBytes();
     final design = LabelDesign.fromBytes(bytes, fileName: file.name);
     if (!mounted) return;
     if (design == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('الملف ده مش قالب ليبل من فارما فلاي')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('الملف «${file.name}» مش قالب ليبل من فارما فلاي — '
+              'القالب بيبدأ بسطر فيه أرقام بينها :=:')));
       return;
     }
     final template = LabelTemplate(
