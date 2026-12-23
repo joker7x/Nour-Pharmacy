@@ -12,7 +12,6 @@ import 'package:pharmacy_app/features/inventory/inventory_screen.dart';
 import 'package:pharmacy_app/features/inventory/item_edit_screen.dart';
 import 'package:pharmacy_app/features/inventory/item_screen.dart';
 import 'package:pharmacy_app/features/invoices/invoices_screen.dart';
-import 'package:pharmacy_app/features/more/barcode_screen.dart';
 import 'package:pharmacy_app/features/more/customers_screen.dart';
 import 'package:pharmacy_app/features/more/dead_screen.dart';
 import 'package:pharmacy_app/features/more/expiry_screen.dart';
@@ -439,9 +438,6 @@ void main() {
         (container) => seedHistory(container));
   });
 
-  testWidgets('barcode label', (tester) async {
-    await shoot(tester, 'barcode', (_) => const BarcodeScreen(), null);
-  });
 }
 
 

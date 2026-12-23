@@ -8,11 +8,8 @@ import 'features/inventory/inventory_screen.dart';
 import 'features/inventory/item_edit_screen.dart';
 import 'features/inventory/item_history_screen.dart';
 import 'features/inventory/item_screen.dart';
-import 'features/more/barcode_screen.dart';
 import 'features/more/label_setup_screen.dart';
-import 'features/more/receipt_barcode_screen.dart';
 import 'features/more/returns_screen.dart';
-import 'features/more/printer_screen.dart';
 import 'features/more/customer_history_screen.dart';
 import 'features/more/customers_screen.dart';
 import 'features/more/dead_screen.dart';
@@ -198,13 +195,6 @@ final appRouter = GoRouter(
       ),
     ),
     GoRoute(
-      path: '/printer',
-      builder: (_, __) => BackScope(
-        back: '/more',
-        child: const PrinterScreen(),
-      ),
-    ),
-    GoRoute(
       path: '/customer',
       builder: (_, state) {
         final customer = state.extra;
@@ -223,24 +213,10 @@ final appRouter = GoRouter(
       ),
     ),
     GoRoute(
-      path: '/receipt-barcode',
-      builder: (_, __) => BackScope(
-        back: '/settings',
-        child: const ReceiptBarcodeScreen(),
-      ),
-    ),
-    GoRoute(
       path: '/label',
       builder: (_, __) => BackScope(
-        back: '/printer',
-        child: const LabelSetupScreen(),
-      ),
-    ),
-    GoRoute(
-      path: '/barcode',
-      builder: (_, __) => BackScope(
         back: '/more',
-        child: const BarcodeScreen(),
+        child: const LabelSetupScreen(),
       ),
     ),
   ],

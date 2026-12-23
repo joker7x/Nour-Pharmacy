@@ -7,11 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
+import '../../data/doc_barcode.dart';
 import '../../data/label_design.dart';
 import '../../data/label_png.dart';
+import '../../data/arabic_counts.dart';
 import '../../data/label_printer.dart';
 import '../../data/label_render.dart';
 import '../../data/label_template.dart';
+import '../../data/print_log.dart';
+import '../../data/printer_usb.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/swipe_back.dart';
@@ -37,10 +41,17 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   Item? _item;
   int _picked = -1;
   List<String> _importWarnings = const [];
+  List<UsbDeviceInfo> _devices = const [];
+  List<PrintEntry> _log = const [];
+  int _rotation = 0;
+  bool _sending = false;
+  String? _outcome;
   final TextEditingController _shopName = TextEditingController();
   /// A date he types here goes on this sticker only: it never overwrites the
   /// item's own expiry, which the purchases set.
   final TextEditingController _expiry = TextEditingController();
+  final TextEditingController _docCustom = TextEditingController();
+  DocBarcode _doc = const DocBarcode();
 
   @override
   void initState() {
@@ -52,6 +63,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   void dispose() {
     _shopName.dispose();
     _expiry.dispose();
+    _docCustom.dispose();
     super.dispose();
   }
 
@@ -73,6 +85,22 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
       _loading = false;
     });
     await _draw();
+    await _loadPrinter();
+  }
+
+  /// The printer as the phone sees it, and the last few things it printed.
+  Future<void> _loadPrinter() async {
+    final store = ref.read(storeProvider);
+    final devices = await const LabelPrinter().attached();
+    final log = await PrintLog(store).read();
+    final settings = await store.appSettings();
+    if (!mounted) return;
+    setState(() {
+      _devices = devices;
+      _log = log.take(5).toList();
+      _rotation = int.tryParse(settings['printer.rotation'] ?? '') ?? 0;
+      _doc = DocBarcode.decode(settings['barcode.receipt']);
+    });
   }
 
   LabelValues get _values => LabelValues(
@@ -302,24 +330,40 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
-                    : Padding(
+                    : SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // The sticker takes the room that is left, so the
-                            // page has no empty band above the print button.
+                            // One page: the sticker, the paper it comes out
+                            // on, the item, then the printer and its log.
+                            // Each part is headed and the page scrolls, so
+                            // nothing is pushed off the bottom unseen.
+                            _heading(palette, 'الليبل'),
+                            const SizedBox(height: 6),
                             _canvas(palette),
                             const SizedBox(height: 8),
                             _pickedBar(palette),
-                            const SizedBox(height: 8),
+                            _rule(palette),
+                            _heading(palette, 'الورق'),
+                            const SizedBox(height: 6),
                             _paper(palette),
-                            const SizedBox(height: 8),
+                            _rule(palette),
+                            _heading(palette, 'الصنف'),
+                            const SizedBox(height: 6),
                             _itemCard(palette),
                             if (_item != null) ...[
                               const SizedBox(height: 8),
                               _expiryField(palette),
                             ],
+                            _rule(palette),
+                            _heading(palette, 'الطابعة'),
+                            const SizedBox(height: 6),
+                            _printerCard(palette),
+                            _rule(palette),
+                            _heading(palette, 'باركود الفاتورة'),
+                            const SizedBox(height: 6),
+                            _receiptBarcodeCard(palette),
                           ],
                         ),
                       ),
@@ -682,6 +726,394 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     final design = _template.design;
     return design == null ? '$size، $gap' : '${design.name} — $size، $gap';
   }
+
+  /// The bar the phone draws on the receipt. It is the same bar as the label's,
+  /// so its choices live on the same page: what it carries, which symbology,
+  /// how tall, how much white beside it, whether the code is written under it,
+  /// and whether it is there at all.
+  Widget _receiptBarcodeCard(Palette palette) {
+    final sample = docBarcodeValue(_doc,
+        number: '49250',
+        total: '87.50',
+        name: 'أحمد علي',
+        custom: _docCustom.text);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(color: palette.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _switchRow(palette, 'البار على الفاتورة', _doc.on,
+              (on) => _saveDoc(_doc.copyWith(on: on))),
+          _chipRow(palette, 'البار بيشيل إيه', [
+            for (final encode in DocBarcodeEncode.values)
+              (
+                switch (encode) {
+                  DocBarcodeEncode.number => 'رقم الفاتورة',
+                  DocBarcodeEncode.name => 'اسم العميل',
+                  DocBarcodeEncode.total => 'الإجمالي',
+                  DocBarcodeEncode.custom => 'من عندك',
+                },
+                _doc.encode == encode,
+                () => _saveDoc(_doc.copyWith(encode: encode)),
+              ),
+          ]),
+          if (_doc.encode == DocBarcodeEncode.custom)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: TextField(
+                controller: _docCustom,
+                textAlign: TextAlign.end,
+                style: TextStyle(fontSize: 13, color: palette.ink),
+                onChanged: (value) {
+                  _docCustom.text = value;
+                  _saveDoc(_doc.copyWith());
+                },
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'اللي عايز البار يشيله',
+                  hintStyle: TextStyle(fontSize: 12, color: palette.muted),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(Radii.field),
+                    borderSide: BorderSide(color: palette.line),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(Radii.field),
+                    borderSide: BorderSide(color: palette.line),
+                  ),
+                ),
+              ),
+            ),
+          _chipRow(palette, 'نوع البار', [
+            (
+              'CODE128',
+              _doc.symbology == BarcodeSymbology.code128,
+              () => _saveDoc(_doc.copyWith(symbology: BarcodeSymbology.code128)),
+            ),
+            (
+              'EAN13',
+              _doc.symbology == BarcodeSymbology.ean13,
+              () => _saveDoc(_doc.copyWith(symbology: BarcodeSymbology.ean13)),
+            ),
+            (
+              'CODE39',
+              _doc.symbology == BarcodeSymbology.code39,
+              () => _saveDoc(_doc.copyWith(symbology: BarcodeSymbology.code39)),
+            ),
+          ]),
+          _stepper(palette, 'طول البار', '${_doc.heightMm.round()} مم',
+              onMinus: _doc.heightMm > 6
+                  ? () => _saveDoc(_doc.copyWith(heightMm: _doc.heightMm - 2))
+                  : null,
+              onPlus: _doc.heightMm < 40
+                  ? () => _saveDoc(_doc.copyWith(heightMm: _doc.heightMm + 2))
+                  : null),
+          _stepper(
+              palette, 'المسافة البيضا حواليه', '${_doc.quietZoneMm.round()} مم',
+              onMinus: _doc.quietZoneMm > 1
+                  ? () => _saveDoc(
+                      _doc.copyWith(quietZoneMm: _doc.quietZoneMm - 1))
+                  : null,
+              onPlus: _doc.quietZoneMm < 10
+                  ? () => _saveDoc(
+                      _doc.copyWith(quietZoneMm: _doc.quietZoneMm + 1))
+                  : null),
+          _switchRow(palette, 'الكود مكتوب تحت البار', _doc.showText,
+              (on) => _saveDoc(_doc.copyWith(showText: on))),
+          if (docBarcodeType(_doc.symbology, sample) == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'القيمة اللي البار بيشيلها مش مقروءة في النوع ده، فمش هيتطبع. '
+                'غيّر النوع أو اللي البار بيشيله.',
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                    fontSize: 11.5, color: palette.onHot, height: 1.4),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _saveDoc(DocBarcode next) async {
+    setState(() => _doc = next);
+    await ref
+        .read(storeProvider)
+        .setAppSetting('barcode.receipt', next.encodeAsString());
+  }
+
+  Widget _switchRow(
+          Palette palette, String label, bool value, ValueChanged<bool> on) =>
+      Row(
+        children: [
+          Transform.scale(
+            scale: 0.8,
+            child: Switch(value: value, onChanged: on),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(label,
+                textAlign: TextAlign.end,
+                style: TextStyle(fontSize: 12.5, color: palette.ink)),
+          ),
+        ],
+      );
+
+  Widget _chipRow(
+          Palette palette, String title, List<(String, bool, VoidCallback)> chips) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title,
+                textAlign: TextAlign.end,
+                style: TextStyle(fontSize: 11.5, color: palette.muted)),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final chip in chips)
+                  InkWell(
+                    onTap: chip.$3,
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: chip.$2 ? palette.tint : palette.surface,
+                        borderRadius: BorderRadius.circular(Radii.pill),
+                        border: Border.all(
+                            color: chip.$2 ? palette.accent : palette.line),
+                      ),
+                      child: Text(chip.$1,
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight:
+                                  chip.$2 ? FontWeight.w700 : FontWeight.w500,
+                              color: chip.$2 ? palette.accent : palette.ink)),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+
+  Widget _heading(Palette palette, String text) => Text(
+        text,
+        textAlign: TextAlign.end,
+        style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: palette.muted),
+      );
+
+  Widget _rule(Palette palette) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Container(height: 1, color: palette.line),
+      );
+
+  UsbDeviceInfo? get _printerDevice =>
+      _devices.where((device) => device.canPrint).firstOrNull;
+
+  /// The printer on the end of the cable, which way the label comes out, one
+  /// test sticker, and what the last few jobs did.
+  Widget _printerCard(Palette palette) {
+    final device = _printerDevice;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(color: palette.line),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Icon(Icons.print_outlined, size: 20, color: palette.muted),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  device == null
+                      ? (_devices.isEmpty
+                          ? 'مفيش طابعة على السلك'
+                          : 'جهاز متوصل بس مش طابعة')
+                      : device.name,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: palette.ink),
+                ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: _loadPrinter,
+                borderRadius: BorderRadius.circular(Radii.pill),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: palette.app,
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                  ),
+                  child: Text('تحديث',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Text('اتجاه الليبل',
+                  style: TextStyle(fontSize: 13, color: palette.ink)),
+              const SizedBox(width: 10),
+              for (final turn in const [0, 90, 180, 270])
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: InkWell(
+                    onTap: () async {
+                      await ref
+                          .read(storeProvider)
+                          .setAppSetting('printer.rotation', '$turn');
+                      if (!mounted) return;
+                      setState(() => _rotation = turn);
+                    },
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _rotation == turn
+                            ? palette.tint
+                            : palette.surface,
+                        borderRadius: BorderRadius.circular(Radii.pill),
+                        border: Border.all(color: palette.line),
+                      ),
+                      child: Text('$turn°',
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: _rotation == turn
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: palette.ink)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: device == null || _sending ? null : _printTest,
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: palette.line),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(Radii.field)),
+              ),
+              child: Text(_sending ? 'بيبعت…' : 'اطبع ليبل تجربة',
+                  style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: palette.ink)),
+            ),
+          ),
+          if (_outcome != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: _outcome!.startsWith('اتبعت') ? palette.tint : palette.hot,
+                borderRadius: BorderRadius.circular(Radii.field),
+              ),
+              child: Text(_outcome!,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _outcome!.startsWith('اتبعت')
+                          ? palette.ink
+                          : palette.onHot)),
+            ),
+          ],
+          const SizedBox(height: 4),
+          for (final entry in _log)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  Text(_clock(entry.at),
+                      style: TextStyle(fontSize: 11.5, color: palette.muted)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      entry.ok
+                          ? '${entry.kind == 'test' ? 'ليبل تجربة' : 'ليبل'} · ${entry.device}'
+                          : 'فشل · ${entry.message.isEmpty ? 'مفيش رد' : entry.message}',
+                      textAlign: TextAlign.end,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: entry.ok ? palette.ink : palette.hot,
+                          fontWeight:
+                              entry.ok ? FontWeight.w500 : FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (_log.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text('لسه ما طبعش حاجة من التطبيق.',
+                  style: TextStyle(fontSize: 12, color: palette.muted)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _printTest() async {
+    setState(() {
+      _sending = true;
+      _outcome = null;
+    });
+    final settings = await ref.read(storeProvider).appSettings();
+    final shop = (settings['shop_name'] ?? '').trim();
+    final result = await const LabelPrinter().printTestLabel(
+      store: ref.read(storeProvider),
+      pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
+    );
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _outcome = result.ok
+          ? 'اتبعت للطابعة: ${groupDigits(result.bytes)} بايت'
+          : 'مقدرتش أطبع: ${result.message ?? 'مفيش رد'}';
+    });
+    await _loadPrinter();
+  }
+
+  static String _clock(DateTime at) =>
+      '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 
   static String _mm(double value) {
     final text = value.toStringAsFixed(1);

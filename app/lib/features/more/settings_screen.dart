@@ -39,7 +39,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   int _lowStock = 10;
   int _discount = 0;
   int _paperWidth = 80;
-  String _printer = '';
   bool _loaded = false;
 
   @override
@@ -60,7 +59,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _lowStock = int.tryParse(values['stock.low_default'] ?? '') ?? 10;
       _discount = int.tryParse(values['sale.default_discount'] ?? '') ?? 0;
       _paperWidth = int.tryParse(values['paper.width'] ?? '') ?? 80;
-      _printer = values['printer.device'] ?? '';
       _loaded = true;
     });
   }
@@ -207,12 +205,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           _section(palette, 'الطباعة'),
           ListRow(
-            title: 'الطابعة',
-            subtitle: 'اللي على الكابل دلوقتي · بيتحفظ أول ما تطبع',
-            value: _printer.isEmpty ? 'لسه ما اتطبعتش' : 'متوصلة',
-            onTap: () => context.push('/printer'),
-          ),
-          ListRow(
             title: 'عرض ورق الفاتورة',
             subtitle: 'عرض رول الكاشير · الطباعة على 80 مم',
             value: '$_paperWidth مم',
@@ -227,14 +219,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 : null,
           ),
           ListRow(
-            title: 'باركود الفاتورة',
-            subtitle: 'اللي بيتطبع على الفاتورة · النوع والمقاس والكود',
-            value: '',
-            onTap: () => context.push('/receipt-barcode'),
-          ),
-          ListRow(
-            title: 'مقاس الملصق',
-            subtitle: 'من تصميم الليبل · اضغط لتعديله هناك',
+            title: 'إعدادات الطباعة',
+            subtitle: 'الليبل والورق والصنف والطابعة · كله في صفحة واحدة',
             value: _labelSize,
             onTap: () => context.push('/label'),
           ),
