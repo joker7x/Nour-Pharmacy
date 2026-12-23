@@ -223,17 +223,40 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     return '$body$check';
   }
 
+  /// A code is only saved when the item has none at all, only on his tap, and
+  /// only after the shop's own catalog has been asked whether that number is
+  /// free. A leading 2 puts a code in the range reserved for in-shop use; it
+  /// does not make it unique, so the number is checked, and checked again
+  /// with a different one, until it is free.
   Future<void> _makeCode() async {
     final item = _item;
-    if (item == null) return;
-    final code = internalCode(item.id);
-    await ref.read(storeProvider).upsertItem(item.copyWith(itemCode: code));
+    if (item == null || _itemHasCode) return;
+    final store = ref.read(storeProvider);
+    String? free;
+    for (var salt = 0; salt < 40; salt++) {
+      final candidate = internalCode(item.id + salt * 100003);
+      final taken = await store.itemByCode(candidate);
+      final onThisItem = item.barcodes.any((b) => b.trim() == candidate);
+      if (taken == null && !onThisItem) {
+        free = candidate;
+        break;
+      }
+    }
+    if (free == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('مقدرتش ألاقي كود فاضي للصنف ده — جرّب تاني')));
+      return;
+    }
+    // Only the code changes; every other field of the item is carried over
+    // exactly as it was.
+    await store.upsertItem(item.copyWith(itemCode: free));
     if (!mounted) return;
-    setState(() => _item = item.copyWith(itemCode: code));
+    setState(() => _item = item.copyWith(itemCode: free));
     await _draw();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('اتعمل كود للصنف: $code — واتحفظ في الصنف')),
+      SnackBar(content: Text('اتعمل كود للصنف: $free — واتحفظ في الصنف')),
     );
   }
 
@@ -590,12 +613,18 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                     ? () => _change(
                         _template.copyWith(heightMm: _template.heightMm + 0.5))
                     : null),
-            _stepper(palette, 'الفراغ بين الليبلين', '${_template.gapMm} مم',
+            // Zero means the printer measures the roll itself. The moment he
+            // touches the buttons it becomes a number he set, and the job
+            // declares the whole pitch as one length instead.
+            _stepper(palette, 'الفراغ بين الليبلين',
+                _template.gapMm == 0 ? 'تلقائي' : '${_template.gapMm} مم',
                 onMinus: _template.gapMm > 0
-                    ? () => _change(_template.copyWith(gapMm: _template.gapMm - 1))
+                    ? () => _change(_template.copyWith(
+                        gapMm: _template.gapMm <= 1 ? 0 : _template.gapMm - 1))
                     : null,
                 onPlus: _template.gapMm < 10
-                    ? () => _change(_template.copyWith(gapMm: _template.gapMm + 1))
+                    ? () => _change(_template.copyWith(
+                        gapMm: _template.gapMm == 0 ? 2 : _template.gapMm + 1))
                     : null),
             _stepper(palette, 'السواد', '${_template.density}',
                 onMinus: _template.density > 0
@@ -647,8 +676,9 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   String get _caption {
     final size = 'ليبل ${_mm(_template.widthMm.toDouble())} × '
         '${_mm(_template.heightMm)}';
-    final gap =
-        _template.gapMm == 0 ? 'من غير فراغ' : 'الفراغ ${_template.gapMm} مم';
+    final gap = _template.gapMm == 0
+        ? 'الفراغ تلقائي من الطابعة'
+        : 'الفراغ ${_template.gapMm} مم';
     final design = _template.design;
     return design == null ? '$size، $gap' : '${design.name} — $size، $gap';
   }

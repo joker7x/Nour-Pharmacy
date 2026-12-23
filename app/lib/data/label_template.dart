@@ -230,9 +230,9 @@ class LabelTemplate {
     name: 'ليبل صنف',
     widthMm: 38,
     heightMm: 12.5,
-    // His roll has white between the stickers: without it the printer feeds
-    // 12.5 mm a copy on a 14.5 mm pitch and the print walks down the roll.
-    gapMm: 2,
+    // Zero: the printer measures the gap on his roll itself. A number here is
+    // the fallback he sets by hand.
+    gapMm: 0,
     perPage: 1,
     narrow: 4,
     fields: [

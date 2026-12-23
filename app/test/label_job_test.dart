@@ -66,7 +66,9 @@ void main() {
         label: label, code: 'I1', template: const LabelTemplate(name: 't'));
     final ascii = latin1.decode(job.where((b) => b < 128).toList());
 
-    expect(ascii, contains('SIZE 38 mm, 25 mm\r\n'));
+    // A gap he set by hand makes the job one pitch long: the 25 mm label plus
+    // his 2 mm, with no GAP line.
+    expect(ascii, contains('SIZE 38 mm, 27 mm\r\n'));
     // No GAP line at all: the printer indexes by the gap it measured for
     // itself, because a gap the app declares is a guess about paper it cannot
     // see, and a guess out by a millimetre makes it skip a sticker.
@@ -81,7 +83,7 @@ void main() {
     expect(bar, isNotNull);
     expect(ascii, contains('PRINT 1,1\r\n'));
 
-    final head = utf8.encode('SIZE 38 mm, 25 mm\r\n'
+    final head = utf8.encode('SIZE 38 mm, 27 mm\r\n'
         'DENSITY 8\r\nSPEED 4\r\n'
         'DIRECTION 0\r\nCLS\r\nBITMAP 0,0,38,200,0,');
     expect(job.sublist(0, head.length), head);

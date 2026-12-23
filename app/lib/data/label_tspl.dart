@@ -36,7 +36,13 @@ String _sizeLine(LabelTemplate template, LabelBitmap label) {
   // the printer a page size makes every copy drift a little further down the
   // roll until the print walks onto the sticker beneath.
   final wide = template.widthMm;
-  final high = template.heightMm;
+  // A gap he set himself means the job declares the whole pitch as one
+  // length: the sticker plus the gap, with no GAP line. That is the fallback
+  // for a printer whose own calibration is not what it honours. Zero means
+  // automatic — the printer measured the roll itself and the job is one
+  // sticker long.
+  final high = template.heightMm +
+      (template.gapMm > 0 ? template.gapMm.toDouble() : 0);
   final whole = wide == wide.roundToDouble() && high == high.roundToDouble();
   if (whole) return 'SIZE ${wide.round()} mm, ${high.round()} mm';
   return 'SIZE ${(wide * 8).round()} dot, ${(high * 8).round()} dot';
