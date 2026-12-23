@@ -95,7 +95,7 @@ void main() {
     final job = labelJob(label: label, code: values.code, template: template);
     final text = String.fromCharCodes(job.where((b) => b < 128));
     expect('BARCODE'.allMatches(text).length, 1);
-    expect(text.contains('COPIES 3') || text.contains('PRINT 3'), isTrue);
+    expect(text.contains('PRINT 1,3'), isTrue);
   });
 
   test('turning auto-fit off prints the numbers he set by hand', () async {

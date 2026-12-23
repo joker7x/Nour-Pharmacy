@@ -130,58 +130,52 @@ class LabelPrinter {
       return const LabelPrintResult.failed(message);
     }
 
-    // One sticker per copy, two stickers to a page, in the order he asked for.
-    final per = chosen.perPage < 1 ? 1 : chosen.perPage;
-    final stickers = List<LabelValues>.filled(copies < 1 ? 1 : copies, values);
-    var sent = 0;
-    var bytes = 0;
-    LabelPrintResult last = const LabelPrintResult.failed('مفيش رد من الطابعة.');
-    for (var at = 0; at < stickers.length; at += per) {
-      final slice = stickers.sublist(
-          at, at + per > stickers.length ? stickers.length : at + per);
-      final page = await renderPage(chosen, slice, drawBars: true);
-      // A design with a bar in it that came out with no bar at all: the code
-      // does not fit the space the design leaves at two dots a module, and a
-      // bar drawn thinner than that would not scan. Say so instead of handing
-      // him a sticker that looks printed and reads as nothing.
-      if (chosen.design != null &&
-          chosen.design!.hasBarcode &&
-          !page.hasBarcode) {
-        const message = 'الكود ده مش داخل في القالب عند 2 نقطة للموديول. '
-            'القالب بيحجز مسافة للسعر والصلاحية على الجنبين، '
-            'والبار محتاج مساحة أوسع.';
-        await PrintLog(store).add(PrintEntry(
-            at: DateTime.now(),
-            device: device.name,
-            kind: 'label',
-            ok: false,
-            message: message));
-        return const LabelPrintResult.failed(message);
-      }
-      final job = labelJob(
-        label: page,
-        code: choice.value,
-        template: chosen,
-        allowEan: choice.allowEan,
-        barsInBitmap: true,
-      );
-      last = await _deliver(device, job);
-      if (!last.ok) break;
-      sent++;
-      bytes += job.length;
+    // One sticker, at its own size, sent once with the copies on the printer's
+    // own PRINT line: a gap roll indexes sticker by sticker, so the printer
+    // feeds to the next gap itself and ten copies come out as ten consecutive
+    // stickers. Composing a page here is what made the print walk down the
+    // roll and leave a blank where a sticker should be.
+    final sticker = await renderLabel(chosen, values, drawBars: true);
+    // A design with a bar in it that came out with no bar at all: the code
+    // does not fit the space the design leaves at two dots a module, and a
+    // bar drawn thinner than that would not scan. Say so instead of handing
+    // him a sticker that looks printed and reads as nothing.
+    if (chosen.design != null &&
+        chosen.design!.hasBarcode &&
+        !sticker.hasBarcode) {
+      const message = 'الكود ده مش داخل في القالب عند 2 نقطة للموديول. '
+          'القالب بيحجز مسافة للسعر والصلاحية على الجنبين، '
+          'والبار محتاج مساحة أوسع.';
+      await PrintLog(store).add(PrintEntry(
+          at: DateTime.now(),
+          device: device.name,
+          kind: 'label',
+          ok: false,
+          message: message));
+      return const LabelPrintResult.failed(message);
     }
+    final count = copies < 1 ? 1 : copies;
+    final job = labelJob(
+      label: sticker,
+      code: choice.value,
+      template: chosen,
+      allowEan: choice.allowEan,
+      barsInBitmap: true,
+      copies: count,
+    );
+    final last = await _deliver(device, job);
+    final bytes = job.length;
     await PrintLog(store).add(PrintEntry(
         at: DateTime.now(),
         device: device.name,
         kind: 'label',
         ok: last.ok,
         message: last.ok
-            ? '${stickers.length} ليبل على $sent صفحة'
+            ? '$count ليبل في مهمة واحدة'
             : (last.message ?? '')));
     if (last.ok) {
       await store.setAppSetting(_remembered, device.key);
-      return LabelPrintResult.sent(bytes, last.device, bytes,
-          note: sent > 1 ? '$sent صفحة · ${stickers.length} ليبل' : null);
+      return LabelPrintResult.sent(bytes, last.device, bytes);
     }
     return last;
   }

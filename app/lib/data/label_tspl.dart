@@ -31,20 +31,15 @@ import 'label_template.dart';
 /// change what size the label is. A half millimetre is sent in dots, because a
 /// whole number in millimetres cannot say 12.5 and the printer would guess.
 String _sizeLine(LabelTemplate template, LabelBitmap label) {
-  // A page of two stickers is not a whole number of anything: it is the paper
-  // the job feeds, so it goes out in dots.
-  if (template.perPage > 1) {
-    return 'SIZE ${label.width} dot, ${label.height} dot';
-  }
-  final whole = template.widthMm == template.widthMm.roundToDouble() &&
-      template.heightMm == template.heightMm.roundToDouble();
-  if (whole) {
-    return 'SIZE ${template.widthMm.round()} mm, '
-        '${template.heightMm.round()} mm';
-  }
-  final wide = (template.widthMm * 8).round();
-  final high = (template.heightMm * 8).round();
-  return 'SIZE $wide dot, $high dot';
+  // One sticker, at its own size. The page a design file describes is not the
+  // paper the printer feeds: a gap roll indexes sticker by sticker, so telling
+  // the printer a page size makes every copy drift a little further down the
+  // roll until the print walks onto the sticker beneath.
+  final wide = template.widthMm;
+  final high = template.heightMm;
+  final whole = wide == wide.roundToDouble() && high == high.roundToDouble();
+  if (whole) return 'SIZE ${wide.round()} mm, ${high.round()} mm';
+  return 'SIZE ${(wide * 8).round()} dot, ${(high * 8).round()} dot';
 }
 
 Uint8List labelJob({
@@ -57,11 +52,15 @@ Uint8List labelJob({
   /// nothing but the picture, exactly as a browser prints a sticker. No
   /// BARCODE, no TEXT, nothing for the printer to interpret.
   bool barsInBitmap = false,
+  /// How many stickers to print. One job, one sticker, repeated: the printer
+  /// advances to the next gap itself between copies, so ten come out as ten
+  /// consecutive stickers with nothing skipped and no blank between them.
+  int? copies,
 }) {
   // The same fitted layout the bitmap was drawn from, so the bar the printer
   // draws lands in the band the bitmap left for it.
   template = template.autoFitLayout();
-  final copies = template.copies;
+  final count = copies ?? template.copies;
   final job = BytesBuilder(copy: false)
     ..add(utf8.encode('${_sizeLine(template, label)}\r\n'
         'GAP ${template.gapMm} mm, 0 mm\r\n'
@@ -104,9 +103,14 @@ Uint8List labelJob({
         '${field.showText && !template.shortRoll ? 1 : 0},${bar.rotation},'
         '${fit.module},${fit.module},"${fit.value}"\r\n'));
   }
-  job.add(utf8.encode('PRINT $copies,1\r\n'));
+  job.add(utf8.encode('PRINT 1,$count\r\n'));
   return job.toBytes();
 }
+
+/// A calibration job: the printer measures the gap between its own stickers
+/// and stores the result, which is the one number neither the design file nor
+/// the app can know.
+Uint8List calibrateJob() => Uint8List.fromList(utf8.encode('GAPDETECT\r\n'));
 
 /// The quiet zone either side of the bars, in dots: 10 dots is 1.25 mm, the
 /// narrowest the Code 128 standard allows at this resolution.

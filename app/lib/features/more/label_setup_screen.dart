@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/label_design.dart';
+import '../../data/label_printer.dart';
 import '../../data/label_png.dart';
 import '../../data/label_render.dart';
 import '../../data/label_template.dart';
@@ -32,6 +33,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   Uint8List? _picture;
   int _draws = 0;
   bool _loading = true;
+  bool _printing = false;
 
   /// What the last import read, in one line, and anything it could not draw.
   String? _importNote;
@@ -70,16 +72,6 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     await _draw();
   }
 
-  LabelField get _nameField => _template.fields.firstWhere(
-      (f) => f.kind == LabelFieldKind.itemName,
-      orElse: () => const LabelField(
-          kind: LabelFieldKind.itemName, fontSize: 27));
-
-  LabelField get _barField => _template.fields.firstWhere(
-      (f) => f.kind == LabelFieldKind.barcode,
-      orElse: () => const LabelField(
-          kind: LabelFieldKind.barcode, height: 45, quietZone: 6));
-
   Future<void> _draw() async {
     final ticket = ++_draws;
     // The picture is the printed page, not one sticker: two stickers on a
@@ -114,18 +106,10 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   void _change(LabelTemplate next) {
     setState(() => _template = next);
     _draw();
+    // The page has no save button: what he sets is what is saved.
+    _save(quiet: true);
   }
 
-  void _setField(LabelField field) {
-    _change(_template.copyWith(fields: [
-      for (final f in _template.fields)
-        if (f.kind == field.kind) field else f,
-    ]));
-  }
-
-  /// Takes a label design straight from his own program: the file he exports
-  /// on the desktop, opened on the phone, and printed exactly as it is drawn.
-  /// No questions and no wizard — whatever the file says is what prints.
   Future<void> _importDesign() async {
     // No type filter at all. Android filters by MIME type, and a `.fld` file
     // has none registered, so asking for that extension makes the system grey
@@ -147,8 +131,11 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
       name: design.name.isEmpty ? 'ليبل مستورد' : design.name,
       widthMm: design.widthMm,
       heightMm: design.heightMm,
-      gapMm: 0,
-      perPage: design.perPage,
+      // One sticker per job, at its own size: the page the design file
+      // describes is not the paper the printer feeds, and printing against it
+      // is what made every copy drift further down the roll.
+      gapMm: 2,
+      perPage: 1,
       autoFit: false,
       design: design,
       fields: design.asFields(),
@@ -168,6 +155,24 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     });
     await _draw();
     await _save(quiet: true);
+  }
+
+  Future<void> _testPrint() async {
+    setState(() => _printing = true);
+    final result = await const LabelPrinter().printTestLabel(
+      store: ref.read(storeProvider),
+      pharmacy: _shop,
+      template: _template,
+    );
+    if (!mounted) return;
+    setState(() => _printing = false);
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(
+        content: Text(result.ok
+            ? 'اتبعت للطابعة — شوف الليبل'
+            : (result.message ?? 'مفيش رد من الطابعة')),
+      ));
   }
 
   static String _cm(double value) {
@@ -207,31 +212,23 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
-                    : SingleChildScrollView(
+                    : Padding(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _importBar(palette),
-                            const SizedBox(height: 10),
-                            _preview(palette),
+                            Expanded(child: _preview(palette)),
                             const SizedBox(height: 10),
                             _template.design == null
                                 ? _card(palette)
                                 : _designCard(palette),
                             const SizedBox(height: 10),
-                            _facts(palette),
-                            TextButton(
-                              onPressed: () => context.push('/label-full'),
-                              child: Text('تحكم كامل في الليبل',
-                                  style: TextStyle(
-                                      fontSize: 13, color: palette.muted)),
-                            ),
+
                           ],
                         ),
                       ),
               ),
-              _saveBar(palette),
+              _buttons(palette),
             ],
           ),
         ),
@@ -262,39 +259,6 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
             ),
           ],
         ),
-      );
-
-  /// The one door the design comes in through.
-  Widget _importBar(Palette palette) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          OutlinedButton.icon(
-            onPressed: _importDesign,
-            icon: Icon(Icons.upload_file, size: 18, color: palette.accent),
-            label: const Text('استيراد قالب من فارما فلاي (.fld)'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: palette.ink,
-              side: BorderSide(color: palette.line),
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(Radii.field)),
-            ),
-          ),
-          if (_importNote != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(_importNote!,
-                  textAlign: TextAlign.end,
-                  style: TextStyle(fontSize: 11.5, color: palette.muted)),
-            ),
-          for (final warning in _importWarnings)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(warning,
-                  textAlign: TextAlign.end,
-                  style: TextStyle(fontSize: 11.5, color: palette.warn)),
-            ),
-        ],
       );
 
   /// What an imported design prints, in the file's own numbers. The manual
@@ -364,8 +328,8 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              height: 170,
+            Expanded(
+              child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: palette.ink,
@@ -376,59 +340,23 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                   : Image.memory(_picture!, fit: BoxFit.contain,
                       filterQuality: FilterQuality.none),
             ),
+            ),
             const SizedBox(height: 6),
-            Text('ده اللي بيطلع من الطابعة بالظبط',
+            Text(_importNote ?? 'ده اللي بيطلع من الطابعة بالظبط',
                 textAlign: TextAlign.end,
                 style: TextStyle(fontSize: 11.5, color: palette.muted)),
+            for (final warning in _importWarnings)
+              Text(warning,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 11.5, color: palette.warn)),
           ],
         ),
       );
 
   /// What the sticker is, in four short lines, so the screen says what it does
   /// instead of leaving a hole above the button.
-  Widget _facts(Palette palette) {
-    final rows = <(IconData, String)>[
-      (Icons.straighten, 'ليبل واحد 38 × 12.5 مم في كل طبعة، على طول عرض الرول'),
-      (Icons.qr_code_2,
-          'البار في نص الليبل بمسافة بيضا على جنبينه، وبيتقص لوحده لو الكود طويل'),
-      (Icons.numbers,
-          _barField.showText ? 'الأرقام تحت البار بتتطبع' : 'من غير أرقام تحت البار'),
-      (Icons.playlist_add,
-          'السعر فوق على اليمين، والصلاحية تحت على اليمين، والبار بينهم'),
-      (Icons.check_circle_outline, 'أي حفظ هنا بيتطبق على كل الأصناف'),
-    ];
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: palette.line),
-      ),
-      child: Column(
-        children: [
-          for (final (icon, text) in rows)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Row(
-                children: [
-                  Icon(icon, size: 17, color: palette.accent),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(text,
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                            fontSize: 12.5, height: 1.35, color: palette.ink)),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _card(Palette palette) => Container(
-        padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
         decoration: BoxDecoration(
           color: palette.surface,
           borderRadius: BorderRadius.circular(Radii.card),
@@ -437,7 +365,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.only(top: 8, bottom: 4),
+              padding: const EdgeInsets.only(top: 8, bottom: 2),
               child: TextField(
                 controller: _shopName,
                 textAlign: TextAlign.end,
@@ -448,7 +376,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                 },
                 decoration: InputDecoration(
                   isDense: true,
-                  labelText: 'اسم الصيدلية على الليبل',
+                  labelText: 'اسم الصيدلية',
                   labelStyle: TextStyle(fontSize: 12.5, color: palette.muted),
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -465,67 +393,69 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
             ),
             _stepper(
               palette,
-              'حجم اسم الصنف',
-              '${_nameField.fontSize.round()}',
-              onMinus: _nameField.fontSize > 14
-                  ? () => _setField(
-                      _nameField.copyWith(fontSize: _nameField.fontSize - 2))
+              'عرض الليبل',
+              '${_template.widthMm} مم',
+              onMinus: _template.widthMm > 20
+                  ? () => _change(_template.copyWith(widthMm: _template.widthMm - 1))
                   : null,
-              onPlus: _nameField.fontSize < 40
-                  ? () => _setField(
-                      _nameField.copyWith(fontSize: _nameField.fontSize + 2))
+              onPlus: _template.widthMm < 80
+                  ? () => _change(_template.copyWith(widthMm: _template.widthMm + 1))
                   : null,
             ),
             _stepper(
               palette,
-              'طول البار',
-              '${_barField.height.round()} نقطة',
-              onMinus: _barField.height > 16
-                  ? () => _setField(
-                      _barField.copyWith(height: _barField.height - 4))
+              'طول الليبل',
+              _mm(_template.heightMm),
+              onMinus: _template.heightMm > 8
+                  ? () => _change(
+                      _template.copyWith(heightMm: _template.heightMm - 0.5))
                   : null,
-              onPlus: _barField.height < 70
-                  ? () => _setField(
-                      _barField.copyWith(height: _barField.height + 4))
+              onPlus: _template.heightMm < 60
+                  ? () => _change(
+                      _template.copyWith(heightMm: _template.heightMm + 0.5))
                   : null,
             ),
             _stepper(
               palette,
-              'تخانة خطوط البار',
-              '${_template.narrow}',
-              onMinus: _template.narrow > 2
-                  ? () => _change(_template.copyWith(narrow: _template.narrow - 1))
+              'الفراغ بين الليبلين',
+              '${_template.gapMm} مم',
+              onMinus: _template.gapMm > 0
+                  ? () => _change(_template.copyWith(gapMm: _template.gapMm - 1))
                   : null,
-              onPlus: _template.narrow < 4
-                  ? () => _change(_template.copyWith(narrow: _template.narrow + 1))
+              onPlus: _template.gapMm < 10
+                  ? () => _change(_template.copyWith(gapMm: _template.gapMm + 1))
                   : null,
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  // Pinned to left-to-right: an Arabic layout mirrors a
-                  // switch, so ON drew the thumb on the left and read as OFF.
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Switch(
-                      value: _barField.showText,
-                      onChanged: (on) =>
-                          _setField(_barField.copyWith(showText: on)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text('الأرقام تحت البار',
-                        textAlign: TextAlign.end,
-                        style: TextStyle(fontSize: 13.5, color: palette.ink)),
-                  ),
-                ],
-              ),
+            _stepper(
+              palette,
+              'السواد',
+              '${_template.density}',
+              onMinus: _template.density > 0
+                  ? () => _change(_template.copyWith(density: _template.density - 1))
+                  : null,
+              onPlus: _template.density < 15
+                  ? () => _change(_template.copyWith(density: _template.density + 1))
+                  : null,
+            ),
+            _stepper(
+              palette,
+              'السرعة',
+              '${_template.speed}',
+              onMinus: _template.speed > 1
+                  ? () => _change(_template.copyWith(speed: _template.speed - 1))
+                  : null,
+              onPlus: _template.speed < 6
+                  ? () => _change(_template.copyWith(speed: _template.speed + 1))
+                  : null,
             ),
           ],
         ),
       );
+
+  static String _mm(double value) {
+    final text = value.toStringAsFixed(1);
+    return '${text.replaceAll(RegExp(r'\.0$'), '')} مم';
+  }
 
   Widget _stepper(Palette palette, String title, String value,
           {VoidCallback? onMinus, VoidCallback? onPlus}) =>
@@ -569,25 +499,47 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
         ),
       );
 
-  Widget _saveBar(Palette palette) => Container(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+  /// Two taps that matter: a sticker out of the printer now, and his own
+  /// design file in. Everything else on the page saves itself as he sets it.
+  Widget _buttons(Palette palette) => Container(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
         decoration: BoxDecoration(
           color: palette.app,
           border: Border(top: BorderSide(color: palette.line)),
         ),
-        child: SizedBox(
-          height: Sizes.button,
-          child: FilledButton(
-            onPressed: _save,
-            style: FilledButton.styleFrom(
-              backgroundColor: palette.accent,
-              foregroundColor: palette.onAccent,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(Radii.button)),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _printing ? null : _testPrint,
+                icon: Icon(Icons.print_outlined, size: 18, color: palette.ink),
+                label: Text(_printing ? 'بيطبع...' : 'اطبع ليبل تجربة',
+                    style: TextStyle(fontSize: 13.5, color: palette.ink)),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: palette.line),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(Radii.field)),
+                ),
+              ),
             ),
-            child: const Text('احفظ وطبّق على كل الأصناف',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-          ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _importDesign,
+                icon: const Icon(Icons.upload_file, size: 18),
+                label: const Text('استيراد قالب',
+                    style: TextStyle(fontSize: 13.5)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: palette.accent,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(Radii.field)),
+                ),
+              ),
+            ),
+          ],
         ),
       );
 }

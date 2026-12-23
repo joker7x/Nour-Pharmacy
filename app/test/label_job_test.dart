@@ -129,7 +129,9 @@ void main() {
         code: 'I69881',
         template: const LabelTemplate(name: 't', copies: 3));
     final ascii = latin1.decode(job.where((b) => b < 128).toList());
-    expect(ascii, contains('PRINT 3,1\r\n'));
+    // One label set, three copies: the printer feeds to the next gap itself,
+    // so the three come out as three consecutive stickers.
+    expect(ascii, contains('PRINT 1,3\r\n'));
     // A start, two characters, a check and a stop: five symbols of eleven
     // modules, and thirteen for the stop.
     expect(barcodeModules('I1'), 68);

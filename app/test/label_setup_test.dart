@@ -85,16 +85,21 @@ void main() {
     await settle(tester);
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text('حجم اسم الصنف'), findsOneWidget);
-    expect(find.text('طول البار'), findsOneWidget);
-    expect(find.text('تخانة خطوط البار'), findsOneWidget);
-    expect(find.text('الأرقام تحت البار'), findsOneWidget);
-    expect(find.text('احفظ وطبّق على كل الأصناف'), findsOneWidget);
+    // Five numbers, the paper and the printer: nothing else on the page.
+    expect(find.text('عرض الليبل'), findsOneWidget);
+    expect(find.text('طول الليبل'), findsOneWidget);
+    expect(find.text('الفراغ بين الليبلين'), findsOneWidget);
+    expect(find.text('السواد'), findsOneWidget);
+    expect(find.text('السرعة'), findsOneWidget);
+    // Two taps: a sticker out of the printer, and his own design file in.
+    expect(find.text('اطبع ليبل تجربة'), findsOneWidget);
+    expect(find.text('استيراد قالب'), findsOneWidget);
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('screens/label_setup.png'));
 
-    // One save writes the template every print reads.
-    await tester.tap(find.text('احفظ وطبّق على كل الأصناف'));
+    // There is no save button: changing a number writes the template every
+    // print reads.
+    await tester.tap(find.byIcon(Icons.add).first);
     await settle(tester);
     final settings = await shop.appSettings();
     final saved = LabelTemplate.decodeAll(settings['label.templates'] ?? '');
