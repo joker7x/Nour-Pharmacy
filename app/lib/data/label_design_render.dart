@@ -88,7 +88,11 @@ Rect paintDesignLabel(
 String _textFor(LabelDesignElement element, LabelValues values) {
   return switch (element.kind!) {
     LabelFieldKind.pharmacy => values.pharmacy,
-    LabelFieldKind.itemName => values.itemName.toUpperCase(),
+    // His own software cuts the item name at 28 characters rather than
+    // shrinking it forever: main.ini carries LabelsItemNameLength=28. The
+    // price and the expiry are never cut - a wrong price is worse than a small
+    // one - so they shrink to the floor and stay there.
+    LabelFieldKind.itemName => _cutName(values.itemName.toUpperCase()),
     LabelFieldKind.price =>
       values.price.replaceAll(RegExp(r'[^0-9.]'), ''),
     LabelFieldKind.expiry => shortExpiry(values.expiry),
@@ -98,6 +102,16 @@ String _textFor(LabelDesignElement element, LabelValues values) {
     LabelFieldKind.barcode => '',
   };
 }
+
+/// The item name as his program prints it: twenty-eight characters, no more.
+String _cutName(String name) {
+  final runes = name.runes.toList();
+  if (runes.length <= kItemNameLength) return name;
+  return String.fromCharCodes(runes.take(kItemNameLength)).trimRight();
+}
+
+/// The length his own software keeps of an item's name.
+const int kItemNameLength = 28;
 
 /// 06/2028 becomes 06-28: the shape his own stickers print.
 String shortExpiry(String expiry) {
@@ -151,9 +165,9 @@ double fitTypeSize(
     final fits = element.turned
         // A turned line runs up the sticker from its y, so its length has to
         // fit above that point and its thickness inside the sticker's width.
-        ? painter.width <= element.yCm * kDotsPerCm - 2 &&
+        ? painter.width <= element.yCm * kDotsPerCm - 4 &&
             painter.height <= labelWidth - 2
-        : painter.width <= labelWidth - 4 &&
+        : painter.width <= labelWidth - 6 &&
             element.yCm * kDotsPerCm + painter.height <= labelHeight - 2;
     if (fits || size <= floor) {
       return size < floor ? floor : size;
