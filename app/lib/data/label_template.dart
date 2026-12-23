@@ -27,7 +27,7 @@ class LabelField {
     this.height = 46,
     this.encode = BarcodeEncode.itemBarcode,
     this.symbology = BarcodeSymbology.code128,
-    this.quietZone = 10,
+    this.quietZone = 7,
     this.showText = true,
   });
 
@@ -234,7 +234,7 @@ class LabelTemplate {
       LabelField(
           kind: LabelFieldKind.barcode,
           height: 40,
-          quietZone: 6,
+          quietZone: 7,
           symbology: BarcodeSymbology.itf,
           showText: true),
     ],

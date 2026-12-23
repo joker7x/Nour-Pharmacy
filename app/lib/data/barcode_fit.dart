@@ -146,7 +146,7 @@ bool symbologyAccepts(BarcodeSymbology symbology, String code) {
 BarcodeFit? fitBarcode(
   String value, {
   required int room,
-  int quiet = 10,
+  int quiet = 7,
   int minModule = 2,
   int maxModule = 4,
   BarcodeSymbology? asked,
@@ -163,9 +163,9 @@ BarcodeFit? fitBarcode(
               : BarcodeSymbology.code128));
   if (!symbologyAccepts(symbology, value)) return null;
   final modules = modulesFor(value, symbology);
-  final usable = room - quiet * 2;
-  if (usable <= 0) return null;
-  final module = usable ~/ modules;
+  final needed = modules + quiet * 2;
+  if (needed <= 0 || room <= 0) return null;
+  final module = room ~/ needed;
   if (module < minModule) return null;
   return BarcodeFit(
     value: value,

@@ -39,27 +39,27 @@ void main() {
     final label =
         await renderLabel(LabelTemplate.shipped, values('6224000437435'),
             drawBars: true);
-    expect(label.barcodeWidth, 300);
+    expect(label.barcodeWidth, 304);
     expect(label.barcodeHeight, greaterThanOrEqualTo(34));
   });
 
   test('the three code shapes fit the way the paper allows', () {
     BarcodeFit? fit(String code) =>
-        fitBarcode(code, room: 300, quiet: 6, asked: BarcodeSymbology.itf);
-    expect(fit('6224000437435')!.dots, 285);
+        fitBarcode(code, room: 304, quiet: 7, asked: BarcodeSymbology.itf);
+    expect(fit('6224000437435')!.dots, 190);
+    expect(fit('6224000437435')!.module, 2);
     expect(fit('6666660905')!.dots, 198);
     expect(fit('06224000437436')!.dots, 270);
   });
 
   test('the fit behind it agrees', () {
+    // Module 3 for an EAN is 285 dots of bars plus 66 of white: 351 on a
+    // 304-dot label. The fitter has to refuse it, not draw to the edge.
     final ean = fitBarcode('6224000437435',
-        room: 300, quiet: 6, asked: BarcodeSymbology.itf);
+        room: 304, quiet: 11, asked: BarcodeSymbology.itf);
     expect(ean?.symbology, BarcodeSymbology.ean13);
-    expect(ean?.module, 3);
-    final padded = fitBarcode('06224000437436',
-        room: 300, quiet: 6, asked: BarcodeSymbology.itf);
-    expect(padded?.symbology, BarcodeSymbology.itf);
-    expect(padded?.module, 2);
+    expect(ean?.module, 2);
+    expect(ean!.dots + 22 * ean.module, lessThanOrEqualTo(304));
   });
 
   test('the sticker is still one 38 x 12.5 label', () async {

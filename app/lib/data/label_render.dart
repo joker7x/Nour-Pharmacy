@@ -309,6 +309,9 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
   // pharmacy's name and the price share the top line while the item's name
   // and the expiry share the bottom one. Nothing is dropped, nothing overlaps.
   const edge = 2.0;
+  // The bar takes the whole label and is centred on it, so the white it needs
+  // either side is the paper's, not a band's.
+  const barEdge = 0.0;
   final topSize = shopField?.fontSize ?? 11;
   final priceSize = priceField?.fontSize ?? topSize;
   final bottomSize = nameField?.fontSize ?? 9;
@@ -320,7 +323,7 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
   const topY = 2.0;
   final barTop = topY + topSize * 1.1 + 1;
   final barHigh = math.max(8.0, digitsY - barTop - 1);
-  final room = dotsWide - edge * 2;
+  final room = dotsWide - barEdge * 2;
   final field = band ?? const LabelField(kind: LabelFieldKind.barcode);
   final choice = values.barChoice(field, room: room.round());
 
@@ -338,7 +341,7 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
 
   // The bar across the whole sticker, as wide as whole dots allow.
   if (drawBars && choice.value.isNotEmpty) {
-    _drawBars(canvas, choice.value, field, edge, barTop, dotsWide, barHigh,
+    _drawBars(canvas, choice.value, field, barEdge, barTop, dotsWide, barHigh,
         allowEan: true,
         maxModule: template.narrow,
         minModule: 1);
@@ -360,7 +363,7 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
         widest: room * 0.4);
   }
 
-  return Rect.fromLTWH(edge, barTop, room, barHigh);
+  return Rect.fromLTWH(barEdge, barTop, room, barHigh);
 }
 
 /// 06/2028 becomes 06/28: the short form his stickers carry.
