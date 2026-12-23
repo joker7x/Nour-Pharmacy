@@ -78,6 +78,24 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
     });
   }
 
+  /// Saves the count, and never blind.
+  ///
+  /// A count takes minutes and is saved at the end, so a sale or a delivery
+  /// can move an item in between. Every row is re-read here before anything is
+  /// written:
+  ///
+  /// * what he counted is a finding about the shelf at the moment he counted,
+  ///   so the correction is still «counted minus what the app said then».
+  ///   Applying that as a delta on the balance as it stands now keeps whatever
+  ///   moved in between: 24 expected, he counts 15, one box sells, 23 - 9 = 14,
+  ///   which is 15 on the shelf minus the box that left.
+  /// * a row whose balance moved is named in the answer, so he is never told
+  ///   «saved» over a shelf that changed under him.
+  /// * a row that would go negative, more sold than the shelf ever had, is
+  ///   refused and named instead of written.
+  ///
+  /// The deltas and their movements land in one transaction, so a failure
+  /// halfway cannot leave a balance corrected with no entry to explain it.
   Future<void> _save() async {
     final changed = _counted.values.where((row) => row.difference != 0).toList();
     if (changed.isEmpty) {
@@ -91,27 +109,54 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
     final store = ref.read(storeProvider);
     final stamp = DateTime.now();
     final id = 'count:${stamp.millisecondsSinceEpoch}';
-    await store.applyStockDeltas([
-      for (final row in changed)
-        StockDelta(
-          itemId: row.item.id,
-          packsDelta: row.difference,
-          unitsDelta: 0,
-        ),
-    ]);
-    await store.recordStockMovements([
-      for (final row in changed)
-        StockMovement(
-          id: '$id:${row.item.id}',
-          itemId: row.item.id,
-          refType: 'adjust',
-          refId: id,
-          packsDelta: row.difference,
-          unitsDelta: 0,
-          at: stamp.toIso8601String(),
-          reason: 'جرد',
-        ),
-    ]);
+    final applied = <(int, int)>[];
+    final moved = <String>[];
+    final refused = <String>[];
+    for (final row in changed) {
+      final now = await store.itemById(row.item.id);
+      if (now == null) {
+        refused.add('${row.item.name}: الصنف مش موجود في المخزون');
+        continue;
+      }
+      final delta = row.difference;
+      final since = now.stockPacks - row.expected;
+      if (now.stockPacks + delta < 0) {
+        refused.add('${row.item.name}: الرصيد بقى ${now.stockPacks} علبة، '
+            'والتصحيح $delta كان هيخليه بالسالب');
+        continue;
+      }
+      if (since != 0) {
+        moved.add('${row.item.name}: كان ${row.expected}، بقى ${now.stockPacks}');
+      }
+      applied.add((now.id, delta));
+    }
+    if (applied.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _outcome = 'مفيش حاجة اتحفظت. ${refused.join(' · ')}';
+      });
+      return;
+    }
+    await store.inTransaction(() async {
+      await store.applyStockDeltas([
+        for (final row in applied)
+          StockDelta(itemId: row.$1, packsDelta: row.$2, unitsDelta: 0),
+      ]);
+      await store.recordStockMovements([
+        for (final row in applied)
+          StockMovement(
+            id: '$id:${row.$1}',
+            itemId: row.$1,
+            refType: 'adjust',
+            refId: id,
+            packsDelta: row.$2,
+            unitsDelta: 0,
+            at: stamp.toIso8601String(),
+            reason: 'جرد',
+          ),
+      ]);
+    });
     if (!mounted) return;
     setState(() {
       _saving = false;
@@ -120,7 +165,13 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
         field.dispose();
       }
       _fields.clear();
-      _outcome = 'اتحفظ ${changed.length} تصحيح على المخزون.';
+      final parts = <String>['اتحفظ ${applied.length} تصحيح على المخزون.'];
+      if (moved.isNotEmpty) {
+        parts.add('اتغيّر بعد ما عدّيته: ${moved.join(' · ')} — '
+            'الفرق اتحسب على الرصيد الحالي.');
+      }
+      if (refused.isNotEmpty) parts.add('ما اتحفظش: ${refused.join(' · ')}');
+      _outcome = parts.join(' ');
     });
   }
 
