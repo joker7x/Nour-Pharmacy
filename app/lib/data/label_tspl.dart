@@ -36,11 +36,16 @@ String _sizeLine(LabelTemplate template, LabelBitmap label) {
   // the printer a page size makes every copy drift a little further down the
   // roll until the print walks onto the sticker beneath.
   final wide = template.widthMm;
-  // The sticker's own length, and nothing else. The gap is declared on its own
-  // line: a job with no GAP line is a continuous job, and the printer then
-  // feeds exactly the declared length and ignores its sensor. One sticker plus
-  // one gap is what keeps a roll of stickers aligned.
-  final high = template.heightMm;
+  // A gap he set by hand is the distance from the top of one sticker to the
+  // top of the next, and the job then declares that whole length and asks the
+  // printer to index nothing (GAP 0): the feed is fixed, so the printer's
+  // stored calibration and its sensor cannot move it. The design sits at the
+  // top of that length, where the sticker is.
+  //
+  // Zero means «تلقائي»: the sticker alone, and the printer indexes by the gap
+  // it measured for itself.
+  final high = template.heightMm +
+      (template.blindFeed && template.gapMm > 0 ? template.gapMm : 0);
   final whole = wide == wide.roundToDouble() && high == high.roundToDouble();
   if (whole) return 'SIZE ${wide.round()} mm, ${high.round()} mm';
   return 'SIZE ${(wide * 8).round()} dot, ${(high * 8).round()} dot';
@@ -67,10 +72,11 @@ Uint8List labelJob({
   final count = copies ?? template.copies;
   final job = BytesBuilder(copy: false)
     ..add(utf8.encode('${_sizeLine(template, label)}\r\n'
-        // Every job declares the gap, every time. Zero in the field means
-        // «تلقائي»: the roll he uses has 2 mm between stickers, so that is
-        // what is sent until he sets a number of his own.
-        'GAP ${_gapText(template)} mm, 0 mm\r\n'
+        // A number in the field makes the job continuous: the length above is
+        // already the sticker plus his gap, so the printer feeds exactly that
+        // and asks its sensor nothing. «تلقائي» declares the roll's own 2 mm
+        // and lets the printer index by it.
+        'GAP ${_gapField(template)} mm, 0 mm\r\n'
         'DENSITY ${template.density}\r\n'
         'SPEED ${template.speed}\r\n'
         'DIRECTION 0\r\n'
@@ -117,14 +123,14 @@ Uint8List labelJob({
 /// A calibration job: the printer measures the gap between its own stickers
 /// and stores the result, which is the one number neither the design file nor
 /// the app can know.
-/// The gap between stickers: his number when he set one, 2 mm when the field
-/// is still «تلقائي».
-double _gapMm(LabelTemplate template) =>
-    template.gapMm > 0 ? template.gapMm.toDouble() : 2;
 
-/// The same number the way the printer wants to read it: 2, not 2.0.
-String _gapText(LabelTemplate template) {
-  final gap = _gapMm(template);
+/// What goes on the GAP line. The gap the file gave him when there is one, so
+/// the printer looks for the white space the paper actually has; 0 when the
+/// feed is blind, because the length above is already the whole pitch; 2 mm
+/// only when nothing has said otherwise.
+String _gapField(LabelTemplate template) {
+  if (template.blindFeed) return '0';
+  final gap = template.gapMm > 0 ? template.gapMm : 2.0;
   return gap == gap.roundToDouble()
       ? '${gap.round()}'
       : gap.toStringAsFixed(1);

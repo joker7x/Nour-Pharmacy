@@ -128,7 +128,8 @@ class LabelTemplate {
     required this.name,
     this.widthMm = 38,
     this.heightMm = 25,
-    this.gapMm = 2,
+    this.gapMm = 2.0,
+    this.blindFeed = false,
     this.copies = 1,
     this.density = 8,
     this.speed = 4,
@@ -145,7 +146,15 @@ class LabelTemplate {
   /// The label's height in millimetres. A roll can be 12.5 mm to the label,
   /// so this is not a whole number.
   final double heightMm;
-  final int gapMm;
+  /// The white space between one sticker and the next, as he measures it with
+  /// a ruler. Halves matter: a 12.5 mm sticker on a 25 mm pitch has a 12.5 mm
+  /// gap, and half a millimetre of error is half a millimetre of drift a copy.
+  final double gapMm;
+
+  /// Feed a fixed length and ask the printer's sensor nothing: the job is the
+  /// sticker plus the gap, declared as one length, with GAP 0. It is the
+  /// fallback for a printer whose calibration will not agree with the paper.
+  final bool blindFeed;
   final int copies;
 
   /// 0 to 15, the printer's own darkness.
@@ -369,7 +378,8 @@ class LabelTemplate {
     String? name,
     int? widthMm,
     double? heightMm,
-    int? gapMm,
+    double? gapMm,
+    bool? blindFeed,
     int? copies,
     int? density,
     int? speed,
@@ -386,6 +396,7 @@ class LabelTemplate {
         widthMm: widthMm ?? this.widthMm,
         heightMm: heightMm ?? this.heightMm,
         gapMm: gapMm ?? this.gapMm,
+        blindFeed: blindFeed ?? this.blindFeed,
         copies: copies ?? this.copies,
         density: density ?? this.density,
         speed: speed ?? this.speed,
@@ -402,6 +413,7 @@ class LabelTemplate {
         'widthMm': widthMm,
         'heightMm': heightMm,
         'gapMm': gapMm,
+        'blindFeed': blindFeed,
         'copies': copies,
         'density': density,
         'speed': speed,
@@ -416,7 +428,7 @@ class LabelTemplate {
   static LabelTemplate fromJson(Map<String, dynamic> json) {
     final width = (json['widthMm'] as num?)?.toInt() ?? 38;
     final height = (json['heightMm'] as num?)?.toDouble() ?? 25;
-    final gap = (json['gapMm'] as num?)?.toInt() ?? 2;
+    final gap = (json['gapMm'] as num?)?.toDouble() ?? 2.0;
     // A template saved before pages existed is the old 38 × 25 single-sticker
     // default, and printing it on his roll feeds 25 mm for a 12.5 mm sticker.
     // It is migrated once, on the way in, so his device cannot keep printing
@@ -430,6 +442,7 @@ class LabelTemplate {
         widthMm: width,
         heightMm: legacy ? 12.5 : height,
         gapMm: legacy ? 0 : gap,
+        blindFeed: json['blindFeed'] == true,
         perPage: (json['perPage'] as num?)?.toInt() ?? (legacy ? 2 : 1),
         copies: (json['copies'] as num?)?.toInt() ?? 1,
         density: (json['density'] as num?)?.toInt() ?? 8,

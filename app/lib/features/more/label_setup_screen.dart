@@ -161,7 +161,9 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
       name: design.name.isEmpty ? 'ليبل مستورد' : design.name,
       widthMm: design.widthMm,
       heightMm: design.heightMm,
-      gapMm: _template.gapMm,
+      // The paper comes out of the file, not out of his head: the page it
+      // describes holds two labels, so the gap is what the cell leaves over.
+      gapMm: design.derivedGapMm,
       perPage: 1,
       autoFit: false,
       density: _template.density,
@@ -657,16 +659,17 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                     ? () => _change(
                         _template.copyWith(heightMm: _template.heightMm + 0.5))
                     : null),
-            // Zero means the printer measures the roll itself. The moment he
-            // touches the buttons it becomes a number he set, and the job
-            // declares the whole pitch as one length instead.
+            // Zero means the printer measures the roll itself. A number he
+            // set makes the job feed a fixed length instead. Tap the number to
+            // type what the ruler says: 12.5 is a real answer on this paper.
             _stepper(palette, 'الفراغ بين الليبلين',
-                _template.gapMm == 0 ? 'تلقائي' : '${_template.gapMm} مم',
+                _template.gapMm == 0 ? 'تلقائي' : _mm(_template.gapMm),
+                onValueTap: _editGap,
                 onMinus: _template.gapMm > 0
                     ? () => _change(_template.copyWith(
                         gapMm: _template.gapMm <= 1 ? 0 : _template.gapMm - 1))
                     : null,
-                onPlus: _template.gapMm < 10
+                onPlus: _template.gapMm < 40
                     ? () => _change(_template.copyWith(
                         gapMm: _template.gapMm == 0 ? 2 : _template.gapMm + 1))
                     : null),
@@ -720,11 +723,14 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   String get _caption {
     final size = 'ليبل ${_mm(_template.widthMm.toDouble())} × '
         '${_mm(_template.heightMm)}';
-    // «تلقائي» still declares a gap, so it says the number it sends: 2 mm,
-    // the paper he uses, until he sets one of his own.
+    // The field is the white space he can measure with a ruler. What the
+    // printer is fed is that plus the sticker, so the caption says the sum in
+    // the same words, and he can check both numbers on the paper.
+    final feed = _mm(_template.heightMm + _template.gapMm.toDouble());
     final gap = _template.gapMm == 0
-        ? 'الفراغ 2 مم (تلقائي)'
-        : 'الفراغ ${_template.gapMm} مم';
+        ? 'الفراغ تلقائي (الطابعة بتقيس)'
+        : 'الفراغ ${_template.gapMm} مم، والطابعة بتتغذى $feed كل مرة '
+            '(طول الليبل + الفراغ)';
     final design = _template.design;
     return design == null ? '$size، $gap' : '${design.name} — $size، $gap';
   }
@@ -1082,6 +1088,16 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                 ],
               ),
             ),
+          // The fallback for a printer that will not agree with the paper: it
+          // feeds one fixed length a copy and asks its sensor nothing.
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: _switchRow(
+                palette,
+                'تغذية ثابتة — تتجاهل حساس الطابعة',
+                _template.blindFeed,
+                (on) => _change(_template.copyWith(blindFeed: on))),
+          ),
           if (_log.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -1117,13 +1133,60 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   static String _clock(DateTime at) =>
       '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 
+  /// Type the gap he measured. Halves are kept: a 12.5 mm sticker on a 25 mm
+  /// pitch has 12.5 mm of white between it and the next.
+  Future<void> _editGap() async {
+    final field = TextEditingController(
+        text: _template.gapMm == 0
+            ? ''
+            : _template.gapMm
+                .toStringAsFixed(_template.gapMm % 1 == 0 ? 0 : 1));
+    final answer = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('الفراغ بين الليبلين',
+            textAlign: TextAlign.end, style: TextStyle(fontSize: 15)),
+        content: TextField(
+          controller: field,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textAlign: TextAlign.end,
+          decoration: const InputDecoration(
+            hintText: 'مثال: 12.5',
+            helperText: 'المسافة البيضا اللي بين آخر ليبل وأول الليبل اللي بعده',
+            helperMaxLines: 2,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop('auto'),
+            child: const Text('تلقائي'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(field.text),
+            child: const Text('تم'),
+          ),
+        ],
+      ),
+    );
+    if (answer == null || !mounted) return;
+    if (answer == 'auto') {
+      _change(_template.copyWith(gapMm: 0));
+      return;
+    }
+    final typed = double.tryParse(answer.trim().replaceAll(',', '.'));
+    if (typed == null) return;
+    final rounded = (typed.clamp(0, 40) * 2).round() / 2;
+    _change(_template.copyWith(gapMm: rounded));
+  }
+
   static String _mm(double value) {
     final text = value.toStringAsFixed(1);
     return '${text.replaceAll(RegExp(r'\.0$'), '')} مم';
   }
 
   Widget _stepper(Palette palette, String title, String value,
-          {VoidCallback? onMinus, VoidCallback? onPlus}) =>
+          {VoidCallback? onMinus, VoidCallback? onPlus, VoidCallback? onValueTap}) =>
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
@@ -1131,12 +1194,15 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
             _round(palette, Icons.remove, onMinus),
             SizedBox(
               width: 84,
-              child: Text(value,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: palette.ink)),
+              child: InkWell(
+                onTap: onValueTap,
+                child: Text(value,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: palette.ink)),
+              ),
             ),
             _round(palette, Icons.add, onPlus),
             const SizedBox(width: 10),

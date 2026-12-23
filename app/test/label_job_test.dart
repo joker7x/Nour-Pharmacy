@@ -107,6 +107,52 @@ void main() {
     print('JOB BYTES ${job.length}');
   });
 
+  test('his file gap is what the job declares, and the blind feed is GAP 0',
+      () async {
+    // 3.8 x 1.25 cm labels on a 4.1 x 2.8 cm page holding two of them: a cell
+    // is 14 mm, so the white space between two stickers is 1.5 mm, not the
+    // 2 mm the app had been guessing. The job declares that gap and one
+    // sticker's length.
+    final template = LabelTemplate.ringzRoll
+        .copyWith(gapMm: 1.5, perPage: 1)
+        .autoFitLayout();
+    final label = await renderLabel(
+        template,
+        const LabelValues(
+          pharmacy: 'صيدلية النور',
+          itemName: 'ABIMOL 500MG 20TAB',
+          price: '87.50 جم',
+          code: '6224000437435',
+          barcode: '6224000437435',
+        ),
+        drawBars: true);
+    final job = labelJob(
+        label: label,
+        code: '6224000437435',
+        template: template,
+        barsInBitmap: true,
+        copies: 1);
+    final ascii = latin1.decode(job.where((b) => b < 128).toList());
+    expect(ascii, contains('SIZE 304 dot, 100 dot\r\n'));
+    expect(ascii, contains('GAP 1.5 mm, 0 mm\r\n'));
+    expect(ascii, contains('BITMAP 0,0,38,100,0,'));
+    expect(ascii, contains('PRINT 1,1\r\n'));
+
+    // The fallback: the whole pitch as one length, and GAP 0 so the printer
+    // feeds it blind, whatever it thinks the paper is.
+    final blind = labelJob(
+        label: label,
+        code: '6224000437435',
+        template: template.copyWith(blindFeed: true),
+        barsInBitmap: true,
+        copies: 1);
+    final blindAscii = latin1.decode(blind.where((b) => b < 128).toList());
+    expect(blindAscii, contains('SIZE 38 mm, 14 mm\r\n'));
+    expect(blindAscii, contains('GAP 0 mm, 0 mm\r\n'));
+    expect(blindAscii, contains('BITMAP 0,0,38,100,0,'));
+    expect(blindAscii, contains('PRINT 1,1\r\n'));
+  });
+
   test('a quarter turn on strip paper is refused, not printed sideways',
       () async {
     // A turned 38 x 25 label is 25 wide and 38 tall: taller than the label, so

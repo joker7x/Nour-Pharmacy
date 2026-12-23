@@ -89,7 +89,7 @@ void main() {
       name: design.name,
       widthMm: design.widthMm,
       heightMm: design.heightMm,
-      gapMm: 2,
+      gapMm: design.derivedGapMm,
       perPage: 1,
       autoFit: false,
       design: design,

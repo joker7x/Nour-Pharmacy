@@ -227,6 +227,20 @@ class LabelDesign {
   int get widthMm => (widthCm * 10).round();
   double get heightMm => heightCm * 10;
 
+  /// The white space between one sticker and the next, in millimetres, read
+  /// out of the file's own page: the page holds [rows] stickers down, so one
+  /// cell is the page height over the rows, and the gap is what is left of the
+  /// cell after the sticker. His page is 2.8 cm with two rows over a 1.25 cm
+  /// label, so a cell is 1.4 cm and the gap is 1.5 mm.
+  double get derivedGapMm {
+    final down = rows < 1 ? 1 : rows;
+    final cell = pageHeightCm / down;
+    final gap = (cell - heightCm) * 10;
+    // Halves are the resolution of a ruler: 1.4 - 1.25 is 1.4999999 in binary.
+    final rounded = (gap * 2).round() / 2;
+    return rounded > 0 ? rounded : 0;
+  }
+
   /// Stickers to a page: the printer feeds a whole page per job.
   int get perPage => rows < 1 ? 1 : rows;
 
