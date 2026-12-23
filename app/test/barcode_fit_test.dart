@@ -26,9 +26,9 @@ void main() {
     expect(short.module, 2);
     expect(short.dots, 202);
 
-    // Sixteen digits are 134 modules: 268 dots of bars plus the white either
-    // side is wider than the band, so there is no bar at all.
-    expect(fitBarcode('0100707387769383', room: room), isNull);
+    // Sixteen digits are 134 modules: they still fit at two dots a module,
+    // 268 dots of bars, once the white is down to the least a scanner takes.
+    expect(fitBarcode('0100707387769383', room: room)!.dots, 268);
     // Twelve digits do fit, and so does the thirteen-digit EAN.
     expect(fitBarcode('622400840743', room: room)!.dots, 224);
   });

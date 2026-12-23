@@ -1,0 +1,280 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:barcode/barcode.dart' as bc;
+import 'package:flutter/widgets.dart';
+
+import 'barcode_fit.dart';
+import 'label_bitmap.dart';
+import 'label_design.dart';
+import 'label_template.dart';
+
+/// Draws a label from his own design file, element by element, where the file
+/// puts them.
+///
+/// Nothing here lays anything out: the position, the size, the turn and the
+/// alignment all come from the design. The one decision that is not the file's
+/// is the bar's module width, because the format carries none: the symbol is
+/// drawn at two dots a module and centred, so it stays a bar a scanner reads
+/// instead of a comb stretched across the sticker.
+///
+/// Returns the rectangle the bars took, in the canvas's own dots.
+Rect paintDesignLabel(
+  Canvas canvas,
+  LabelDesign design,
+  LabelValues values, {
+  required bool drawBars,
+  Offset origin = Offset.zero,
+  bool sample = false,
+}) {
+  final width = design.widthCm * kDotsPerCm;
+  // The turned columns own their edges of the sticker. The bar is centred in
+  // what is left between them, never under them: the file gives the symbol a
+  // position but no width, and a bar that runs into the price column is a bar
+  // no scanner reads.
+  var leftEdge = 0.0;
+  var rightEdge = width;
+  for (final element in design.elements) {
+    if (!element.turned) continue;
+    final kind = element.kind;
+    if (kind == null || kind == LabelFieldKind.barcode) continue;
+    final text = sample ? element.sample : _textFor(element, values);
+    if (text.isEmpty) continue;
+    final painter = _painter(text, element);
+    final centre = origin.dx + element.xCm * kDotsPerCm;
+    if (element.xCm < design.widthCm / 2) {
+      final edge = centre + painter.height / 2;
+      if (edge > leftEdge) leftEdge = edge;
+    } else {
+      final edge = centre - painter.height / 2;
+      if (edge < rightEdge) rightEdge = edge;
+    }
+  }
+  var band = Rect.zero;
+  for (final element in design.elements) {
+    final kind = element.kind;
+    if (kind == null) continue;
+    final x = origin.dx + element.xCm * kDotsPerCm;
+    final y = origin.dy + element.yCm * kDotsPerCm;
+    final size = element.sizePt * kDotsPerPt;
+    if (kind == LabelFieldKind.barcode) {
+      if (!drawBars) continue;
+      band = _paintBars(canvas, element, values, y, size, leftEdge, rightEdge,
+          origin);
+      continue;
+    }
+    final text = sample ? element.sample : _textFor(element, values);
+    if (text.isEmpty) continue;
+    _paintText(canvas, text, x, y, size, element, width, origin);
+  }
+  return band;
+}
+
+/// What one element carries on a real sticker.
+String _textFor(LabelDesignElement element, LabelValues values) {
+  return switch (element.kind!) {
+    LabelFieldKind.pharmacy => values.pharmacy,
+    LabelFieldKind.itemName => values.itemName.toUpperCase(),
+    LabelFieldKind.price =>
+      values.price.replaceAll(RegExp(r'[^0-9.]'), ''),
+    LabelFieldKind.expiry => shortExpiry(values.expiry),
+    LabelFieldKind.code => values.code,
+    LabelFieldKind.batch => values.batch,
+    LabelFieldKind.freeText => element.sample,
+    LabelFieldKind.barcode => '',
+  };
+}
+
+/// 06/2028 becomes 06-28: the shape his own stickers print.
+String shortExpiry(String expiry) {
+  final match = RegExp(r'(\d{1,2})\s*[/\-.]\s*(\d{2,4})').firstMatch(expiry);
+  if (match == null) return '';
+  final month = match.group(1)!.padLeft(2, '0');
+  final year = match.group(2)!;
+  return '$month-${year.length == 4 ? year.substring(2) : year}';
+}
+
+/// One line where the file puts it. A turned line runs up the sticker from the
+/// point the file gives, which is how his price and expiry columns print.
+TextPainter _painter(String text, LabelDesignElement element) => TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: 'IBM Plex Sans Arabic',
+          fontSize: element.sizePt * kDotsPerPt,
+          height: 1.0,
+          fontWeight: element.bold ? FontWeight.w700 : FontWeight.w400,
+          color: const Color(0xFF000000),
+        ),
+      ),
+      textDirection: TextDirection.rtl,
+      maxLines: 1,
+    )..layout();
+
+void _paintText(Canvas canvas, String text, double x, double y, double size,
+    LabelDesignElement element, double labelWidth, Offset origin) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(
+        fontFamily: 'IBM Plex Sans Arabic',
+        fontSize: size,
+        height: 1.0,
+        fontWeight: element.bold ? FontWeight.w700 : FontWeight.w400,
+        color: const Color(0xFF000000),
+      ),
+    ),
+    textDirection: TextDirection.rtl,
+    maxLines: 1,
+  )..layout();
+  if (element.turned) {
+    canvas.save();
+    canvas.translate(x, y);
+    canvas.rotate(-math.pi / 2);
+    // The column is centred on the point the file gives across the sticker,
+    // and starts there running up it.
+    final along = element.align == 1 ? -painter.width / 2 : 0.0;
+    painter.paint(canvas, Offset(along, -painter.height / 2));
+    canvas.restore();
+    return;
+  }
+  final left = element.align == 1
+      ? origin.dx + (labelWidth - painter.width) / 2
+      : x;
+  painter.paint(canvas, Offset(left, y));
+}
+
+/// The bar: as wide as its own modules make it, centred on the sticker, at the
+/// height the file gives. A code the sticker cannot hold at two dots a module
+/// is not drawn as a comb; it is left off, and the caller says so.
+Rect _paintBars(Canvas canvas, LabelDesignElement element, LabelValues values,
+    double y, double height, double leftEdge, double rightEdge, Offset origin) {
+  final code = values.code.trim().isEmpty ? values.barcode : values.code;
+  final payload = code.trim().isEmpty ? values.barcode.trim() : code.trim();
+  if (payload.isEmpty) return Rect.zero;
+  // The fitter reserves the quiet zone itself, so the room it is given is the
+  // whole span between the columns, not the span less white again.
+  final room = (rightEdge - leftEdge).round();
+  final fit = fitBarcode(payload,
+      room: room,
+      quiet: 4,
+      asked: element.symbology,
+      minModule: 2,
+      maxModule: 2);
+  if (fit == null) return Rect.zero;
+  final drawn = fit.dots.toDouble();
+  final span = rightEdge - leftEdge;
+  final left = leftEdge + (span - drawn) / 2;
+  final type = switch (fit.symbology) {
+    BarcodeSymbology.itf => bc.Barcode.itf(),
+    BarcodeSymbology.code128 => bc.Barcode.code128(),
+    BarcodeSymbology.ean13 => bc.Barcode.ean13(),
+    BarcodeSymbology.code39 => bc.Barcode.code39(),
+  };
+  final value =
+      fit.symbology == BarcodeSymbology.itf && fit.value.length.isOdd
+          ? '0${fit.value}'
+          : fit.value;
+  final Iterable<bc.BarcodeElement> bars;
+  try {
+    bars = type.make(value, width: drawn, height: height);
+  } catch (_) {
+    return Rect.zero;
+  }
+  final ink = Paint()..color = const Color(0xFF000000);
+  for (final bar in bars) {
+    if (bar is! bc.BarcodeBar || !bar.black) continue;
+    canvas.drawRect(
+      Rect.fromLTWH(left + bar.left, y + bar.top,
+          bar.width <= 0 ? 1 : bar.width, bar.height),
+      ink,
+    );
+  }
+  return Rect.fromLTWH(left, y, drawn, height);
+}
+
+/// One sticker of the design, drawn as a bitmap the printer can take.
+Future<LabelBitmap> renderDesignLabel(LabelDesign design, LabelValues values,
+    {bool drawBars = true, bool sample = false}) async {
+  final width = design.widthDots;
+  final height = design.heightDots;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(
+      recorder, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
+  canvas.drawRect(
+      Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+      Paint()..color = const Color(0xFFFFFFFF));
+  final band = paintDesignLabel(canvas, design, values,
+      drawBars: drawBars, sample: sample);
+  return _bitmap(recorder, width, height, band);
+}
+
+/// The whole printed page: every sticker of the design's grid, each with its
+/// own values, at the margins and gaps the file sets. A sheet design of six
+/// columns and sixteen rows comes out as the sheet it describes.
+Future<LabelBitmap> renderDesignPage(LabelDesign design, List<LabelValues> values,
+    {bool drawBars = true, bool sample = false}) async {
+  final width = design.pageWidthDots;
+  final height = design.pageHeightDots;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(
+      recorder, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
+  canvas.drawRect(
+      Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+      Paint()..color = const Color(0xFFFFFFFF));
+  final slots = (design.columns < 1 ? 1 : design.columns) *
+      (design.rows < 1 ? 1 : design.rows);
+  var band = Rect.zero;
+  for (var i = 0; i < slots; i++) {
+    final (x, y) = design.slotOrigin(i);
+    final sticker = i < values.length
+        ? values[i]
+        : const LabelValues(pharmacy: '', itemName: '', price: '');
+    final rect = paintDesignLabel(
+      canvas,
+      design,
+      sticker,
+      drawBars: drawBars,
+      origin: Offset(x * kDotsPerCm, y * kDotsPerCm),
+      sample: sample,
+    );
+    if (i == 0) band = rect;
+  }
+  return _bitmap(recorder, width, height, band);
+}
+
+Future<LabelBitmap> _bitmap(
+    ui.PictureRecorder recorder, int width, int height, Rect band) async {
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(width, height);
+  final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  image.dispose();
+  picture.dispose();
+  final rowBytes = (width + 7) ~/ 8;
+  final rows = Uint8List(rowBytes * height);
+  if (data != null) {
+    final pixels = data.buffer.asUint8List();
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        final at = (y * width + x) * 4;
+        final alpha = pixels[at + 3];
+        final luma =
+            (pixels[at] * 299 + pixels[at + 1] * 587 + pixels[at + 2] * 114) ~/
+                1000;
+        if (alpha > 127 && luma < 128) {
+          rows[y * rowBytes + (x >> 3)] |= 0x80 >> (x & 7);
+        }
+      }
+    }
+  }
+  return LabelBitmap(
+    width: width,
+    height: height,
+    rows: rows,
+    barcodeLeft: band.isEmpty ? 0 : band.left.round(),
+    barcodeTop: band.isEmpty ? 0 : band.top.round(),
+    barcodeWidth: band.isEmpty ? 0 : band.width.round(),
+    barcodeHeight: band.isEmpty ? 0 : band.height.round(),
+  );
+}

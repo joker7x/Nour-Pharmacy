@@ -174,8 +174,17 @@ BarcodeFit? fitBarcode(
   // width first: the widest module that still leaves the full quiet zone
   // wins, and a code that cannot have it gets no bar rather than a bar with
   // no white beside it.
-  final white = quiet < 7 ? 7 : quiet;
-  final module = room ~/ (modules + white * 2);
+  // The full quiet zone when the paper allows, and the least a scanner will
+  // forgive (four modules) before the bar is refused outright: a narrower
+  // module is worse than no bar, and white is cheaper than thin bars.
+  var module = 0;
+  for (var white = quiet < 2 ? 2 : quiet; white >= 2; white--) {
+    final candidate = room ~/ (modules + white * 2);
+    if (candidate >= minModule) {
+      module = candidate;
+      break;
+    }
+  }
   if (module < minModule) return null;
   return BarcodeFit(
     value: value,

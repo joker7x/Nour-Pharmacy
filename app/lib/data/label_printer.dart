@@ -95,7 +95,14 @@ class LabelPrinter {
     // gives up its expiry, then the box barcode, before it gives up the bar.
     final choice = bar == null
         ? BarChoice(item.itemCode)
-        : values.barChoice(bar, room: probe.barcodeWidth);
+        : chosen.design != null
+            // An imported design already decided what the bar carries and how
+            // wide it is drawn; re-fitting it here would refuse a bar the
+            // design itself has room for.
+            ? BarChoice(values.barcode.trim().isEmpty
+                ? values.code.trim()
+                : values.barcode.trim())
+            : values.barChoice(bar, room: probe.barcodeWidth);
     // An item with no barcode and no numeric code of its own has nothing to
     // put in a bar: printing a bar out of letters makes a sticker that looks
     // printed and scans as nothing, which is worse than saying so.
@@ -133,6 +140,24 @@ class LabelPrinter {
       final slice = stickers.sublist(
           at, at + per > stickers.length ? stickers.length : at + per);
       final page = await renderPage(chosen, slice, drawBars: true);
+      // A design with a bar in it that came out with no bar at all: the code
+      // does not fit the space the design leaves at two dots a module, and a
+      // bar drawn thinner than that would not scan. Say so instead of handing
+      // him a sticker that looks printed and reads as nothing.
+      if (chosen.design != null &&
+          chosen.design!.hasBarcode &&
+          !page.hasBarcode) {
+        const message = 'الكود ده مش داخل في القالب عند 2 نقطة للموديول. '
+            'القالب بيحجز مسافة للسعر والصلاحية على الجنبين، '
+            'والبار محتاج مساحة أوسع.';
+        await PrintLog(store).add(PrintEntry(
+            at: DateTime.now(),
+            device: device.name,
+            kind: 'label',
+            ok: false,
+            message: message));
+        return const LabelPrintResult.failed(message);
+      }
       final job = labelJob(
         label: page,
         code: choice.value,

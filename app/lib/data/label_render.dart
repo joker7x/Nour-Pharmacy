@@ -8,6 +8,7 @@ import 'package:barcode/barcode.dart' as bc;
 
 import 'barcode_fit.dart';
 import 'label_bitmap.dart';
+import 'label_design_render.dart';
 import 'label_template.dart';
 
 /// Draws a label from the template he built, at the printer's own resolution.
@@ -62,7 +63,20 @@ Future<LabelBitmap> renderLabel(
   var bandWide = dotsWide - margin * 2;
   var bandHeight = 0;
 
-  if (template.shortRoll) {
+  // A label that came from his own design file is drawn from that file, line
+  // by line, where the file puts each one. Nothing in this app lays it out.
+  if (template.design != null) {
+    final rect =
+        paintDesignLabel(canvas, template.design!, values, drawBars: drawBars);
+    if (!rect.isEmpty) {
+      bandTop = rect.top;
+      bandLeft = rect.left;
+      bandWide = rect.width;
+      bandHeight = rect.height.round();
+    }
+  }
+
+  if (template.design == null && template.shortRoll) {
     final band = _drawShortRoll(canvas, template, values, dotsWide, dotsHigh,
         drawBars: drawBars, margin: margin);
     bandTop = band.top;
@@ -71,7 +85,10 @@ Future<LabelBitmap> renderLabel(
     bandHeight = band.height.round();
   }
 
-  for (final field in template.shortRoll ? const <LabelField>[] : template.fields) {
+  for (final field
+      in template.shortRoll || template.design != null
+          ? const <LabelField>[]
+          : template.fields) {
     if (!field.visible) continue;
     if (field.kind == LabelFieldKind.barcode) {
       final band = field.height.toDouble();

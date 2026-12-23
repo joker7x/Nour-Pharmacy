@@ -1,11 +1,12 @@
 import 'dart:convert';
 
 import 'barcode_fit.dart';
+import 'label_design.dart';
 
 /// One line on the label: what it is, how big, where it sits, and whether it
 /// prints at all. He asked for full control over the label, so the label is
 /// this list rather than a fixed drawing.
-enum LabelFieldKind { pharmacy, itemName, price, barcode, expiry, batch, freeText }
+enum LabelFieldKind { pharmacy, itemName, price, barcode, expiry, batch, code, freeText }
 
 enum LabelAlign { start, center, end }
 
@@ -115,6 +116,7 @@ class LabelField {
         LabelFieldKind.barcode => 'الباركود',
         LabelFieldKind.expiry => 'الصلاحية',
         LabelFieldKind.batch => 'التشغيلة',
+        LabelFieldKind.code => 'كود الصنف',
         LabelFieldKind.freeText => 'سطر من عندك',
       };
 }
@@ -135,6 +137,7 @@ class LabelTemplate {
     this.autoFit = true,
     this.perPage = 1,
     this.fields = defaultFields,
+    this.design,
   });
 
   final String name;
@@ -158,6 +161,12 @@ class LabelTemplate {
   final int narrow;
 
   final List<LabelField> fields;
+
+  /// The design this label was imported from, when it came from his own label
+  /// software. While it is here the label is drawn from it element by element
+  /// and the fields above are only a reading of it, so nothing in the app lays
+  /// the sticker out on its own.
+  final LabelDesign? design;
 
   /// True means the label lays itself out on the paper: the type sizes, the
   /// bar's height and the white around it all come from the width and height
@@ -189,6 +198,7 @@ class LabelTemplate {
         LabelFieldKind.pharmacy => 1.0,
         LabelFieldKind.expiry => 0.85,
         LabelFieldKind.batch => 0.85,
+        LabelFieldKind.code => 0.85,
         LabelFieldKind.freeText => 0.85,
         LabelFieldKind.barcode => 0,
       };
@@ -366,6 +376,8 @@ class LabelTemplate {
     bool? autoFit,
     int? perPage,
     List<LabelField>? fields,
+    LabelDesign? design,
+    bool clearDesign = false,
   }) =>
       LabelTemplate(
         name: name ?? this.name,
@@ -380,6 +392,7 @@ class LabelTemplate {
         autoFit: autoFit ?? this.autoFit,
         perPage: perPage ?? this.perPage,
         fields: fields ?? this.fields,
+        design: clearDesign ? null : (design ?? this.design),
       );
 
   Map<String, dynamic> toJson() => {
@@ -395,6 +408,7 @@ class LabelTemplate {
         'autoFit': autoFit,
         'perPage': perPage,
         'fields': [for (final field in fields) field.toJson()],
+        if (design != null) 'design': design!.toJson(),
       };
 
   static LabelTemplate fromJson(Map<String, dynamic> json) {
@@ -420,10 +434,17 @@ class LabelTemplate {
         speed: (json['speed'] as num?)?.toInt() ?? 4,
         rotation: (json['rotation'] as num?)?.toInt() ?? 0,
         narrow: (json['narrow'] as num?)?.toInt() ?? 2,
+        // An imported design is never laid out by the app again: it prints the
+        // file's own numbers or nothing.
+        autoFit: json['autoFit'] != false,
         fields: [
           for (final field in (json['fields'] as List? ?? const []))
             LabelField.fromJson(field as Map<String, dynamic>)
         ],
+        design: json['design'] is Map
+            ? LabelDesign.fromJson(
+                Map<String, dynamic>.from(json['design'] as Map))
+            : null,
       );
   }
 
@@ -544,6 +565,7 @@ class LabelValues {
           },
         LabelFieldKind.expiry => expiry.isEmpty ? '' : 'صلاحية $expiry',
         LabelFieldKind.batch => batch.isEmpty ? '' : 'تشغيلة $batch',
+        LabelFieldKind.code => code,
         LabelFieldKind.freeText => field.text,
       };
 }

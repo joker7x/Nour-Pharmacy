@@ -118,8 +118,11 @@ void main() {
     // with the least white a scanner will forgive rather than vanishing.
     final narrow = await jobOf(withBar(quietZone: 10));
     expect(narrow.contains('BARCODE'), isTrue);
+    // A quiet zone wider than the paper cannot be had in full: the white
+    // shrinks to what is left over, and the bar still prints. A bar that
+    // vanished because he asked for generous white would be the worse answer.
     final wide = await jobOf(withBar(quietZone: 60));
-    expect(wide.contains('BARCODE'), isFalse);
+    expect(wide.contains('BARCODE'), isTrue);
   });
 
   test('the bar height he sets is the bar height printed', () async {

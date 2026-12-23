@@ -1,9 +1,11 @@
 import 'dart:typed_data';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/label_design.dart';
 import '../../data/label_png.dart';
 import '../../data/label_render.dart';
 import '../../data/label_template.dart';
@@ -30,6 +32,10 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   Uint8List? _picture;
   int _draws = 0;
   bool _loading = true;
+
+  /// What the last import read, in one line, and anything it could not draw.
+  String? _importNote;
+  List<String> _importWarnings = const [];
   final TextEditingController _shopName = TextEditingController();
 
   @override
@@ -117,7 +123,55 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     ]));
   }
 
-  Future<void> _save() async {
+  /// Takes a label design straight from his own program: the file he exports
+  /// on the desktop, opened on the phone, and printed exactly as it is drawn.
+  /// No questions and no wizard — whatever the file says is what prints.
+  Future<void> _importDesign() async {
+    const group = XTypeGroup(
+        label: 'قالب ليبل فارما فلاي', extensions: ['fld', 'FLD', 'txt']);
+    final file = await openFile(acceptedTypeGroups: [group]);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    final design = LabelDesign.fromBytes(bytes, fileName: file.name);
+    if (!mounted) return;
+    if (design == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('الملف ده مش قالب ليبل من فارما فلاي')));
+      return;
+    }
+    final template = LabelTemplate(
+      name: design.name.isEmpty ? 'ليبل مستورد' : design.name,
+      widthMm: design.widthMm,
+      heightMm: design.heightMm,
+      gapMm: 0,
+      perPage: design.perPage,
+      autoFit: false,
+      design: design,
+      fields: design.asFields(),
+    );
+    final notes = <String>[
+      if (design.unknownTypes.isNotEmpty)
+        'عناصر مش مفهومة (${design.unknownTypes.join('، ')}) — مش هتتطبع',
+      if (!design.hasBarcode) 'القالب مفيهوش باركود',
+    ];
+    setState(() {
+      _template = template;
+      _importWarnings = notes;
+      _importNote = '${design.name.isEmpty ? 'قالب مستورد' : design.name} — '
+          'ليبل ${_cm(design.widthCm)} × ${_cm(design.heightCm)} سم، '
+          'صفحة ${_cm(design.pageWidthCm)} × ${_cm(design.pageHeightCm)} سم '
+          'فيها ${design.perPage}، ${design.elements.length} عناصر';
+    });
+    await _draw();
+    await _save(quiet: true);
+  }
+
+  static String _cm(double value) {
+    final text = value.toStringAsFixed(2);
+    return text.replaceAll(RegExp(r'\.?0+$'), '');
+  }
+
+  Future<void> _save({bool quiet = false}) async {
     final name = _template.name;
     final list = [..._saved.where((t) => t.name != name), _template];
     final store = ref.read(storeProvider);
@@ -130,6 +184,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     setState(() {
       _saved = list;
     });
+    if (quiet) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('اتحفظ — وهيتطبق على كل الأصناف')),
     );
@@ -153,9 +208,13 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            _importBar(palette),
+                            const SizedBox(height: 10),
                             _preview(palette),
                             const SizedBox(height: 10),
-                            _card(palette),
+                            _template.design == null
+                                ? _card(palette)
+                                : _designCard(palette),
                             const SizedBox(height: 10),
                             _facts(palette),
                             TextButton(
@@ -200,6 +259,96 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
           ],
         ),
       );
+
+  /// The one door the design comes in through.
+  Widget _importBar(Palette palette) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OutlinedButton.icon(
+            onPressed: _importDesign,
+            icon: Icon(Icons.upload_file, size: 18, color: palette.accent),
+            label: const Text('استيراد قالب من فارما فلاي (.fld)'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: palette.ink,
+              side: BorderSide(color: palette.line),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Radii.field)),
+            ),
+          ),
+          if (_importNote != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(_importNote!,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 11.5, color: palette.muted)),
+            ),
+          for (final warning in _importWarnings)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(warning,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 11.5, color: palette.warn)),
+            ),
+        ],
+      );
+
+  /// What an imported design prints, in the file's own numbers. The manual
+  /// steppers are not shown here on purpose: they would change a template that
+  /// is no longer the one being drawn.
+  Widget _designCard(Palette palette) {
+    final design = _template.design!;
+    final rows = <(IconData, String)>[
+      (Icons.straighten,
+          'ليبل ${_cm(design.widthCm)} × ${_cm(design.heightCm)} سم، '
+              'صفحة ${_cm(design.pageWidthCm)} × ${_cm(design.pageHeightCm)} سم، '
+              '${design.perPage} في الصفحة'),
+      (Icons.format_list_numbered,
+          '${design.elements.length} عناصر من ملفه، مكان كل واحد زي ما هو مكتوب'),
+      (Icons.qr_code_2, 'البار بعرضه الطبيعي في نص المسافة بين السعر والصلاحية'),
+      (Icons.restart_alt, 'ترجع للتحكم اليدوي في الليبل'),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(color: palette.line),
+      ),
+      child: Column(
+        children: [
+          for (final (icon, text) in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  Icon(icon, size: 17, color: palette.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(text,
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                            fontSize: 12.5, height: 1.35, color: palette.ink)),
+                  ),
+                ],
+              ),
+            ),
+          TextButton(
+            onPressed: () {
+              setState(() {
+                _template = LabelTemplate.shipped;
+                _importNote = null;
+                _importWarnings = const [];
+              });
+              _draw();
+            },
+            child: Text('امسح القالب وارجع لليبل اليدوي',
+                style: TextStyle(fontSize: 12.5, color: palette.muted)),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _preview(Palette palette) => Container(
         padding: const EdgeInsets.all(12),

@@ -142,9 +142,11 @@ void main() {
         pharmacy: 'صيدلية النور', name: 'أوجمنتين 1 جم', price: '87.50 جم');
     // Twelve digits fit, because Code 128 pairs them up.
     expect(barcodeFits(label, '010070738776'), isTrue);
-    // Sixteen digits are 268 dots at two dots a module, wider than the band
-    // with a quiet zone either side, so there is no bar.
-    expect(barcodeFits(label, '0100707387769383'), isFalse);
+    // Sixteen digits are 268 dots at two dots a module, and the band is 280:
+    // it still fits, with four dots of white either side.
+    expect(barcodeFits(label, '0100707387769383'), isTrue);
+    // Eighteen digits are 290 dots and no longer fit inside the band.
+    expect(barcodeFits(label, '010070738776938307'), isFalse);
     expect(barcodeFits(label, ']C16224008407430'), isFalse);
     expect(barcodeFits(label, 'د}16225000052949'), isFalse);
     final job = labelJob(
