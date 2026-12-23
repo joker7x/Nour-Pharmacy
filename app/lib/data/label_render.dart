@@ -247,12 +247,6 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
       .where((f) => f.kind == LabelFieldKind.expiry && f.visible)
       .firstOrNull;
 
-  // The placement is his own template file, read in centimetres and laid out
-  // here in dots: the pharmacy's name at the top left, the bar across the
-  // middle, the item's name along the bottom, and the expiry and the price
-  // turned a quarter turn on the two edges.
-  double cm(double value) => value * 80;
-
   void at(String text, double x, double y, double size, {double? widest}) {
     if (text.isEmpty) return;
     TextPainter make(double fontSize) => TextPainter(
@@ -276,9 +270,9 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
     painter.paint(canvas, Offset(x, y));
   }
 
-  /// A line turned a quarter turn, running up the label from [x], [y].
-  void turned(String text, double x, double y, double size) {
-    if (text.isEmpty) return;
+
+
+  double textWidth(String text, double size) {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
@@ -292,54 +286,81 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
       textDirection: TextDirection.rtl,
       maxLines: 1,
     )..layout();
-    canvas.save();
-    canvas.translate(x, y);
-    canvas.rotate(-math.pi / 2);
-    painter.paint(canvas, Offset(0, -painter.height / 2));
-    canvas.restore();
+    return painter.width;
   }
 
-  // Pharmacy name: x 0, y 0.04 cm, 8 pt bold, left.
-  if (shopField != null) {
-    at(values.pharmacy, cm(0.02), cm(0.02), shopField.fontSize,
-        widest: cm(2.9));
+  /// A line that ends at [right] instead of starting at a left edge.
+  void atRight(String text, double right, double y, double size,
+      {double? widest}) {
+    if (text.isEmpty) return;
+    var s = size;
+    var w = textWidth(text, s);
+    final room = widest ?? right - 2;
+    if (w > room && w > 0) {
+      s = s * room / w;
+      w = room;
+    }
+    at(text, right - w, y, s);
   }
 
-  // The bar: x 0.5 cm, y 0.355 cm, height 12 pt, no digits under it.
-  const barLeft = 40.0;
-  const barTop = 28.0;
-  const barWide = 216.0;
-  final barHigh = (band?.height ?? 34).toDouble();
+  // Auto-layout, the way his own label software behaves: the bar takes its
+  // widest whole-dot width first, and the words take what is left around it.
+  // The bar sits between two text lines, the code under the bar, and the
+  // pharmacy's name and the price share the top line while the item's name
+  // and the expiry share the bottom one. Nothing is dropped, nothing overlaps.
+  const edge = 2.0;
+  final topSize = shopField?.fontSize ?? 11;
+  final priceSize = priceField?.fontSize ?? topSize;
+  final bottomSize = nameField?.fontSize ?? 9;
+  final digitsHigh = showCode ? 11.0 : 0.0;
+  final bottomY = dotsHigh - bottomSize * 1.1 - 2;
+  final digitsY = bottomY - digitsHigh - 1;
+  // A line is 1.1 of its type size, the factor the painter uses, so the bar
+  // starts below the name instead of on top of it.
+  const topY = 2.0;
+  final barTop = topY + topSize * 1.1 + 1;
+  final barHigh = math.max(8.0, digitsY - barTop - 1);
+  final room = dotsWide - edge * 2;
   final field = band ?? const LabelField(kind: LabelFieldKind.barcode);
-  final choice = values.barChoice(field, room: barWide.round());
+  final choice = values.barChoice(field, room: room.round());
+
+  // The price on the right of the top line, the pharmacy's name on its left.
+  final priceText = values.price.replaceAll(RegExp(r'[^0-9.]'), '');
+  final priceWide = priceText.isEmpty ? 0.0 : textWidth(priceText, priceSize) + 6;
+  if (shopField != null) {
+    at(values.pharmacy, edge, topY, topSize,
+        widest: math.max(0, room - priceWide));
+  }
+  if (priceField != null) {
+    atRight(priceText, dotsWide - edge, topY, priceSize,
+        widest: room * 0.45);
+  }
+
+  // The bar across the whole sticker, as wide as whole dots allow.
   if (drawBars && choice.value.isNotEmpty) {
-    _drawBars(canvas, choice.value, field, barLeft, barTop,
-        (barLeft * 2 + barWide).round(), barHigh,
+    _drawBars(canvas, choice.value, field, edge, barTop, dotsWide, barHigh,
         allowEan: true,
         maxModule: template.narrow,
         minModule: 1);
   }
   if (showCode && choice.value.isNotEmpty) {
-    at(choice.value, barLeft, barTop + barHigh + 1, 11);
+    at(choice.value, edge, digitsY, 11);
   }
 
-  // Expiry, turned, on the left edge: x 0.4 cm, y 0.9 cm, 6 pt.
-  if (expiryField != null) {
-    turned(_shortExpiry(values.expiry), 20, 97, expiryField.fontSize);
-  }
-  // Price, turned, on the right edge: x 3.2 cm, y 0.99 cm, 10 pt.
-  if (priceField != null) {
-    turned(values.price.replaceAll(RegExp(r'[^0-9.]'), ''), 268, 97,
-        priceField.fontSize);
-  }
-
-  // Item name along the bottom: x 0, y 1 cm, 5.8 pt bold.
+  // The expiry on the right of the bottom line, the item's name on its left.
+  final expiryText = _shortExpiry(values.expiry);
+  final expiryWide =
+      expiryText.isEmpty ? 0.0 : textWidth(expiryText, bottomSize) + 6;
   if (nameField != null) {
-    at(values.itemName.toUpperCase(), 40, cm(0.98), nameField.fontSize,
-        widest: cm(2.6));
+    at(values.itemName.toUpperCase(), edge, bottomY, bottomSize,
+        widest: math.max(0, room - expiryWide));
+  }
+  if (expiryField != null) {
+    atRight(expiryText, dotsWide - edge, bottomY, bottomSize,
+        widest: room * 0.4);
   }
 
-  return Rect.fromLTWH(barLeft, barTop, barWide, barHigh);
+  return Rect.fromLTWH(edge, barTop, room, barHigh);
 }
 
 /// 06/2028 becomes 06/28: the short form his stickers carry.
@@ -348,7 +369,7 @@ String _shortExpiry(String expiry) {
   if (match == null) return '';
   final month = match.group(1)!.padLeft(2, '0');
   final year = match.group(2)!;
-  return '$month/${year.length == 4 ? year.substring(2) : year}';
+  return '$month-${year.length == 4 ? year.substring(2) : year}';
 }
 
 /// A rectangle from the label's own frame as it lands in the turned bitmap.

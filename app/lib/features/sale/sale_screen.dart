@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
+import '../../data/scan_lookup.dart';
+
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
@@ -204,7 +206,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   Future<void> _addByBarcode() async {
     final code = await scanBarcode(context);
     if (code == null || !mounted) return;
-    final item = await ref.read(storeProvider).itemByCode(code);
+    final item = await itemForScan(ref.read(storeProvider), code);
     if (!mounted) return;
     if (item == null || item.hidden) {
       ScaffoldMessenger.of(context).showSnackBar(
