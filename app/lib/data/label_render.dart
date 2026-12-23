@@ -230,101 +230,116 @@ Future<LabelBitmap> renderPage(
 Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
     int dotsWide, int dotsHigh,
     {required bool drawBars, required double margin}) {
-  final wide = dotsWide - margin * 2;
   final band = template.fields
       .where((f) => f.kind == LabelFieldKind.barcode && f.visible)
       .firstOrNull;
   final showCode = band == null ? false : band.showText;
-  final nameField = template.fields
-      .where((f) => f.kind == LabelFieldKind.itemName && f.visible)
-      .firstOrNull;
   final shopField = template.fields
       .where((f) => f.kind == LabelFieldKind.pharmacy && f.visible)
       .firstOrNull;
+  final nameField = template.fields
+      .where((f) => f.kind == LabelFieldKind.itemName && f.visible)
+      .firstOrNull;
+  final priceField = template.fields
+      .where((f) => f.kind == LabelFieldKind.price && f.visible)
+      .firstOrNull;
+  final expiryField = template.fields
+      .where((f) => f.kind == LabelFieldKind.expiry && f.visible)
+      .firstOrNull;
 
-  // Four bands, top to bottom, the way his own label software lays it out:
-  // the pharmacy's name, the item's name, the bar with the digits under it,
-  // then the expiry. The two numbers he can set — the item name's size and the
-  // bar's height — come from the template, so the picture on the screen and
-  // the sticker on the paper are the same sticker.
-  final vMargin = 4.0;
-  final shopHigh = shopField == null ? 0.0 : 13.0;
-  final nameHigh = (nameField?.fontSize ?? 20) * 1.1;
-  final codeHigh = showCode ? (dotsHigh * 0.12).roundToDouble() : 0.0;
-  final expiryHigh = 13.0;
-  final gaps = (shopHigh > 0 ? 1 : 0) + 1 + 1;
-  final most = dotsHigh -
-      vMargin * 2 -
-      shopHigh -
-      nameHigh -
-      codeHigh -
-      expiryHigh -
-      gaps;
-  final barHigh =
-      (band?.height ?? most).clamp(14.0, most < 14 ? 14.0 : most).toDouble();
+  // The placement is his own template file, read in centimetres and laid out
+  // here in dots: the pharmacy's name at the top left, the bar across the
+  // middle, the item's name along the bottom, and the expiry and the price
+  // turned a quarter turn on the two edges.
+  double cm(double value) => value * 80;
 
-  void line(String text, double fontSize, double top, double high) {
+  void at(String text, double x, double y, double size, {double? widest}) {
     if (text.isEmpty) return;
-    TextPainter make(double size) => TextPainter(
+    TextPainter make(double fontSize) => TextPainter(
           text: TextSpan(
             text: text,
             style: TextStyle(
                 fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: size,
+                fontSize: fontSize,
                 height: 1.1,
                 fontWeight: FontWeight.w700,
                 color: const Color(0xFF000000)),
           ),
           textDirection: TextDirection.rtl,
-          textAlign: TextAlign.center,
           maxLines: 1,
         )..layout();
-    // The line is set as big as its band allows and then narrowed to the
-    // sticker: a name cut off with dots is worse than a name a size smaller.
-    // It is measured unwrapped first, so a long name is not mistaken for the
-    // width of its first word.
-    var painter = make(fontSize);
-    if (painter.width > wide && painter.width > 0) {
-      painter = make(fontSize * wide / painter.width);
+    var painter = make(size);
+    final room = widest ?? dotsWide - x - 2;
+    if (painter.width > room && painter.width > 0) {
+      painter = make(size * room / painter.width);
     }
-    if (painter.height > high && painter.height > 0) {
-      painter = make(fontSize * high / painter.height);
-    }
-    painter.paint(canvas, Offset(margin + (wide - painter.width) / 2, top));
+    painter.paint(canvas, Offset(x, y));
   }
 
-  var top = vMargin;
+  /// A line turned a quarter turn, running up the label from [x], [y].
+  void turned(String text, double x, double y, double size) {
+    if (text.isEmpty) return;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+            fontFamily: 'IBM Plex Sans Arabic',
+            fontSize: size,
+            height: 1.1,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF000000)),
+      ),
+      textDirection: TextDirection.rtl,
+      maxLines: 1,
+    )..layout();
+    canvas.save();
+    canvas.translate(x, y);
+    canvas.rotate(-math.pi / 2);
+    painter.paint(canvas, Offset(0, -painter.height / 2));
+    canvas.restore();
+  }
+
+  // Pharmacy name: x 0, y 0.04 cm, 8 pt bold, left.
   if (shopField != null) {
-    line(values.pharmacy, shopHigh / 1.15, top, shopHigh);
-    top += shopHigh + 1;
+    at(values.pharmacy, cm(0.02), cm(0.02), shopField.fontSize,
+        widest: cm(2.9));
   }
-  // The item's name in capitals, the way the sticker in his hand reads.
-  line(values.itemName.toUpperCase(), nameField?.fontSize ?? 20, top, nameHigh);
-  top += nameHigh + 1;
 
+  // The bar: x 0.5 cm, y 0.355 cm, height 12 pt, no digits under it.
+  const barLeft = 40.0;
+  const barTop = 28.0;
+  const barWide = 216.0;
+  final barHigh = (band?.height ?? 34).toDouble();
   final field = band ?? const LabelField(kind: LabelFieldKind.barcode);
-  // The bar gets the paper, not the text margin: on a 38 mm sticker the code
-  // runs almost edge to edge, the way the sticker in his hand does.
-  const barMargin = 2.0;
-  final barWide = dotsWide - barMargin * 2;
   final choice = values.barChoice(field, room: barWide.round());
-  final barTop = top;
   if (drawBars && choice.value.isNotEmpty) {
-    _drawBars(canvas, choice.value, field, barMargin, barTop, dotsWide, barHigh,
-        allowEan: choice.allowEan, maxModule: template.narrow);
+    _drawBars(canvas, choice.value, field, barLeft, barTop,
+        (barLeft * 2 + barWide).round(), barHigh,
+        allowEan: choice.allowEan,
+        maxModule: template.narrow,
+        minModule: 1);
   }
-  top += barHigh;
-
-  // The digits under the bar: drawn by us, once, where the picture shows them.
   if (showCode && choice.value.isNotEmpty) {
-    line(choice.value, codeHigh / 1.2, top + 1, codeHigh);
+    at(choice.value, barLeft, barTop + barHigh + 1, 11);
   }
-  top += codeHigh + 1;
 
-  // The expiry as MM/YY, at the bottom, readable at a glance.
-  line(_shortExpiry(values.expiry), expiryHigh / 1.15, top, expiryHigh);
+  // Expiry, turned, on the left edge: x 0.4 cm, y 0.9 cm, 6 pt.
+  if (expiryField != null) {
+    turned(_shortExpiry(values.expiry), 20, 97, expiryField.fontSize);
+  }
+  // Price, turned, on the right edge: x 3.2 cm, y 0.99 cm, 10 pt.
+  if (priceField != null) {
+    turned(values.price.replaceAll(RegExp(r'[^0-9.]'), ''), 268, 97,
+        priceField.fontSize);
+  }
 
-  return Rect.fromLTWH(barMargin, barTop, barWide, barHigh);
+  // Item name along the bottom: x 0, y 1 cm, 5.8 pt bold.
+  if (nameField != null) {
+    at(values.itemName.toUpperCase(), 40, cm(0.98), nameField.fontSize,
+        widest: cm(2.6));
+  }
+
+  return Rect.fromLTWH(barLeft, barTop, barWide, barHigh);
 }
 
 /// 06/2028 becomes 06/28: the short form his stickers carry.
@@ -341,7 +356,7 @@ String _shortExpiry(String expiry) {
 /// screen is the label on the paper.
 void _drawBars(Canvas canvas, String code, LabelField field, double margin,
     double top, int dotsWide, double band,
-    {bool allowEan = true, int maxModule = 4}) {
+    {bool allowEan = true, int maxModule = 4, int minModule = 2}) {
   final width = dotsWide - margin * 2;
   if (width <= 0 || band <= 0) return;
   // The same choice the printer is given: EAN-13 for a real 13-digit code,
@@ -351,20 +366,28 @@ void _drawBars(Canvas canvas, String code, LabelField field, double margin,
       quiet: field.quietZone,
       asked: field.symbology,
       allowEan: allowEan,
-      maxModule: maxModule);
+      maxModule: maxModule,
+      minModule: minModule);
   if (fit == null) return;
   final type = switch (fit.symbology) {
+    BarcodeSymbology.itf => bc.Barcode.itf(),
     BarcodeSymbology.code128 => bc.Barcode.code128(),
     BarcodeSymbology.ean13 => bc.Barcode.ean13(),
     BarcodeSymbology.code39 => bc.Barcode.code39(),
   };
+  // Interleaved 2 of 5 needs its digits in pairs: an odd count gets a leading
+  // zero, the way his own label software does it.
+  final value =
+      fit.symbology == BarcodeSymbology.itf && fit.value.length.isOdd
+          ? '0${fit.value}'
+          : fit.value;
   // Drawn at the width it will really print at, not stretched across the band:
   // the picture must show a bar that leaves white either side of it.
   final drawn = fit.dots.toDouble();
   final left = margin + ((width - drawn) / 2).clamp(0.0, width);
   final Iterable<bc.BarcodeElement> bars;
   try {
-    bars = type.make(fit.value, width: drawn, height: band);
+    bars = type.make(value, width: drawn, height: band);
   } catch (_) {
     return;
   }

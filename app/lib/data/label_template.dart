@@ -13,7 +13,9 @@ enum LabelAlign { start, center, end }
 /// control over the barcode, so it is not one fixed thing any more.
 enum BarcodeEncode { itemBarcode, itemCode, composite, price, name, custom }
 
-enum BarcodeSymbology { code128, ean13, code39 }
+/// What a bar can be drawn in. Interleaved 2 of 5 is first because that is
+/// what his own label software prints and what his scanner is tuned to.
+enum BarcodeSymbology { itf, code128, ean13, code39 }
 
 class LabelField {
   const LabelField({
@@ -219,12 +221,19 @@ class LabelTemplate {
     widthMm: 38,
     heightMm: 12.5,
     gapMm: 0,
-    perPage: 2,
+    perPage: 1,
     narrow: 4,
     fields: [
-      LabelField(kind: LabelFieldKind.pharmacy, fontSize: 12),
-      LabelField(kind: LabelFieldKind.itemName, fontSize: 20),
-      LabelField(kind: LabelFieldKind.barcode, height: 29, quietZone: 6),
+      LabelField(kind: LabelFieldKind.pharmacy, fontSize: 22),
+      LabelField(kind: LabelFieldKind.itemName, fontSize: 16),
+      LabelField(kind: LabelFieldKind.expiry, fontSize: 13),
+      LabelField(kind: LabelFieldKind.price, fontSize: 20),
+      LabelField(
+          kind: LabelFieldKind.barcode,
+          height: 34,
+          quietZone: 6,
+          symbology: BarcodeSymbology.itf,
+          showText: false),
     ],
   );
 

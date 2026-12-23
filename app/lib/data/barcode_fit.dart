@@ -47,9 +47,21 @@ int modulesFor(String value, BarcodeSymbology symbology) {
       return 95;
     case BarcodeSymbology.code39:
       return (value.length + 2) * 13;
+    case BarcodeSymbology.itf:
+      // Interleaved 2 of 5: a start of four modules, nine modules a digit
+      // (two digits share five bars and five spaces), and a stop of five.
+      return 4 + 9 * _itfDigits(value).length + 5;
     case BarcodeSymbology.code128:
       return 11 * code128Symbols(value) + 13;
   }
+}
+
+/// Interleaved 2 of 5 carries digits in pairs, so an odd count gets a leading
+/// zero — the way every label program does it — and anything that is not
+/// digits at all cannot be printed in it.
+String _itfDigits(String value) {
+  final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+  return digits.length.isOdd ? '0$digits' : digits;
 }
 
 /// The symbols a Code 128 needs for [value], choosing code set C wherever two
@@ -96,6 +108,13 @@ int code128Symbols(String value) {
 /// Code 128 of the same digits does not, and everything else stays Code 128.
 BarcodeSymbology symbologyFor(String value, BarcodeSymbology asked) {
   if (asked == BarcodeSymbology.code39) return asked;
+  // Interleaved 2 of 5 is what his own software prints: when it is asked for,
+  // it is what goes on the paper, as long as the value is digits.
+  if (asked == BarcodeSymbology.itf) {
+    return symbologyAccepts(BarcodeSymbology.itf, value)
+        ? BarcodeSymbology.itf
+        : BarcodeSymbology.code128;
+  }
   return isEan13(value) ? BarcodeSymbology.ean13 : BarcodeSymbology.code128;
 }
 
@@ -106,6 +125,10 @@ bool symbologyAccepts(BarcodeSymbology symbology, String code) {
   switch (symbology) {
     case BarcodeSymbology.code128:
       return true;
+    case BarcodeSymbology.itf:
+      // Digits only, and at least two of them: an empty pair is not a bar.
+      final digits = code.replaceAll(RegExp(r'[^0-9]'), '');
+      return digits.length >= 2 && digits.length == code.length;
     case BarcodeSymbology.ean13:
       return RegExp(r'^\d{12,13}$').hasMatch(code);
     case BarcodeSymbology.code39:
@@ -131,7 +154,9 @@ BarcodeFit? fitBarcode(
       ? symbologyFor(value, asked ?? BarcodeSymbology.code128)
       : (asked == BarcodeSymbology.code39
           ? BarcodeSymbology.code39
-          : BarcodeSymbology.code128);
+          : (asked == BarcodeSymbology.itf
+              ? BarcodeSymbology.itf
+              : BarcodeSymbology.code128));
   if (!symbologyAccepts(symbology, value)) return null;
   final modules = modulesFor(value, symbology);
   final usable = room - quiet * 2;

@@ -123,6 +123,11 @@ Barcode? docBarcodeType(BarcodeSymbology symbology, String value) {
   // where a Code 128 of the same digits would not.
   symbology = symbologyFor(value, symbology);
   switch (symbology) {
+    case BarcodeSymbology.itf:
+      final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+      return digits.length >= 2 && digits.length == value.length
+          ? Barcode.itf()
+          : null;
     case BarcodeSymbology.code128:
       return Barcode.code128();
     case BarcodeSymbology.ean13:

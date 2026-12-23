@@ -100,6 +100,7 @@ void main() {
     final saved = LabelTemplate.decodeAll(settings['label.templates'] ?? '');
     expect(saved, hasLength(1));
     expect(saved.first.heightMm, 12.5);
+    expect(saved.first.perPage, 1);
     expect(settings['label.default'], saved.first.name);
   });
 }

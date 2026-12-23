@@ -47,15 +47,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadFonts);
 
-  test('one tap feeds one 38 x 25 page with two stickers on it', () async {
+  test('one tap feeds exactly one 38 x 12.5 label', () async {
+    // His own template file prints one 38 x 12.5 label per job.
     final template = LabelPrinter.templateFor(const {});
     expect(template.heightMm, 12.5);
-    expect(template.perPage, 2);
-    expect(template.pageHeightMm, 25);
+    expect(template.perPage, 1);
+    expect(template.pageHeightMm, 12.5);
 
     final page = await renderPage(template, [values], drawBars: true);
     expect(page.width, 304);
-    expect(page.height, 200);
+    expect(page.height, 100);
 
     final job = labelJob(
         label: page,
@@ -63,31 +64,15 @@ void main() {
         template: template,
         barsInBitmap: true);
     final ascii = latin1.decode(job.where((b) => b < 128).toList());
-    expect(ascii, contains('SIZE 304 dot, 200 dot\r\n'));
+    expect(ascii, contains('SIZE 304 dot, 100 dot\r\n'));
     expect(ascii, contains('GAP 0 mm, 0 mm\r\n'));
-    expect(ascii, contains('BITMAP 0,0,38,200,0,'));
+    expect(ascii, contains('BITMAP 0,0,38,100,0,'));
     expect(ascii, contains('PRINT 1,1\r\n'));
     expect(ascii, isNot(contains('BARCODE')));
     expect(ascii, isNot(contains('TEXT')));
 
-    // One item fills the top half and leaves the second half empty: repeating
-    // the same item wastes a label.
+    // One label, printed once.
     expect(inkIn(page, 0, 100), greaterThan(1000));
-    expect(inkIn(page, 100, 100), 0);
-
-    // Two items fill the page, one sticker each, in the order they were given.
-    const second = LabelValues(
-      pharmacy: 'صيدلية الزين الحديثة',
-      itemName: 'BRONCHOPHANE 125ML SYP',
-      price: '42.00 جم',
-      code: '6224008407430',
-      barcode: '6224008407430',
-      expiry: '11/2027',
-    );
-    final two = await renderPage(template, [values, second], drawBars: true);
-    expect(inkIn(two, 0, 100), greaterThan(1000));
-    expect(inkIn(two, 100, 100), greaterThan(1000));
-    expect(two.height, 200);
   });
 
   test('an old 38 x 25 template is migrated on the way in', () {

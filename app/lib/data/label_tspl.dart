@@ -97,6 +97,7 @@ Uint8List labelJob({
       BarcodeSymbology.code128 => '128',
       BarcodeSymbology.ean13 => 'EAN13',
       BarcodeSymbology.code39 => '39',
+      BarcodeSymbology.itf => 'I2OF5',
     };
     job.add(utf8.encode('BARCODE ${bar.x},${bar.y},"$type",'
         '${label.barcodeHeight},'
