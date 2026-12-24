@@ -76,7 +76,53 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('a sale between the count and the save is not overwritten',
+  testWidgets('a sale before he counts the row is not counted as a shortage',
+      (tester) async {
+    tester.view.physicalSize = const Size(392 * 2, 850 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    final store = MemoryPharmacyStore();
+    await store.upsertItem(_item());
+    final container = ProviderContainer(
+      overrides: [storeProvider.overrideWithValue(store)],
+    );
+    addTearDown(container.dispose);
+
+    // The page is open and says 24.
+    await tester.pumpWidget(frame(const StockCountScreen(), container));
+    await settle(tester);
+
+    // One box sells before he ever reaches that row.
+    await store.applyStockDeltas(
+        [const StockDelta(itemId: 1, packsDelta: -1, unitsDelta: 0)]);
+    await store.recordStockMovements([
+      StockMovement(
+        id: 'sale:1:1',
+        itemId: 1,
+        refType: 'sale',
+        refId: 'sale-1',
+        packsDelta: -1,
+        unitsDelta: 0,
+        at: DateTime.now().toIso8601String(),
+      ),
+    ]);
+
+    // He looks at the shelf, sees 23, and counts 23 — which is the truth.
+    await count(tester, 23);
+    await tester.tap(find.text('حفظ الجرد'));
+    await settle(tester);
+
+    // 23 stays 23, and nothing but the sale explains the difference.
+    expect((await store.itemById(1))!.stockPacks, 23);
+    final movements = await store.movementsForItem(1);
+    expect(movements.where((row) => row.refType == 'adjust'), isEmpty,
+        reason: 'he counted what is actually there');
+    expect(movements.where((row) => row.refType == 'sale').length, 1);
+    expect(find.textContaining('مفيش فرق في حاجة'), findsOneWidget);
+  });
+
+  testWidgets('a sale after he counted the row is refused, not subtracted twice',
       (tester) async {
     tester.view.physicalSize = const Size(392 * 2, 850 * 2);
     tester.view.devicePixelRatio = 2;
@@ -94,39 +140,50 @@ void main() {
     // He counts 15 where the app says 24: a difference of -9.
     await count(tester, 15);
 
-    // While the page is open, one box sells. The ledger now says 23.
-    await store.applyStockDeltas([const StockDelta(itemId: 1, packsDelta: -1, unitsDelta: 0)]);
-    await store.recordStockMovements([
-      StockMovement(
-        id: 'sale:1:1',
-        itemId: 1,
-        refType: 'sale',
-        refId: 'sale-1',
-        packsDelta: -1,
-        unitsDelta: 0,
-        at: DateTime.now().toIso8601String(),
-      ),
-    ]);
+    // Then one box sells, so the baseline he counted against is gone.
+    await store.applyStockDeltas(
+        [const StockDelta(itemId: 1, packsDelta: -1, unitsDelta: 0)]);
 
     await tester.tap(find.text('حفظ الجرد'));
     await settle(tester);
 
-    // 23 - 9 = 14: the fifteen he counted, minus the box that left after.
-    final after = await store.itemById(1);
-    expect(after!.stockPacks, 14);
-
-    // The correction is one movement of its own, and the sale is still there.
-    final movements = await store.movementsForItem(1);
-    final counted =
-        movements.where((row) => row.refType == 'adjust').toList();
-    expect(counted.length, 1);
-    expect(counted.single.packsDelta, -9);
-    expect(counted.single.reason, 'جرد');
-    expect(movements.where((row) => row.refType == 'sale').length, 1);
-
-    // And he is told the row moved under him, not just «saved».
-    expect(find.textContaining('اتغيّر بعد ما عدّيته'), findsOneWidget);
+    // Nothing is written: -9 against a balance that has moved is exactly the
+    // double subtraction this rule exists to stop.
+    expect((await store.itemById(1))!.stockPacks, 23);
+    expect(
+        (await store.movementsForItem(1))
+            .where((row) => row.refType == 'adjust'),
+        isEmpty);
+    expect(find.textContaining('الرصيد اتغيّر بعد العدّ'), findsOneWidget);
     expect(find.textContaining('كان 24، بقى 23'), findsOneWidget);
+  });
+
+  testWidgets('a row that has not moved saves its difference and its movement',
+      (tester) async {
+    tester.view.physicalSize = const Size(392 * 2, 850 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    final store = MemoryPharmacyStore();
+    await store.upsertItem(_item());
+    final container = ProviderContainer(
+      overrides: [storeProvider.overrideWithValue(store)],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(frame(const StockCountScreen(), container));
+    await settle(tester);
+    await count(tester, 15);
+    await tester.tap(find.text('حفظ الجرد'));
+    await settle(tester);
+
+    expect((await store.itemById(1))!.stockPacks, 15);
+    final adjusted = (await store.movementsForItem(1))
+        .where((row) => row.refType == 'adjust')
+        .toList();
+    expect(adjusted.length, 1);
+    expect(adjusted.single.packsDelta, -9);
+    expect(adjusted.single.reason, 'جرد');
   });
 
   testWidgets('a correction that would go negative is refused and named',
@@ -147,14 +204,17 @@ void main() {
     await count(tester, 20); // -4 against the 24 he saw
 
     // Everything on the shelf leaves before he saves.
-    await store.applyStockDeltas([const StockDelta(itemId: 1, packsDelta: -24, unitsDelta: 0)]);
+    await store.applyStockDeltas(
+        [const StockDelta(itemId: 1, packsDelta: -24, unitsDelta: 0)]);
 
     await tester.tap(find.text('حفظ الجرد'));
     await settle(tester);
 
     expect((await store.itemById(1))!.stockPacks, 0, reason: 'nothing written');
-    expect((await store.movementsForItem(1)).where((row) => row.refType == 'adjust'),
+    expect(
+        (await store.movementsForItem(1))
+            .where((row) => row.refType == 'adjust'),
         isEmpty);
-    expect(find.textContaining('مفيش حاجة اتحفظت'), findsOneWidget);
+    expect(find.textContaining('الرصيد اتغيّر بعد العدّ'), findsOneWidget);
   });
 }

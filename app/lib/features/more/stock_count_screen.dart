@@ -70,8 +70,14 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
   }
 
   Future<void> _add(Item item) async {
+    // The baseline is the balance at the moment he puts the item into the
+    // count, read fresh from the store: the row he tapped may have come from a
+    // search a minute ago, and a box that sold since then is not a shortage he
+    // has to find.
+    final fresh = await ref.read(storeProvider).itemById(item.id) ?? item;
+    if (!mounted) return;
     setState(() {
-      _counted[item.id] = _Counted(item, item.stockPacks);
+      _counted[fresh.id] = _Counted(fresh, fresh.stockPacks);
       _fields.remove(item.id)?.dispose();
       _found = const [];
       _query.clear();
@@ -119,14 +125,21 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
         continue;
       }
       final delta = row.difference;
-      final since = now.stockPacks - row.expected;
-      if (now.stockPacks + delta < 0) {
-        refused.add('${row.item.name}: الرصيد بقى ${now.stockPacks} علبة، '
-            'والتصحيح $delta كان هيخليه بالسالب');
+      // The row's baseline is the balance when he counted it. If the balance
+      // has moved since, there is no honest way to tell whether the movement
+      // came before his count or after it: subtracting his number from the old
+      // balance would take a sold box off the shelf twice, and adding it to
+      // the new one would put it back. So the row is refused, and he counts
+      // that one again against the balance it has now.
+      if (now.stockPacks != row.expected) {
+        moved.add('${row.item.name}: كان ${row.expected}، بقى ${now.stockPacks} — '
+            'عُدّه تاني');
         continue;
       }
-      if (since != 0) {
-        moved.add('${row.item.name}: كان ${row.expected}، بقى ${now.stockPacks}');
+      if (now.stockPacks + delta < 0) {
+        refused.add('${row.item.name}: الرصيد ${now.stockPacks} علبة، '
+            'والتصحيح $delta كان هيخليه بالسالب');
+        continue;
       }
       applied.add((now.id, delta));
     }
@@ -134,7 +147,12 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _outcome = 'مفيش حاجة اتحفظت. ${refused.join(' · ')}';
+        final parts = <String>['مفيش حاجة اتحفظت.'];
+        if (moved.isNotEmpty) {
+          parts.add('الرصيد اتغيّر بعد العدّ: ${moved.join(' · ')}');
+        }
+        if (refused.isNotEmpty) parts.add(refused.join(' · '));
+        _outcome = parts.join(' ');
       });
       return;
     }
@@ -167,8 +185,8 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
       _fields.clear();
       final parts = <String>['اتحفظ ${applied.length} تصحيح على المخزون.'];
       if (moved.isNotEmpty) {
-        parts.add('اتغيّر بعد ما عدّيته: ${moved.join(' · ')} — '
-            'الفرق اتحسب على الرصيد الحالي.');
+        parts.add('الرصيد اتغيّر بعد العدّ، فما اتحفظش لهم حاجة: '
+            '${moved.join(' · ')}');
       }
       if (refused.isNotEmpty) parts.add('ما اتحفظش: ${refused.join(' · ')}');
       _outcome = parts.join(' ');
