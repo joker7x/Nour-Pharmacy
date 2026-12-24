@@ -144,6 +144,9 @@ Future<void> seedDay(MemoryPharmacyStore store, String day) async {
   }
 }
 
+const String kDay = '2026-12-24';
+const ShiftWindow kMorning = ShiftWindow(date: kDay, kind: ShiftKind.morning);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -156,22 +159,14 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
 
-    final now = DateTime.now();
-    final day = '${now.year}-${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
     final store = MemoryPharmacyStore();
-    await store.upsertItem(item(9, 'حاجة', '10.00', '8.00'));
-    await seedDay(store, day);
-    // Yesterday closed on 1,240.00 counted, and that is what the drawer opens
-    // with today: the money never leaves, it only moves.
-    final yesterday = now.subtract(const Duration(days: 1));
+    await seedDay(store, kDay);
     await store.insertShiftIfAbsent(Shift(
-      id: 'shift-before',
+      id: 'shift-2026-12-23-e',
       number: 40,
-      date: '${yesterday.year}-${yesterday.month.toString().padLeft(2, '0')}-'
-          '${yesterday.day.toString().padLeft(2, '0')}',
-      openedAt: '09:00',
-      closedAt: '23:10',
+      date: '2026-12-23',
+      openedAt: '2026-12-23 16:00',
+      closedAt: '2026-12-23 23:10',
       cashierName: 'محمد',
       sales: Money.parse('3180.00'),
       returns: Money.zero,
@@ -186,7 +181,8 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    await tester.pumpWidget(frame(const DrawerBookScreen(), container));
+    await tester.pumpWidget(
+        frame(const DrawerBookScreen(shift: kMorning), container));
     await tester.pumpAndSettle();
 
     await expectLater(
@@ -200,17 +196,15 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
 
-    final now = DateTime.now();
-    final day = '${now.year}-${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
     final store = MemoryPharmacyStore();
-    await seedDay(store, day);
+    await seedDay(store, kDay);
     final container = ProviderContainer(
       overrides: [storeProvider.overrideWithValue(store)],
     );
     addTearDown(container.dispose);
 
-    await tester.pumpWidget(frame(const DrawerBookScreen(), container));
+    await tester.pumpWidget(
+        frame(const DrawerBookScreen(shift: kMorning), container));
     await tester.pumpAndSettle();
     await tester.tap(find.text('سطر جديد: داخل / خارج'));
     await tester.pumpAndSettle();
@@ -230,19 +224,17 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
 
-    final now = DateTime.now();
-    final day = '${now.year}-${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
     final store = MemoryPharmacyStore();
-    await seedDay(store, day);
+    await seedDay(store, kDay);
     final container = ProviderContainer(
       overrides: [storeProvider.overrideWithValue(store)],
     );
     addTearDown(container.dispose);
 
-    await tester.pumpWidget(frame(const DrawerBookScreen(), container));
+    await tester.pumpWidget(
+        frame(const DrawerBookScreen(shift: kMorning), container));
     await tester.pumpAndSettle();
-    final before = (await store.expensesBetween(day, day)).length;
+    final before = (await store.expensesBetween(kDay, kDay)).length;
 
     // Money out of the drawer, written from the page.
     await tester.tap(find.text('سطر جديد: داخل / خارج'));
@@ -253,7 +245,7 @@ void main() {
     await tester.tap(find.text('خارج 75.00'));
     await tester.pumpAndSettle();
 
-    final after = await store.expensesBetween(day, day);
+    final after = await store.expensesBetween(kDay, kDay);
     expect(after.length, before + 1, reason: 'the line was written');
     final line = after.firstWhere((e) => e.note == 'توصيل أوردر');
     expect(line.amount, Money.parse('75.00'));
@@ -270,7 +262,7 @@ void main() {
     await tester.tap(find.text('داخل 300.00'));
     await tester.pumpAndSettle();
 
-    final drawer = DrawerTotals.of(await store.expensesBetween(day, day));
+    final drawer = DrawerTotals.of(await store.expensesBetween(kDay, kDay));
     expect(drawer.inCash, Money.parse('300.00'), reason: 'the cash he put in');
     expect(drawer.outCash.piasters, greaterThan(0));
   });

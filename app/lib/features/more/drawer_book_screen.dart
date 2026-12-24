@@ -4,21 +4,24 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
 import '../../data/shop_stats.dart' show liveTickets;
-import '../../widgets/common.dart' show invoicesWord, todayKey;
+import '../../widgets/common.dart' show invoicesWord;
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
 
-/// دفتر الدرج — the drawer as the notebook he already keeps: a line for every
-/// movement of the day, the name, what came in, what went out, and the balance
-/// running down the page. The two page totals sit at the top corners the way he
-/// writes them, and the line he writes lands in the book without leaving the
-/// page.
+/// دفتر الدرج — the drawer as the notebook he already keeps, one page per
+/// shift: a line for every movement, the name, what came in, what went out, and
+/// the balance running down the page. The two page totals sit at the top
+/// corners the way he writes them, and the line he writes lands in the book
+/// without leaving the page.
 ///
-/// Nothing here is a new idea: the opening is yesterday's counted cash, the way
-/// in is the day's cash sales plus anything he put in, the way out is every
-/// named expense, and the balance is what the drawer holds after each line.
+/// The shift is the unit: الصباحي من 8 لـ4، والمسائي من 4 لـ11. The evening
+/// keeps the hours after 11 too, until the morning opens, because the morning
+/// opens on the cash the evening counted.
 class DrawerBookScreen extends ConsumerStatefulWidget {
-  const DrawerBookScreen({super.key});
+  const DrawerBookScreen({super.key, this.shift});
+
+  /// The shift to open on. Null means the shift that is open right now.
+  final ShiftWindow? shift;
 
   @override
   ConsumerState<DrawerBookScreen> createState() => _DrawerBookScreenState();
@@ -40,13 +43,11 @@ class BookLine {
 
   /// The drawer after this line.
   final Money balance;
-
-  /// The opening and the counted line read heavier than the movements.
   final bool strong;
 }
 
-/// The whole page for one day, built from the tickets, the lines he wrote and
-/// the shift that closed it.
+/// One shift's page, built from its tickets, the lines he wrote and the close
+/// that ended it.
 class BookPage {
   const BookPage({
     required this.lines,
@@ -55,6 +56,7 @@ class BookPage {
     required this.opening,
     required this.expected,
     required this.tickets,
+    this.openingNote = '',
     this.counted,
     this.closed = false,
   });
@@ -65,7 +67,8 @@ class BookPage {
   final Money opening;
   final Money expected;
 
-  /// How many tickets the day's cash came from.
+  /// Why the opening is what it is, when it was not a count.
+  final String openingNote;
   final int tickets;
   final Money? counted;
   final bool closed;
@@ -73,43 +76,38 @@ class BookPage {
   Money? get difference => counted == null ? null : counted! - expected;
 
   static BookPage of({
-    required DateTime day,
     required List<PosTicket> tickets,
-    required List<Expense> expenses,
-    required Money opening,
+    required List<Expense> lines,
+    required ShiftOpening opening,
     Shift? closed,
   }) {
-    final key = todayKey(day);
-    final totals = DayTotals.of(key, tickets);
-    final drawer = DrawerTotals.of(expenses);
+    final totals = DayTotals.of('', tickets);
+    final drawer = DrawerTotals.of(lines);
     final cashIn = closed?.sales ?? totals.cash;
     final spent = closed?.expenses ?? drawer.outCash;
-    final putIn = drawer.inCash;
-    final openingShown = closed?.opening ?? opening;
 
-    var balance = openingShown;
-    final lines = <BookLine>[
+    var balance = closed?.opening ?? opening.amount;
+    final book = <BookLine>[
       BookLine(
         name: 'رصيد افتتاحي',
-        cashIn: openingShown,
+        cashIn: balance,
         balance: balance,
         strong: true,
       ),
     ];
     if (cashIn.piasters != 0) {
       balance = balance + cashIn;
-      lines.add(BookLine(name: 'مبيعات نقدية', cashIn: cashIn, balance: balance));
+      book.add(BookLine(name: 'مبيعات نقدية', cashIn: cashIn, balance: balance));
     }
     if (totals.returns.piasters != 0) {
       balance = balance - totals.returns;
-      lines.add(BookLine(
+      book.add(BookLine(
           name: 'مرتجعات', cashOut: totals.returns, balance: balance));
     }
-    // His own lines, in the order he wrote them: in adds, out takes away.
-    for (final line in expenses) {
+    for (final line in lines) {
       final isIn = DrawerTotals.isIn(line);
       balance = isIn ? balance + line.amount : balance - line.amount;
-      lines.add(BookLine(
+      book.add(BookLine(
         name: _nameOf(line),
         cashIn: isIn ? line.amount : null,
         cashOut: isIn ? null : line.amount,
@@ -118,13 +116,15 @@ class BookPage {
     }
 
     final expected = closed?.expected ??
-        drawer.drawerFrom(openingShown, cashIn, totals.returns);
+        drawer.drawerFrom(
+            closed?.opening ?? opening.amount, cashIn, totals.returns);
     return BookPage(
-      lines: lines,
-      cashIn: cashIn + putIn,
+      lines: book,
+      cashIn: cashIn + drawer.inCash,
       cashOut: spent,
-      opening: openingShown,
+      opening: closed?.opening ?? opening.amount,
       expected: expected,
+      openingNote: closed == null ? opening.note : '',
       tickets: totals.ticketCount,
       counted: closed?.counted,
       closed: closed != null,
@@ -140,55 +140,88 @@ class BookPage {
 
 class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
   late Future<BookPage> _page;
-  DateTime _day = DateTime.now();
+  late ShiftWindow _shift;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
+    _shift = widget.shift ?? ShiftWindow.at(DateTime.now());
     _page = _load();
   }
 
   Future<BookPage> _load() async {
     final store = ref.read(storeProvider);
-    final key = todayKey(_day);
-    final tickets = liveTickets(await store.ticketsForDate(key));
-    final expenses = await store.expensesBetween(key, key);
-    final shifts = await store.closedShifts(limit: 40);
-    Shift? closed;
-    Shift? previous;
-    for (final shift in shifts) {
-      if (shift.date == key) {
-        closed ??= shift;
-      } else if (previous == null && shift.date.compareTo(key) < 0) {
-        previous = shift;
-      }
+    final from = _shift.date;
+    final to = _shift.end.day == _shift.start.day
+        ? _shift.date
+        : _keyOf(_shift.end);
+    final tickets = liveTickets(await store.ticketsBetween(from, to));
+    final lines = await store.expensesBetween(from, to);
+    final shifts = await store.closedShifts(limit: 60);
+
+    final closed = _closedFor(shifts, _shift);
+    final previousWindow = _shift.previous;
+    final previousClosed = _closedFor(shifts, previousWindow);
+
+    ShiftOpening opening;
+    if (previousClosed != null) {
+      opening = ShiftOpening.of(
+          previousCounted: previousClosed.counted, previousExpected: null);
+    } else {
+      // The shift before was never closed: what its own numbers say the drawer
+      // held is the opening, and the page says it was not counted.
+      final pFrom = previousWindow.date;
+      final pTo = previousWindow.end.day == previousWindow.start.day
+          ? previousWindow.date
+          : _keyOf(previousWindow.end);
+      final pTickets = previousWindow
+          .ticketsIn(liveTickets(await store.ticketsBetween(pFrom, pTo)));
+      final pLines =
+          previousWindow.linesIn(await store.expensesBetween(pFrom, pTo));
+      final before = _closedFor(shifts, previousWindow.previous);
+      final pOpening = before?.counted ?? Money.zero;
+      final pTotals = DayTotals.of('', pTickets);
+      final pDrawer = DrawerTotals.of(pLines);
+      final expected = pDrawer.drawerFrom(pOpening, pTotals.cash, pTotals.returns);
+      opening = ShiftOpening.of(
+          previousCounted: null,
+          previousExpected:
+              pTickets.isEmpty && pLines.isEmpty && before == null
+                  ? null
+                  : expected);
     }
+
     return BookPage.of(
-      day: _day,
-      tickets: tickets,
-      expenses: expenses,
-      opening: previous?.counted ?? Money.zero,
+      tickets: _shift.ticketsIn(tickets),
+      lines: _shift.linesIn(lines),
+      opening: opening,
       closed: closed,
     );
   }
 
-  void _step(int days) {
-    setState(() {
-      _day = _day.add(Duration(days: days));
-      _page = _load();
-    });
+  /// A closed shift of this window. A close written before shifts existed
+  /// carries the plain day id, and it is that day's evening close.
+  static Shift? _closedFor(List<Shift> shifts, ShiftWindow window) {
+    for (final shift in shifts) {
+      if (shift.id == window.storeId) return shift;
+      if (window.kind == ShiftKind.evening && shift.id == 'shift-${window.date}') {
+        return shift;
+      }
+    }
+    return null;
   }
 
-  String get _dayName {
-    final now = DateTime.now();
-    final same = _day.year == now.year &&
-        _day.month == now.month &&
-        _day.day == now.day;
-    return same
-        ? 'النهاردة'
-        : '${_day.day.toString().padLeft(2, '0')}/'
-            '${_day.month.toString().padLeft(2, '0')}/${_day.year}';
+  static String _keyOf(DateTime at) =>
+      '${at.year.toString().padLeft(4, '0')}-'
+      '${at.month.toString().padLeft(2, '0')}-'
+      '${at.day.toString().padLeft(2, '0')}';
+
+  void _step(int direction) {
+    setState(() {
+      _shift = direction < 0 ? _shift.previous : _shift.next;
+      _page = _load();
+    });
   }
 
   /// A line he writes himself: money in the drawer or money out of it, with the
@@ -248,8 +281,8 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   onChanged: (_) => setSheetState(() {}),
-                  decoration: const InputDecoration(
-                      labelText: 'المبلغ', hintText: '0.00'),
+                  decoration:
+                      const InputDecoration(labelText: 'المبلغ', hintText: '0.00'),
                   style: TextStyle(fontSize: 18, color: kPalette.ink),
                 ),
                 const SizedBox(height: 10),
@@ -264,9 +297,8 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
                 SizedBox(
                   height: Sizes.button,
                   child: FilledButton(
-                    onPressed: ready
-                        ? () => Navigator.of(sheetContext).pop(true)
-                        : null,
+                    onPressed:
+                        ready ? () => Navigator.of(sheetContext).pop(true) : null,
                     child: Text(ready
                         ? '${intoDrawer ? 'داخل' : 'خارج'} ${typed.grouped}'
                         : 'اكتب المبلغ'),
@@ -282,16 +314,14 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
     final typed = Money.tryParse(amount.text.trim());
     if (typed == null || typed.piasters <= 0) return;
     final store = ref.read(storeProvider);
-    final key = todayKey(_day);
     final now = DateTime.now();
     final stamp = '${now.hour.toString().padLeft(2, '0')}:'
         '${now.minute.toString().padLeft(2, '0')}';
     setState(() => _saving = true);
-    // One row, written once, with the direction in its kind so every total can
-    // tell it apart without guessing from a sign.
     await store.insertExpenseIfAbsent(Expense(
-      id: 'drawer-$key-$stamp-${typed.piasters}-${intoDrawer ? 'in' : 'out'}',
-      date: key,
+      id: 'drawer-${_shift.date}-$stamp-${typed.piasters}-'
+          '${intoDrawer ? 'in' : 'out'}',
+      date: _keyOf(now),
       time: stamp,
       amount: typed,
       kind: intoDrawer ? kDrawerInKind : 'general',
@@ -306,6 +336,104 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
       content: Text(intoDrawer
           ? 'اتسجل داخل ${typed.grouped}'
           : 'اتسجل خارج ${typed.grouped}'),
+      behavior: SnackBarBehavior.floating,
+    ));
+  }
+
+  /// Closing asks first, in words, with the figure in the question. Nothing is
+  /// written until he has seen the number and said yes.
+  Future<void> _close(BookPage page) async {
+    final counted = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final typed = Money.tryParse(counted.text.trim());
+          return AlertDialog(
+            backgroundColor: kPalette.surface,
+            title: Text('هتقفل ${_shift.name} على ${page.expected.grouped}؟',
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: kPalette.ink)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'الدرج المتوقع ${page.expected.grouped}. عدّ اللي في الدرج '
+                  'واكتبه، والتقفيل بيتسجل مرة واحدة.',
+                  style: TextStyle(fontSize: 13, color: kPalette.muted),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: counted,
+                  autofocus: true,
+                  textDirection: TextDirection.rtl,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => setDialogState(() {}),
+                  decoration: const InputDecoration(
+                      labelText: 'المعدود في الدرج', hintText: '0.00'),
+                  style: TextStyle(fontSize: 16, color: kPalette.ink),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text('رجوع',
+                    style: TextStyle(fontSize: 14, color: kPalette.ink)),
+              ),
+              TextButton(
+                onPressed: typed == null
+                    ? null
+                    : () => Navigator.of(dialogContext).pop(true),
+                child: Text(
+                    typed == null ? 'اكتب المعدود' : 'اقفل على ${typed.grouped}',
+                    style: TextStyle(
+                        fontSize: 14,
+                        color: typed == null ? kPalette.muted : kPalette.accent)),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    final typed = Money.tryParse(counted.text.trim());
+    if (confirmed != true || typed == null || !mounted) return;
+    final store = ref.read(storeProvider);
+    final shifts = await store.closedShifts(limit: 60);
+    final previous = _closedFor(shifts, _shift.previous);
+    final number = shifts.isEmpty
+        ? 1
+        : shifts.map((s) => s.number).reduce((a, b) => a > b ? a : b) + 1;
+    final now = DateTime.now();
+    setState(() => _saving = true);
+    final wrote = await store.insertShiftIfAbsent(Shift(
+      id: _shift.storeId,
+      number: number,
+      date: _shift.date,
+      openedAt: _shift.startStamp,
+      closedAt: '${_keyOf(now)} ${now.hour.toString().padLeft(2, '0')}:'
+          '${now.minute.toString().padLeft(2, '0')}',
+      cashierName: previous?.cashierName ?? '',
+      sales: page.cashIn,
+      returns: Money.zero,
+      expenses: page.cashOut,
+      opening: page.opening,
+      expected: page.expected,
+      counted: typed,
+    ));
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _page = _load();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(wrote
+          ? 'اتقفل ${_shift.name} على ${typed.grouped}'
+          : '${_shift.name} متقفل قبل كده'),
       behavior: SnackBarBehavior.floating,
     ));
   }
@@ -341,8 +469,8 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
       builder: (context, snapshot) {
         final page = snapshot.data;
         return SubPage(
-          title: 'دفتر الدرج · $_dayName',
-          subtitle: 'الورديات والخزينة',
+          title: _shift.title,
+          subtitle: 'دفتر الدرج · ${_shift.dayLabel}',
           back: '/more',
           footer: Column(
             mainAxisSize: MainAxisSize.min,
@@ -367,10 +495,13 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
               ),
               const SizedBox(height: 8),
               PageAction(
-                label:
-                    'اقفل الوردية على ${(page?.expected ?? Money.zero).grouped}',
+                label: page == null || page.closed
+                    ? '${_shift.name} مقفول'
+                    : 'اقفل ${_shift.name} على ${page.expected.grouped}',
                 icon: Icons.lock_outline,
-                onPressed: () {},
+                onPressed: page == null || page.closed || _saving
+                    ? null
+                    : () => _close(page),
               ),
             ],
           ),
@@ -380,7 +511,8 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     _corners(page, palette),
-                    _dayBar(palette),
+                    _shiftBar(palette),
+                    if (page.openingNote.isNotEmpty) _note(page, palette),
                     _headerRow(palette),
                     for (final line in page.lines) _line(line, palette),
                     if (page.counted != null) ...[
@@ -430,7 +562,7 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
                 Text('الدرج ${page.closed ? 'المقفول' : 'المتوقع'}',
                     style: TextStyle(fontSize: 11, color: palette.muted)),
                 const SizedBox(height: 2),
-                Text(page.expected.grouped,
+                Text((page.counted ?? page.expected).grouped,
                     style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
@@ -459,19 +591,29 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
         ),
       );
 
-  /// Which day he is looking at, and the only two arrows on the page: one pair,
-  /// named, away from the way back.
-  Widget _dayBar(Palette palette) => Padding(
+  /// Where the opening came from, when it was not a count.
+  Widget _note(BookPage page, Palette palette) => Container(
+        width: double.infinity,
+        color: palette.surface,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Text(page.openingNote,
+            textAlign: TextAlign.right,
+            style: TextStyle(fontSize: 11.5, color: palette.muted)),
+      );
+
+  /// Which shift he is looking at, and the only two arrows on the page: one
+  /// pair, named, away from the way back.
+  Widget _shiftBar(Palette palette) => Padding(
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
         child: Row(
           children: [
             TextButton(
               onPressed: () => _step(-1),
-              child: Text('اليوم اللي فات',
+              child: Text('الشيفت اللي فات',
                   style: TextStyle(fontSize: 12, color: palette.muted)),
             ),
             const Spacer(),
-            Text(_dayName,
+            Text(_shift.name,
                 style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -479,7 +621,7 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
             const Spacer(),
             TextButton(
               onPressed: () => _step(1),
-              child: Text('اليوم اللي بعده',
+              child: Text('الشيفت اللي بعده',
                   style: TextStyle(fontSize: 12, color: palette.muted)),
             ),
           ],

@@ -76,6 +76,10 @@ class ShiftWindow {
 
   bool contains(DateTime moment) => !moment.isBefore(start) && moment.isBefore(end);
 
+  /// The id a closed shift of this window carries, so two shifts of one day
+  /// never collide the way a day-keyed id would.
+  String get storeId => 'shift-$date-${kind == ShiftKind.morning ? 'm' : 'e'}';
+
   /// «الشيفت الصباحي · 8 الصبح — 4 العصر»
   String get title => kind == ShiftKind.morning
       ? 'الشيفت الصباحي · 8 الصبح — 4 العصر'
