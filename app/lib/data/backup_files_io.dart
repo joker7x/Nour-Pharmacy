@@ -45,6 +45,23 @@ class BackupFiles {
     return kept;
   }
 
+  /// When the newest copy in the backups folder was written, or null when
+  /// there is none. The settings row says this instead of a question mark: he
+  /// should be able to see that a copy exists, and how old it is.
+  static Future<DateTime?> latest() async {
+    final documents = await getApplicationDocumentsDirectory();
+    final dir = Directory(p.join(documents.path, 'backups'));
+    if (!dir.existsSync()) return null;
+    DateTime? newest;
+    for (final entity in dir.listSync()) {
+      if (entity is! File) continue;
+      if (!entity.path.endsWith('.db')) continue;
+      final at = entity.statSync().modified;
+      if (newest == null || at.isAfter(newest)) newest = at;
+    }
+    return newest;
+  }
+
   /// Where the app keeps the database it opens.
   static Future<File> databaseFile() async {
     final documents = await getApplicationDocumentsDirectory();

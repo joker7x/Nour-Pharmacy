@@ -18,4 +18,6 @@ class BackupFiles {
   static Future<void> putBack(String keptPath) async {}
 
   static Future<String> moveBrokenAside() async => '';
+
+  static Future<DateTime?> latest() async => null;
 }

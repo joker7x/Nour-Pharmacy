@@ -44,6 +44,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   int _paperWidth = 80;
   bool _loaded = false;
 
+  /// When the last copy was written, if one ever was. The row used to read
+  /// «اتعملت؟», a question mark where the answer belongs.
+  DateTime? _lastBackup;
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +68,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _paperWidth = int.tryParse(values['paper.width'] ?? '') ?? 80;
       _loaded = true;
     });
+    final stored = DateTime.tryParse(values['backup.last'] ?? '');
+    final newest = stored ?? await BackupFiles.latest();
+    if (!mounted) return;
+    setState(() => _lastBackup = newest);
+  }
+
+  /// «آخر نسخة 24/12/2026» when there is one, «لسه مفيش نسخة» when there is
+  /// not: the row answers, it does not ask.
+  String get _backupValue {
+    final at = _lastBackup;
+    if (at == null) return 'لسه مفيش نسخة';
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(at.day)}/${two(at.month)}/${at.year}';
   }
 
   Future<void> _save(String key, String value) async {
@@ -279,7 +296,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ListRow(
             title: 'نسخة احتياطية من ملف البيانات',
             subtitle: 'بيتنسخ على الموبايل · المزامنة مع السيرفر لسه مش مفعّلة',
-            value: 'اتعملت؟',
+            value: _backupValue,
             onTap: _loaded ? _backup : null,
           ),
           ListRow(
@@ -449,6 +466,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       message = file == null
           ? 'النسخة الاحتياطية بتشتغل على الموبايل، مش على نسخة المتصفح.'
           : 'اتعملت نسخة: ${file.split('/').last}';
+      if (file != null) {
+        await ref
+            .read(storeProvider)
+            .setAppSetting('backup.last', DateTime.now().toIso8601String());
+        await _load();
+      }
     } catch (error) {
       message = 'مقدرتش أعمل نسخة: $error';
     }

@@ -455,7 +455,16 @@ class MemoryPharmacyStore implements PharmacyStore {
 
   @override
   Future<int> nextTicketNumber(String date) async {
-    final next = (_ticketSequences[date] ?? 0) + 1;
+    // One run of numbers for the whole shop, exactly as the phone's own store
+    // numbers them: a receipt that says 1 has to be the first invoice there
+    // ever was, not the first today. The demo used to restart at 1 beside
+    // tickets numbered 1331.
+    var max = 0;
+    for (final ticket in _tickets.values) {
+      final n = int.tryParse(ticket.ticketNumber ?? '');
+      if (n != null && n > max) max = n;
+    }
+    final next = max + 1;
     _ticketSequences[date] = next;
     return next;
   }

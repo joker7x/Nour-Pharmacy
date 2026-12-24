@@ -26,6 +26,15 @@ void main() {
         'shop=${settings['shop_name']}');
     expect(shortages, greaterThan(10));
     expect(settings['shop_name'], 'صيدلية تجريبية');
+    // The next invoice continues the shop's run of numbers instead of
+    // restarting at 1 beside a ticket numbered 1331.
+    final next = await store.nextTicketNumber('2026-12-24');
+    final highest = tickets
+        .map((t) => int.tryParse(t.ticketNumber ?? '') ?? 0)
+        .reduce((a, b) => a > b ? a : b);
+    // ignore: avoid_print
+    print('next ticket=$next highest=$highest');
+    expect(next, highest + 1);
     expect(invoices.length, 2);
 
     var sold = Money.zero;

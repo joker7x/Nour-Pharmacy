@@ -204,7 +204,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     children: [
                       _tabButton('الأصناف', 0),
                       _tabButton('نواقص ${groupDigits(low)}', 1),
-                      _tabButton('صلاحية ${groupDigits(expiring)}', 2),
+                      // The number alone reads as «108 about to expire», and
+                      // a third of them are already past their date. The tab
+                      // says the window it counts.
+                      _tabButton('صلاحية ${groupDigits(expiring)}', 2,
+                          note: 'خلال 90 يوم'),
                     ],
                   ),
                 ),
@@ -593,7 +597,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     );
   }
 
-  Widget _tabButton(String label, int index) {
+  Widget _tabButton(String label, int index, {String? note}) {
     final palette = kPalette;
     final on = _tab == index;
     return Expanded(
@@ -607,14 +611,25 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   color: on ? palette.accent : Colors.transparent, width: 2),
             ),
           ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: on ? FontWeight.w700 : FontWeight.w600,
-              color: on ? palette.ink : palette.muted,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: on ? FontWeight.w700 : FontWeight.w600,
+                  color: on ? palette.ink : palette.muted,
+                ),
+              ),
+              if (note != null)
+                Text(
+                  note,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 9.5, color: palette.muted),
+                ),
+            ],
           ),
         ),
       ),
