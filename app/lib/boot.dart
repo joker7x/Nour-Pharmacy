@@ -11,6 +11,7 @@ import 'app.dart';
 import 'data/backup.dart';
 import 'data/backup_files.dart';
 import 'data/history_import.dart';
+import 'data/seed.dart' show clearSeedOnce, loadStock;
 import 'data/providers.dart';
 import 'data/store_factory.dart';
 import 'theme/tokens.dart';
@@ -38,6 +39,16 @@ class _BootState extends State<Boot> {
   List<Override>? _overrides;
   bool _slow = false;
   Timer? _watchdog;
+
+  /// What the app is doing behind the open counter, and how far along it is.
+  bool _maintaining = false;
+  String _stepLabel = '';
+  int _stepDone = 0;
+  int _stepTotal = 4;
+
+  /// How long it took before he could sell, in milliseconds.
+  int _opened = 0;
+  final Stopwatch _clock = Stopwatch()..start();
 
   @override
   void initState() {
@@ -90,39 +101,81 @@ class _BootState extends State<Boot> {
     }
   }
 
+  /// The counter opens here, and nothing about his shelf or his history is
+  /// read first: the file is open, and the screens fill in as they ask. The
+  /// work that used to stand in front of this - the demo shelf, his stock
+  /// list, the old invoices, the daily copy - runs behind the open counter
+  /// with a line that says which one it is on.
   Future<void> _import(List<Override> overrides) async {
-    final container = ProviderContainer(overrides: overrides);
-    try {
-      final store = container.read(storeProvider);
-      // Nothing to import on a shop that already has its history: the counter
-      // opens now instead of passing through the import screen to find out.
-      final settings = await store.appSettings();
-      if (settings['history.v1'] == 'done') {
-        if (!mounted) return;
-        _watchdog?.cancel();
-        setState(() => _ready = true);
-        // The copy of his books is taken after the counter is open, not in
-        // front of it: one a day, and never a second time on the same day.
-        unawaited(_backupToday(store));
-        return;
-      }
-      await importHistory(store, onProgress: (section, done) {
-        if (!mounted) return;
+    final store = ProviderContainer(overrides: overrides).read(storeProvider);
+    _watchdog?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _ready = true;
+      _opened = _clock.elapsedMilliseconds;
+    });
+    unawaited(_maintain(store));
+  }
+
+  /// Everything that is true once, run behind the counter. Each step is
+  /// guarded by its own mark, so a step that was interrupted last time starts
+  /// again - and this time he can see which one it is instead of watching a
+  /// bar that does not move.
+  Future<void> _maintain(PharmacyStore store) async {
+    const total = 4;
+    var done = 0;
+    final marks = <String, int>{};
+    Future<void> step(String label, Future<void> Function() work) async {
+      final watch = Stopwatch()..start();
+      if (mounted) {
         setState(() {
-          if (section == 't') _tickets = done;
-          if (section == 'p') _purchases = done;
-          if (section == 'v') _vendors = done;
+          _maintaining = true;
+          _stepLabel = label;
+          _stepDone = done;
+          _stepTotal = total;
+        });
+      }
+      try {
+        await work();
+      } finally {
+        watch.stop();
+        marks[label] = watch.elapsedMilliseconds;
+        done += 1;
+      }
+    }
+
+    try {
+      await step('بنشيل صنف التجربة', () => clearSeedOnce(store));
+      await step('بنحمّل قائمة أصنافك', () => loadStock(store));
+      await step('بنستورد فواتيرك القديمة', () async {
+        await importHistory(store, onProgress: (section, count) {
+          if (!mounted) return;
+          setState(() {
+            if (section == 't') _tickets = count;
+            if (section == 'p') _purchases = count;
+            if (section == 'v') _vendors = count;
+          });
         });
       });
-      if (!mounted) return;
-      _watchdog?.cancel();
-      setState(() => _ready = true);
-      unawaited(_backupToday(store));
-    } catch (error, stack) {
-      if (!mounted) return;
-      setState(() => _error = '$error\n\n${stack.toString().split('\n').take(6).join('\n')}');
+      await step('بنعمل نسخة احتياطية', () => _backupToday(store));
+      await store.setAppSetting(
+          'diag.launch',
+          '{"open":$_opened,"total":${_clock.elapsedMilliseconds},'
+          '${marks.entries.map((e) => '"${e.key}":${e.value}').join(',')}}');
+    } catch (error) {
+      // A step that fails never takes the counter with it: its mark stays
+      // unset, so the next launch tries the same step again.
+      try {
+        await store.setAppSetting(
+            'diag.launch', '{"open":$_opened,"failed":"$error"}');
+      } catch (_) {}
     } finally {
-      container.dispose();
+      if (mounted) {
+        setState(() {
+          _maintaining = false;
+          _stepDone = total;
+        });
+      }
     }
   }
 
@@ -148,7 +201,23 @@ class _BootState extends State<Boot> {
   Widget build(BuildContext context) {
     final overrides = _overrides;
     if (_ready && overrides != null) {
-      return ProviderScope(overrides: overrides, child: const PharmacyApp());
+      return ProviderScope(
+        overrides: overrides,
+        child: Stack(
+          children: [
+            const PharmacyApp(),
+            // The counter is his; the work behind it is ours, and it says so
+            // without standing in his way.
+            if (_maintaining)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: _maintenanceBar(),
+              ),
+          ],
+        ),
+      );
     }
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -168,6 +237,44 @@ class _BootState extends State<Boot> {
       ),
     );
   }
+
+  /// A thin line at the top of his screen while the app catches up on
+  /// something it only does once: which step, how many of how many.
+  Widget _maintenanceBar() => Material(
+        color: kPalette.tonal,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Text(_stepLabel,
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: kPalette.ink)),
+                    const Spacer(),
+                    Text('${_stepDone + 1} من $_stepTotal',
+                        style:
+                            TextStyle(fontSize: 12, color: kPalette.muted)),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                LinearProgressIndicator(
+                  minHeight: 4,
+                  value: _stepTotal == 0 ? null : (_stepDone + 1) / _stepTotal,
+                  backgroundColor: kPalette.surface,
+                  color: kPalette.accent,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 
   Widget _progress() {
     final importing = _tickets > 0 || _purchases > 0 || _vendors > 0;

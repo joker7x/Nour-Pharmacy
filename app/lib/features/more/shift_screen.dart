@@ -57,47 +57,32 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     _totals = _load();
   }
 
-  /// The shift that is open right now: الصباحي من 8 لـ4، والمسائي من 4 لـ11.
-  ShiftWindow get _window => ShiftWindow.at(DateTime.now());
-
   Future<_ShiftData> _load() async {
     final store = ref.read(storeProvider);
-    final window = _window;
-    final to = _keyOf(window.end);
-    final tickets = window
-        .ticketsIn(liveTickets(await store.ticketsBetween(window.date, to)));
-    final expenses =
-        window.linesIn(await store.expensesBetween(window.date, to));
-    final shifts = await store.closedShifts(limit: 20);
+    final today = todayKey(DateTime.now());
+    final tickets = liveTickets(await store.ticketsForDate(today));
+    final expenses = await store.expensesBetween(today, today);
+    final shifts = await store.closedShifts(limit: 5);
     Shift? closed;
     Shift? previous;
     for (final shift in shifts) {
-      if (shift.id == window.storeId ||
-          (window.kind == ShiftKind.evening &&
-              shift.id == 'shift-${window.date}')) {
+      if (shift.date == today) {
         closed ??= shift;
-      } else if (shift.date.compareTo(window.date) <= 0) {
+      } else {
         previous ??= shift;
       }
     }
     return _ShiftData(
-      totals: DayTotals.of(window.date, tickets),
+      totals: DayTotals.of(today, tickets),
       expenses: expenses,
-      // The shift before it closed on this cash, and that is what this one
-      // opens with: the money never leaves, it only moves.
+      // Yesterday's closing cash is today's opening cash, the way he keeps the
+      // drawer: the money never leaves, it only moves.
       opening: previous?.counted ?? Money.zero,
       closed: closed,
-      nextNumber: shifts.isEmpty
-          ? 1
-          : shifts.map((s) => s.number).reduce((a, b) => a > b ? a : b) + 1,
+      nextNumber: previous == null ? 1 : previous.number + 1,
       cashier: previous?.cashierName ?? '',
     );
   }
-
-  static String _keyOf(DateTime at) =>
-      '${at.year.toString().padLeft(4, '0')}-'
-      '${at.month.toString().padLeft(2, '0')}-'
-      '${at.day.toString().padLeft(2, '0')}';
 
   /// Cash out of the drawer, and cash he put in, kept apart: the page shows
   /// both lines and the drawer is the opening plus what came in minus what
@@ -244,15 +229,14 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     final previous = await store.closedShifts(limit: 5);
     final number = previous.isEmpty ? 1 : previous.first.number + 1;
     final now = DateTime.now();
-    final window = _window;
-    // One close per shift: the id carries the day and which shift it was, so a
-    // second attempt finds the row and writes nothing, and the evening never
-    // lands on the morning's row.
+    final today = todayKey(now);
+    // One shift per day: the id carries the date, so a second attempt on the
+    // same day finds the shift already there and writes nothing.
     final closed = await store.insertShiftIfAbsent(Shift(
-      id: window.storeId,
+      id: 'shift-$today',
       number: number,
-      date: window.date,
-      openedAt: window.startStamp,
+      date: today,
+      openedAt: today,
       closedAt:
           '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
       cashierName: _cashier.text.trim(),

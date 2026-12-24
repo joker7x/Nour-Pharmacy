@@ -387,6 +387,21 @@ const List<int> _seedCustomers = [1, 2];
 Future<void> clearSeedOnce(PharmacyStore store) async {
   final settings = await store.appSettings();
   if (settings['seed.cleared'] == 'done') return;
+  // Nothing from the demo shelf is in this shop: no need to walk 49,250
+  // tickets to prove it. The demo tickets carry the ids s1 to s8 and nothing
+  // else ever does, so eight key lookups answer the question that used to cost
+  // five seconds on a desktop and half a minute on a phone.
+  var shelfPresent = false;
+  for (final id in _seedTickets) {
+    if (await store.ticketById(id) != null) {
+      shelfPresent = true;
+      break;
+    }
+  }
+  if (!shelfPresent) {
+    await store.setAppSetting('seed.cleared', 'done');
+    return;
+  }
   await clearSeed(store);
   await store.setAppSetting('seed.cleared', 'done');
 }
