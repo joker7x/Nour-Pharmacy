@@ -136,6 +136,55 @@ String _gapField(LabelTemplate template) {
       : gap.toStringAsFixed(1);
 }
 
+/// One page of his paper: two stickers, one above the other, at the pitch his
+/// own design file declares.
+///
+/// This is the job his old software sends. PharmaFly never printed a sticker;
+/// it printed a page 41 x 28 mm holding two 38 x 12.5 mm labels, and the
+/// printer's media is set to that page. Sending one 12.5 mm sticker made the
+/// printer feed the 28 mm it knows and leave the rest of the page blank, which
+/// is the print, blank, print, blank he has been photographing.
+///
+/// [cellDots] is the distance from the top of the first sticker to the top of
+/// the second: 14 mm on his file, which is the sticker plus its 1.5 mm gap.
+/// An odd number of stickers leaves the last cell of the last page empty, the
+/// way his own software leaves it.
+Uint8List labelPageJob({
+  required LabelBitmap sticker,
+  required LabelTemplate template,
+  required int pages,
+  required double pageWidthMm,
+  required double pageHeightMm,
+  required int cellDots,
+  required int leftDots,
+}) {
+  final count = pages < 1 ? 1 : pages;
+  final job = BytesBuilder(copy: false)
+    ..add(utf8.encode('SIZE ${_mm(pageWidthMm)}, ${_mm(pageHeightMm)}\r\n'
+        // The page length already is the whole pitch of two stickers, so the
+        // printer is asked to index nothing and feeds exactly that.
+        'GAP 0 mm, 0 mm\r\n'
+        'DENSITY ${template.density}\r\n'
+        'SPEED ${template.speed}\r\n'
+        'DIRECTION 0\r\n'
+        'CLS\r\n'));
+  for (final top in [0, cellDots]) {
+    job
+      ..add(utf8.encode(
+          'BITMAP $leftDots,$top,${sticker.rowBytes},${sticker.height},0,'))
+      ..add(tsplBits(sticker.rows))
+      ..add(utf8.encode('\r\n'));
+  }
+  job.add(utf8.encode('PRINT 1,$count\r\n'));
+  return job.toBytes();
+}
+
+/// A whole number of millimetres where it can be one, so the line reads the
+/// way the paper is described on the box.
+String _mm(double value) => value == value.roundToDouble()
+    ? '${value.round()} mm'
+    : '${value.toStringAsFixed(1)} mm';
+
 Uint8List calibrateJob() => Uint8List.fromList(utf8.encode('GAPDETECT\r\n'));
 
 /// The quiet zone either side of the bars, in dots: 10 dots is 1.25 mm, the

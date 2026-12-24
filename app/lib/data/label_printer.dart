@@ -164,17 +164,39 @@ class LabelPrinter {
       return const LabelPrintResult.failed(message);
     }
     final count = copies < 1 ? 1 : copies;
-    final job = labelJob(
-      label: sticker,
-      code: choice.value,
-      template: chosen,
-      allowEan: choice.allowEan,
-      barsInBitmap: true,
-      copies: count,
-      // Always the printer's own measurement: it calibrates before the job,
-      // and the gap number on the page is kept only as the fallback for a
-      // printer that will not calibrate.
-    );
+    // His paper is a page, not a sticker: 41 x 28 mm carrying two 38 x 12.5 mm
+    // labels, which is what his old software printed and what the printer's
+    // media is set to. Ten stickers are five pages; an odd one leaves the last
+    // cell empty on the last page, exactly as PharmaFly leaves it.
+    //
+    // The single sticker stays for the blind-feed switch: if his paper ever
+    // turns out to be a plain 14 mm pitch with no page, that is the job that
+    // fits it.
+    final design = chosen.design;
+    final Uint8List job;
+    final int pages;
+    if (design != null && !chosen.blindFeed) {
+      pages = (count + 1) ~/ 2;
+      job = labelPageJob(
+        sticker: sticker,
+        template: chosen,
+        pages: pages,
+        pageWidthMm: design.pageWidthCm * 10,
+        pageHeightMm: design.pageHeightCm * 10,
+        cellDots: ((chosen.heightMm + chosen.gapMm) * 8).round(),
+        leftDots: (design.leftMarginCm * 80).round(),
+      );
+    } else {
+      pages = 0;
+      job = labelJob(
+        label: sticker,
+        code: choice.value,
+        template: chosen,
+        allowEan: choice.allowEan,
+        barsInBitmap: true,
+        copies: count,
+      );
+    }
     // Calibrate first: the printer measures the gap on his roll itself, and
     // from then on it indexes by that measurement. The job carries no GAP line
     // of its own, because a gap the app declares is a guess about paper it
@@ -189,7 +211,9 @@ class LabelPrinter {
         kind: 'label',
         ok: last.ok,
         message: last.ok
-            ? '$count ليبل في مهمة واحدة'
+            ? (pages > 0
+                ? '$count ليبل في $pages صفحة، اتنين في الصفحة'
+                : '$count ليبل في مهمة واحدة')
             : (last.message ?? '')));
     if (last.ok) {
       await store.setAppSetting(_remembered, device.key);

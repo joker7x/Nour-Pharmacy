@@ -153,6 +153,43 @@ void main() {
     expect(blindAscii, contains('PRINT 1,1\r\n'));
   });
 
+  test('a page carries two stickers, at the pitch his file declares', () async {
+    // His paper is a page, not a sticker: 41 x 28 mm with two 38 x 12.5 mm
+    // labels, one above the other, the second 14 mm below the first. Ten
+    // stickers are five pages, and the printer feeds 28 mm a page.
+    final template = LabelTemplate.ringzRoll
+        .copyWith(gapMm: 1.5, perPage: 1)
+        .autoFitLayout();
+    final sticker = await renderLabel(
+        template,
+        const LabelValues(
+          pharmacy: 'صيدلية النور',
+          itemName: 'ABIMOL 500MG 20TAB',
+          price: '87.50 جم',
+          code: '6224000437435',
+          barcode: '6224000437435',
+        ),
+        drawBars: true);
+    final job = labelPageJob(
+      sticker: sticker,
+      template: template,
+      pages: 5,
+      pageWidthMm: 41,
+      pageHeightMm: 28,
+      cellDots: 112,
+      leftDots: 12,
+    );
+    final ascii = latin1.decode(job.where((b) => b < 128).toList());
+    expect(ascii, contains('SIZE 41 mm, 28 mm\r\n'));
+    expect(ascii, contains('GAP 0 mm, 0 mm\r\n'));
+    expect(ascii, contains('BITMAP 12,0,38,100,0,'));
+    expect(ascii, contains('BITMAP 12,112,38,100,0,'));
+    expect(ascii, contains('PRINT 1,5\r\n'));
+    // Two stickers on the page, so twice the picture and nothing else.
+    expect(RegExp('BITMAP').allMatches(ascii).length, 2);
+    expect(RegExp('PRINT').allMatches(ascii).length, 1);
+  });
+
   test('a quarter turn on strip paper is refused, not printed sideways',
       () async {
     // A turned 38 x 25 label is 25 wide and 38 tall: taller than the label, so
