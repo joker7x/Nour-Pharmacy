@@ -32,12 +32,17 @@ class BookLine {
   const BookLine({
     required this.name,
     required this.balance,
+    this.time = '',
     this.cashIn,
     this.cashOut,
     this.strong = false,
   });
 
   final String name;
+
+  /// The hour he wrote it, `2:15 م`. Empty on the totals lines, which are the
+  /// shift itself rather than a moment in it.
+  final String time;
   final Money? cashIn;
   final Money? cashOut;
 
@@ -90,7 +95,6 @@ class BookPage {
     final book = <BookLine>[
       BookLine(
         name: 'رصيد افتتاحي',
-        cashIn: balance,
         balance: balance,
         strong: true,
       ),
@@ -109,6 +113,7 @@ class BookPage {
       balance = isIn ? balance + line.amount : balance - line.amount;
       book.add(BookLine(
         name: _nameOf(line),
+        time: _clock(line.time),
         cashIn: isIn ? line.amount : null,
         cashOut: isIn ? null : line.amount,
         balance: balance,
@@ -129,6 +134,18 @@ class BookPage {
       counted: closed?.counted,
       closed: closed != null,
     );
+  }
+
+  /// `14:15` as he reads it: `2:15 م`.
+  static String _clock(String? time) {
+    final parts = (time ?? '').split(':');
+    if (parts.length < 2) return '';
+    final hour = int.tryParse(parts[0]);
+    final minute = parts[1];
+    if (hour == null) return '';
+    final suffix = hour < 12 ? 'ص' : 'م';
+    final shown = hour % 12 == 0 ? 12 : hour % 12;
+    return '$shown:$minute $suffix';
   }
 
   static String _nameOf(Expense line) {
@@ -541,14 +558,15 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
         child: Row(
           children: [
+            // His sentence, in his order: دخل، خرج، والرصيد.
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('خارج',
+                  Text('داخل · ${page.tickets} ${invoicesWord(page.tickets)}',
                       style: TextStyle(fontSize: 11, color: palette.muted)),
                   const SizedBox(height: 2),
-                  Text(page.cashOut.grouped,
+                  Text(page.cashIn.grouped,
                       style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -559,15 +577,14 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
             ),
             Column(
               children: [
-                Text('الدرج ${page.closed ? 'المقفول' : 'المتوقع'}',
+                Text('خارج',
                     style: TextStyle(fontSize: 11, color: palette.muted)),
                 const SizedBox(height: 2),
-                Text((page.counted ?? page.expected).grouped,
+                Text(page.cashOut.grouped,
                     style: TextStyle(
-                        fontSize: 22,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: palette.ink,
-                        letterSpacing: -0.6,
                         fontFeatures: const [FontFeature.tabularFigures()])),
               ],
             ),
@@ -575,14 +592,15 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('داخل · ${page.tickets} ${invoicesWord(page.tickets)}',
+                  Text('الدرج ${page.closed ? 'المقفول' : 'المتوقع'}',
                       style: TextStyle(fontSize: 11, color: palette.muted)),
                   const SizedBox(height: 2),
-                  Text(page.cashIn.grouped,
+                  Text((page.counted ?? page.expected).grouped,
                       style: TextStyle(
-                          fontSize: 18,
+                          fontSize: 22,
                           fontWeight: FontWeight.w700,
                           color: palette.ink,
+                          letterSpacing: -0.6,
                           fontFeatures: const [FontFeature.tabularFigures()])),
                 ],
               ),
@@ -604,28 +622,46 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
   /// Which shift he is looking at, and the only two arrows on the page: one
   /// pair, named, away from the way back.
   Widget _shiftBar(Palette palette) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
         child: Row(
           children: [
-            TextButton(
-              onPressed: () => _step(-1),
-              child: Text('الشيفت اللي فات',
-                  style: TextStyle(fontSize: 12, color: palette.muted)),
-            ),
+            _neighbour(palette, label: 'السابق', back: true),
             const Spacer(),
-            Text(_shift.name,
-                style: TextStyle(
-                    fontSize: 12,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: palette.accent,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                '${_shift.name} · '
+                '${_shift.kind == ShiftKind.morning ? '8 — 4' : '4 — 11'}',
+                style: const TextStyle(
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: palette.ink)),
-            const Spacer(),
-            TextButton(
-              onPressed: () => _step(1),
-              child: Text('الشيفت اللي بعده',
-                  style: TextStyle(fontSize: 12, color: palette.muted)),
+                    color: Colors.white),
+              ),
             ),
+            const Spacer(),
+            _neighbour(palette, label: 'التالي', back: false),
           ],
         ),
+      );
+
+  Widget _neighbour(Palette palette,
+          {required String label, required bool back}) =>
+      TextButton(
+        onPressed: () => _step(back ? -1 : 1),
+        style: TextButton.styleFrom(
+          foregroundColor: palette.muted,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: palette.line),
+          ),
+        ),
+        child: Text(label,
+            style: TextStyle(fontSize: 12.5, color: palette.muted)),
       );
 
   Widget _headerRow(Palette palette) => Container(
@@ -665,7 +701,7 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
     return SizedBox(
       width: width,
       child: Text(text,
-          textAlign: TextAlign.left,
+          textAlign: TextAlign.right,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: style),
@@ -689,7 +725,7 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
           SizedBox(
             width: 88,
             child: Text(line.balance.grouped,
-                textAlign: TextAlign.left,
+                textAlign: TextAlign.right,
                 maxLines: 1,
                 softWrap: false,
                 style: money.copyWith(
@@ -699,7 +735,7 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
           SizedBox(
             width: 74,
             child: Text(line.cashOut?.grouped ?? '—',
-                textAlign: TextAlign.left,
+                textAlign: TextAlign.right,
                 maxLines: 1,
                 softWrap: false,
                 style: money.copyWith(
@@ -710,7 +746,7 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
           SizedBox(
             width: 74,
             child: Text(line.cashIn?.grouped ?? '—',
-                textAlign: TextAlign.left,
+                textAlign: TextAlign.right,
                 maxLines: 1,
                 softWrap: false,
                 style: money.copyWith(
@@ -721,15 +757,28 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(right: 10),
-              child: Text(line.name,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight:
-                          line.strong ? FontWeight.w700 : FontWeight.w500,
-                      color: palette.ink)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(line.name,
+                      textAlign: TextAlign.right,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight:
+                              line.strong ? FontWeight.w700 : FontWeight.w500,
+                          color: palette.ink)),
+                  if (line.time.isNotEmpty)
+                    Text(line.time,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                            fontSize: 10.5,
+                            color: palette.muted,
+                            fontFeatures: const [FontFeature.tabularFigures()])),
+                ],
+              ),
             ),
           ),
         ],
