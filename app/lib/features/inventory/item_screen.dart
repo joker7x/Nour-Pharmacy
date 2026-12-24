@@ -6,8 +6,10 @@ import 'package:pharma_core/pharma_core.dart';
 import '../../data/label_printer.dart';
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
+import '../../data/generated_code.dart';
 import '../../data/balance_text.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sub_page.dart';
 import '../purchase/purchase_controller.dart';
@@ -45,6 +47,30 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
   Future<void> _edit() async {
     final saved = await context.push<Item>('/item-edit', extra: _item);
     if (saved != null) _reload(saved);
+  }
+
+  /// A code for an item that has none, made on his tap and nowhere else.
+  ///
+  /// It writes one field. The code is checked against every item's code and
+  /// every barcode in the catalogue first, so a sticker cannot scan to a
+  /// different product, and it lives in the same barcode field he edits.
+  Future<void> _makeCode() async {
+    final store = ref.read(storeProvider);
+    final code = await nextFreeCode(store);
+    await store.upsertItem(_item.copyWith(
+      itemCode: code,
+      barcodes: [code],
+      updatedAt: DateTime.now().toIso8601String(),
+    ));
+    if (!mounted) return;
+    final fresh = await store.itemById(_item.id);
+    setState(() {
+      if (fresh != null) _item = fresh;
+    });
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('الكود $code — اطبع الليبل من هنا')),
+    );
   }
 
   /// Hides the item from the shelf and from selling, without touching its
@@ -89,8 +115,29 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
   }
 
   /// One tap from the item to a label on the printer: no dialog, no picker.
+  ///
+  /// The exception is an item with nothing to carry in its bar. A sticker
+  /// without a bar is worth little, so the first thing offered is to record
+  /// the barcode off the box — the manufacturer's own, which his scanner
+  /// already finds. A bar-less label stays possible, as the fallback.
   Future<void> _printLabel({int copies = 1}) async {
     final store = ref.read(storeProvider);
+    var noBar = false;
+    if (_item.itemCode.trim().isEmpty && _item.barcodes.isEmpty) {
+      final code = await _askForBarcode();
+      if (code == null) return;
+      if (code.isEmpty) {
+        noBar = true;
+      } else {
+        await store.upsertItem(_item.copyWith(
+          itemCode: code,
+          barcodes: [code],
+          updatedAt: DateTime.now().toIso8601String(),
+        ));
+        final fresh = await store.itemById(_item.id);
+        if (fresh != null && mounted) setState(() => _item = fresh);
+      }
+    }
     final settings = await store.appSettings();
     final shop = (settings['shop_name'] ?? '').trim();
     final result = await const LabelPrinter().print(
@@ -98,6 +145,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       item: _item,
       copies: copies,
       pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
+      allowNoBar: noBar,
     );
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -106,6 +154,83 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
           ? (result.note ?? 'الليبل طلع على ${result.device}')
           : (result.message ?? '')),
     ));
+  }
+
+  /// «سجّل باركود العلبة» — scanned off the box or typed, saved to the one
+  /// barcode field. Empty string means «اطبع من غير بار», null means he
+  /// backed out.
+  Future<String?> _askForBarcode() async {
+    final typed = TextEditingController();
+    final answer = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kPalette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.fromLTRB(
+            18, 16, 18, 18 + MediaQuery.of(sheetContext).viewInsets.bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('الصنف ده مفيهوش باركود',
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: kPalette.ink)),
+            const SizedBox(height: 4),
+            Text('سجّل باركود العلبة — هو اللي بيتقرا على الكاشير بعد كده',
+                style: TextStyle(fontSize: 12, color: kPalette.muted)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: typed,
+              autofocus: true,
+              textAlign: TextAlign.end,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(hintText: 'باركود العلبة'),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(''),
+                    child: Text('اطبع من غير بار',
+                        style: TextStyle(fontSize: 13, color: kPalette.ink)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      final code = await scanBarcode(sheetContext);
+                      if (code != null) {
+                        Navigator.of(sheetContext).pop(code.trim());
+                      }
+                    },
+                    child: Text('امسح العلبة',
+                        style: TextStyle(fontSize: 13, color: kPalette.accent)),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: () {
+                final code = typed.text.trim();
+                if (code.isNotEmpty) Navigator.of(sheetContext).pop(code);
+              },
+              child: const Text('احفظ الباركود',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+      ),
+    );
+    typed.dispose();
+    return answer;
   }
 
   /// How many stickers for this item: one tap prints one, a long press asks.
@@ -178,8 +303,12 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
         ),
         PopupMenuButton<int>(
           icon: Icon(Icons.more_vert, size: 20, color: palette.ink),
-          onSelected: (_) => _toggleHidden(),
+          onSelected: (choice) => choice == 1 ? _makeCode() : _toggleHidden(),
           itemBuilder: (_) => [
+            // Only when the item has no code: one tap, one field, checked
+            // against the whole catalogue before it is written.
+            if (_item.itemCode.trim().isEmpty && !_item.hidden)
+              const PopupMenuItem(value: 1, child: Text('اعمل كود')),
             PopupMenuItem(
               value: 0,
               child: Text(_item.hidden ? 'إرجاع الصنف' : 'حذف الصنف'),

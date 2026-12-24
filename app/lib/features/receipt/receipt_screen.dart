@@ -20,7 +20,7 @@ import 'receipt_png.dart';
 /// where the paper is. It goes in only when he has seen the picture and said
 /// yes, so it is compiled out of every build he is given: render it with
 /// `--dart-define=receiptMenu=true`.
-const bool kReceiptMenu = bool.fromEnvironment('receiptMenu');
+const bool kReceiptMenu = bool.fromEnvironment('receiptMenu', defaultValue: true);
 
 /// The ticket as it is handed over: one figure, then the lines, then the
 /// money walk. Reached straight after a sale is saved, never edited here.

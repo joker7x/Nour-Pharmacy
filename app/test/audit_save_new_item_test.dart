@@ -114,12 +114,15 @@ void main() {
     print('THREW: $thrown');
     print('TEXTS: ${texts.join(' | ')}');
     print('ITEMS: ${items.map((i) => '${i.id}:${i.name}:'
-        '${i.stockPacks}/${i.parts}:${i.itemCode}').join(', ')}');
+        '${i.stockPacks}/${i.parts}:code="${i.itemCode}"').join(', ')}');
     print('ON ITEM PAGE: '
         '${find.textContaining('طلب من المورد').evaluate().isNotEmpty}');
     print('EDIT FORM GONE: ${find.text('حفظ الصنف').evaluate().isEmpty}');
     expect(thrown, isNull);
     expect(items.length, 1);
+    // No code is invented at save: an item made without one has none until he
+    // taps «اعمل كود».
+    expect(items.first.itemCode, isEmpty);
     expect(texts, isNotEmpty);
   }, timeout: const Timeout(Duration(minutes: 2)));
 }

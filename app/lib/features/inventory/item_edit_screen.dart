@@ -212,9 +212,18 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
       }
       id = maxId + 1;
     }
-    final code = _code.text.trim().isEmpty
-        ? (existing?.itemCode ?? '1${id.toString().padLeft(5, '0')}')
-        : _code.text.trim();
+    // No code is invented here. A new item starts with none, and «اعمل كود»
+    // on the item page makes one on his tap. What he types in this field is
+    // the item's barcode, in the one place that applies to every item.
+    final typed = _code.text.trim();
+    final existingCode = (existing?.itemCode ?? '').trim();
+    final code = typed.isNotEmpty ? typed : existingCode;
+    // Keeping the code that was already there leaves the item's other
+    // barcodes alone; a genuinely new code becomes the barcode, in the one
+    // field that applies to every item.
+    final barcodes = typed.isEmpty || typed == existingCode
+        ? (base?.barcodes ?? const <String>[])
+        : <String>[typed];
     // Everything this page does not show is carried over from the row as it
     // is: the barcodes, the English and Arabic names, the company, the active
     // substance, the form, whether it is hidden. Editing a price used to write
@@ -225,7 +234,7 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
       name: name,
       commercialName: _blank(_commercial.text),
       activeSubstance: base?.activeSubstance,
-      barcodes: base?.barcodes ?? const [],
+      barcodes: barcodes,
       nameAr: base?.nameAr,
       englishName: base?.englishName,
       company: base?.company,

@@ -60,6 +60,10 @@ class LabelPrinter {
     /// False for every sticker after the first in a batch: the printer is
     /// already calibrated, and calibrating again feeds paper for nothing.
     bool calibrate = true,
+    /// True only when he has chosen a sticker with no bar on it, for an item
+    /// that has nothing to carry in one. The bar is then left off the sticker
+    /// instead of the print being refused.
+    bool allowNoBar = false,
   }) async {
     var device = on;
     if (device == null) {
@@ -80,7 +84,17 @@ class LabelPrinter {
     }
     final settings = await store.appSettings();
 
-    final chosen = (template ?? templateFor(settings)).copyWith(copies: copies);
+    var chosen = (template ?? templateFor(settings)).copyWith(copies: copies);
+    if (allowNoBar) {
+      // No bar, and nothing pretending to be one: the field comes off the
+      // sticker rather than printing an empty band.
+      final kept = chosen.fields
+          .where((f) => f.kind != LabelFieldKind.barcode)
+          .toList();
+      if (kept.length != chosen.fields.length) {
+        chosen = chosen.copyWith(fields: kept);
+      }
+    }
     // His own name, from the label's setting if he set one, otherwise the shop
     // name the receipt prints. If neither is set the sticker carries no name:
     // it never falls back to a sample.
@@ -111,7 +125,7 @@ class LabelPrinter {
     // put in a bar: printing a bar out of letters makes a sticker that looks
     // printed and scans as nothing, which is worse than saying so.
     final numeric = RegExp(r'^[0-9]+$').hasMatch(values.code.trim());
-    if (values.barcode.trim().isEmpty && !numeric) {
+    if (!allowNoBar && values.barcode.trim().isEmpty && !numeric) {
       const message = 'الصنف ده مفيهوش باركود ولا كود أرقام. '
           'حطله باركود أو كود من شاشة الصنف، وبعدين اطبع الليبل.';
       await PrintLog(store).add(PrintEntry(
@@ -122,7 +136,7 @@ class LabelPrinter {
           message: message));
       return const LabelPrintResult.failed(message);
     }
-    if (choice.value.isEmpty) {
+    if (!allowNoBar && choice.value.isEmpty) {
       const message = 'الصنف ده مفيهوش كود يتطبع. صحّح كود الصنف أو باركوده الأول، '
           'وبعدين اطبع الليبل.';
       await PrintLog(store).add(PrintEntry(
