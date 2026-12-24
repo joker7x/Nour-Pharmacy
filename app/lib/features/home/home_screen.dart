@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import '../../data/providers.dart';
 import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
+import '../../widgets/demo_strip.dart';
 import '../../widgets/nav.dart';
 
 class _DaySummary {
@@ -96,6 +98,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             final s = snapshot.data;
             return Column(
               children: [
+                if (kIsWeb) const DemoStrip(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   child: Row(

@@ -3,7 +3,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import 'backup.dart';
 import 'providers.dart';
-import 'seed.dart';
+import 'demo_shop.dart';
 
 /// The browser's storage: a synthetic shelf held in memory, so the test build
 /// is a real clickable app.
@@ -13,7 +13,10 @@ import 'seed.dart';
 /// are not public. Nothing survives a refresh, and the page says so.
 Future<List<Override>> openStore() async {
   final store = MemoryPharmacyStore(items: const [], vendors: const []);
-  await seedIfEmpty(store);
+  // An invented shop, built here at runtime: 600 made-up medicines, a month of
+  // tickets, suppliers and customers that do not exist. Nothing of his, and no
+  // file of his, because there is no file.
+  await seedDemoShop(store);
   return [
     storeProvider.overrideWithValue(store),
     // Nothing to copy in a browser: the settings row says so instead of
