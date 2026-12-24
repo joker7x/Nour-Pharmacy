@@ -194,4 +194,84 @@ void main() {
       matchesGoldenFile('screens/drawer-book.png'),
     );
   });
+
+  testWidgets('the sheet he writes a line in', (tester) async {
+    tester.view.physicalSize = const Size(kWidth * 2, kHeight * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    final now = DateTime.now();
+    final day = '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+    final store = MemoryPharmacyStore();
+    await seedDay(store, day);
+    final container = ProviderContainer(
+      overrides: [storeProvider.overrideWithValue(store)],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(frame(const DrawerBookScreen(), container));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('سطر جديد: داخل / خارج'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '75.00');
+    await tester.enterText(find.byType(TextField).at(1), 'توصيل أوردر');
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('screens/drawer-book-sheet.png'),
+    );
+  });
+
+  testWidgets('a line he writes lands in the book and moves the drawer',
+      (tester) async {
+    tester.view.physicalSize = const Size(kWidth * 2, kHeight * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    final now = DateTime.now();
+    final day = '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+    final store = MemoryPharmacyStore();
+    await seedDay(store, day);
+    final container = ProviderContainer(
+      overrides: [storeProvider.overrideWithValue(store)],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(frame(const DrawerBookScreen(), container));
+    await tester.pumpAndSettle();
+    final before = (await store.expensesBetween(day, day)).length;
+
+    // Money out of the drawer, written from the page.
+    await tester.tap(find.text('سطر جديد: داخل / خارج'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '75.00');
+    await tester.enterText(find.byType(TextField).at(1), 'توصيل أوردر');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('خارج 75.00'));
+    await tester.pumpAndSettle();
+
+    final after = await store.expensesBetween(day, day);
+    expect(after.length, before + 1, reason: 'the line was written');
+    final line = after.firstWhere((e) => e.note == 'توصيل أوردر');
+    expect(line.amount, Money.parse('75.00'));
+    expect(DrawerTotals.isIn(line), isFalse);
+
+    // And money into it, which is the direction the till had no row for.
+    await tester.tap(find.text('سطر جديد: داخل / خارج'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('داخل').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '300.00');
+    await tester.enterText(find.byType(TextField).at(1), 'فكة من البيت');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('داخل 300.00'));
+    await tester.pumpAndSettle();
+
+    final drawer = DrawerTotals.of(await store.expensesBetween(day, day));
+    expect(drawer.inCash, Money.parse('300.00'), reason: 'the cash he put in');
+    expect(drawer.outCash.piasters, greaterThan(0));
+  });
 }

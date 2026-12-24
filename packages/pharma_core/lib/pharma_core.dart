@@ -26,6 +26,7 @@ export 'src/store/pharmacy_store.dart';
 export 'src/units.dart';
 export 'src/usecases/save_purchase.dart';
 export 'src/usecases/day_close.dart';
+export 'src/usecases/drawer_totals.dart';
 export 'src/usecases/quote.dart';
 export 'src/usecases/save_sale.dart';
 export 'src/usecases/void_document.dart';

@@ -119,8 +119,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         : (before.isNotEmpty ? before.first.counted : Money.zero);
     return _Report(
       totals: DayTotals.of(toKey, tickets),
-      expenses: expenses.fold(
-          Money.zero, (Money sum, Expense expense) => sum + expense.amount),
+      expenses: DrawerTotals.of(expenses).outCash,
       opening: opening,
     );
   }

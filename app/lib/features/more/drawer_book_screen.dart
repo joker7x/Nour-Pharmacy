@@ -3,19 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
-import '../../theme/tokens.dart';
 import '../../data/shop_stats.dart' show liveTickets;
 import '../../widgets/common.dart' show invoicesWord, todayKey;
+import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
 
 /// دفتر الدرج — the drawer as the notebook he already keeps: a line for every
-/// movement of the day, the date on the right, the name beside it, what came in,
-/// what went out, and the balance running down the page. The two page totals sit
-/// at the top corners the way he writes them.
+/// movement of the day, the name, what came in, what went out, and the balance
+/// running down the page. The two page totals sit at the top corners the way he
+/// writes them, and the line he writes lands in the book without leaving the
+/// page.
 ///
 /// Nothing here is a new idea: the opening is yesterday's counted cash, the way
-/// in is the day's cash sales, the way out is every named expense, and the
-/// balance is what the drawer holds after each line.
+/// in is the day's cash sales plus anything he put in, the way out is every
+/// named expense, and the balance is what the drawer holds after each line.
 class DrawerBookScreen extends ConsumerStatefulWidget {
   const DrawerBookScreen({super.key});
 
@@ -26,7 +27,6 @@ class DrawerBookScreen extends ConsumerStatefulWidget {
 /// One line of the book.
 class BookLine {
   const BookLine({
-    required this.date,
     required this.name,
     required this.balance,
     this.cashIn,
@@ -34,8 +34,6 @@ class BookLine {
     this.strong = false,
   });
 
-  /// dd/mm, written the way he writes it.
-  final String date;
   final String name;
   final Money? cashIn;
   final Money? cashOut;
@@ -47,8 +45,8 @@ class BookLine {
   final bool strong;
 }
 
-/// The whole page for one day, built from the tickets, the expenses and the
-/// shift that closed it.
+/// The whole page for one day, built from the tickets, the lines he wrote and
+/// the shift that closed it.
 class BookPage {
   const BookPage({
     required this.lines,
@@ -82,18 +80,16 @@ class BookPage {
     Shift? closed,
   }) {
     final key = todayKey(day);
-    final short = '${day.day.toString().padLeft(2, '0')}/'
-        '${day.month.toString().padLeft(2, '0')}';
     final totals = DayTotals.of(key, tickets);
+    final drawer = DrawerTotals.of(expenses);
     final cashIn = closed?.sales ?? totals.cash;
-    final spent = closed?.expenses ??
-        expenses.fold<Money>(Money.zero, (sum, e) => sum + e.amount);
+    final spent = closed?.expenses ?? drawer.outCash;
+    final putIn = drawer.inCash;
     final openingShown = closed?.opening ?? opening;
 
     var balance = openingShown;
     final lines = <BookLine>[
       BookLine(
-        date: short,
         name: 'رصيد افتتاحي',
         cashIn: openingShown,
         balance: balance,
@@ -102,55 +98,31 @@ class BookPage {
     ];
     if (cashIn.piasters != 0) {
       balance = balance + cashIn;
-      lines.add(BookLine(
-        date: short,
-        name: 'مبيعات نقدية',
-        cashIn: cashIn,
-        balance: balance,
-      ));
+      lines.add(BookLine(name: 'مبيعات نقدية', cashIn: cashIn, balance: balance));
     }
     if (totals.returns.piasters != 0) {
       balance = balance - totals.returns;
       lines.add(BookLine(
-        date: short,
-        name: 'مرتجعات',
-        cashOut: totals.returns,
+          name: 'مرتجعات', cashOut: totals.returns, balance: balance));
+    }
+    // His own lines, in the order he wrote them: in adds, out takes away.
+    for (final line in expenses) {
+      final isIn = DrawerTotals.isIn(line);
+      balance = isIn ? balance + line.amount : balance - line.amount;
+      lines.add(BookLine(
+        name: _nameOf(line),
+        cashIn: isIn ? line.amount : null,
+        cashOut: isIn ? null : line.amount,
         balance: balance,
       ));
     }
-    if (closed == null) {
-      for (final expense in expenses) {
-        balance = balance - expense.amount;
-        lines.add(BookLine(
-          date: short,
-          name: expense.note?.trim().isNotEmpty == true
-              ? expense.note!.trim()
-              : expense.label,
-          cashOut: expense.amount,
-          balance: balance,
-        ));
-      }
-    } else {
-      // A closed day keeps its own numbers: the expenses are already inside
-      // the total it was closed on, so they are not added up again here.
-      for (final expense in expenses) {
-        lines.add(BookLine(
-          date: short,
-          name: expense.note?.trim().isNotEmpty == true
-              ? expense.note!.trim()
-              : expense.label,
-          cashOut: expense.amount,
-          balance: balance,
-        ));
-      }
-      balance = closed.expected;
-    }
 
-    final expected = closed?.expected ?? openingShown + cashIn - totals.returns - spent;
+    final expected = closed?.expected ??
+        drawer.drawerFrom(openingShown, cashIn, totals.returns);
     return BookPage(
       lines: lines,
-      cashIn: cashIn,
-      cashOut: closed?.expenses ?? spent,
+      cashIn: cashIn + putIn,
+      cashOut: spent,
       opening: openingShown,
       expected: expected,
       tickets: totals.ticketCount,
@@ -158,11 +130,18 @@ class BookPage {
       closed: closed != null,
     );
   }
+
+  static String _nameOf(Expense line) {
+    final note = line.note?.trim();
+    if (note != null && note.isNotEmpty) return note;
+    return DrawerTotals.isIn(line) ? 'دخل' : line.label;
+  }
 }
 
 class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
   late Future<BookPage> _page;
   DateTime _day = DateTime.now();
+  bool _saving = false;
 
   @override
   void initState() {
@@ -212,6 +191,148 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
             '${_day.month.toString().padLeft(2, '0')}/${_day.year}';
   }
 
+  /// A line he writes himself: money in the drawer or money out of it, with the
+  /// name he would have written beside it.
+  Future<void> _addLine() async {
+    final amount = TextEditingController();
+    final name = TextEditingController();
+    var intoDrawer = false;
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kPalette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final typed = Money.tryParse(amount.text.trim());
+          final ready = typed != null && typed.piasters > 0;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+                18, 16, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('سطر جديد في الدرج',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: kPalette.ink)),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _direction(
+                        label: 'خارج',
+                        selected: !intoDrawer,
+                        onTap: () => setSheetState(() => intoDrawer = false),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _direction(
+                        label: 'داخل',
+                        selected: intoDrawer,
+                        onTap: () => setSheetState(() => intoDrawer = true),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: amount,
+                  autofocus: true,
+                  textDirection: TextDirection.rtl,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => setSheetState(() {}),
+                  decoration: const InputDecoration(
+                      labelText: 'المبلغ', hintText: '0.00'),
+                  style: TextStyle(fontSize: 18, color: kPalette.ink),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: name,
+                  textDirection: TextDirection.rtl,
+                  decoration: const InputDecoration(
+                      labelText: 'البيان', hintText: 'توصيل، شاي، دخل …'),
+                  style: TextStyle(fontSize: 15, color: kPalette.ink),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: Sizes.button,
+                  child: FilledButton(
+                    onPressed: ready
+                        ? () => Navigator.of(sheetContext).pop(true)
+                        : null,
+                    child: Text(ready
+                        ? '${intoDrawer ? 'داخل' : 'خارج'} ${typed.grouped}'
+                        : 'اكتب المبلغ'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    if (saved != true || !mounted) return;
+    final typed = Money.tryParse(amount.text.trim());
+    if (typed == null || typed.piasters <= 0) return;
+    final store = ref.read(storeProvider);
+    final key = todayKey(_day);
+    final now = DateTime.now();
+    final stamp = '${now.hour.toString().padLeft(2, '0')}:'
+        '${now.minute.toString().padLeft(2, '0')}';
+    setState(() => _saving = true);
+    // One row, written once, with the direction in its kind so every total can
+    // tell it apart without guessing from a sign.
+    await store.insertExpenseIfAbsent(Expense(
+      id: 'drawer-$key-$stamp-${typed.piasters}-${intoDrawer ? 'in' : 'out'}',
+      date: key,
+      time: stamp,
+      amount: typed,
+      kind: intoDrawer ? kDrawerInKind : 'general',
+      note: name.text.trim().isEmpty ? null : name.text.trim(),
+    ));
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _page = _load();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(intoDrawer
+          ? 'اتسجل داخل ${typed.grouped}'
+          : 'اتسجل خارج ${typed.grouped}'),
+      behavior: SnackBarBehavior.floating,
+    ));
+  }
+
+  Widget _direction({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) =>
+      InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? kPalette.accent : kPalette.tonal,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : kPalette.ink)),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -223,22 +344,35 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
           title: 'دفتر الدرج · $_dayName',
           subtitle: 'الورديات والخزينة',
           back: '/more',
-          extraActions: [
-            IconButton(
-              onPressed: () => _step(-1),
-              icon: Icon(Icons.chevron_right, color: palette.ink),
-              tooltip: 'اليوم اللي فات',
-            ),
-            IconButton(
-              onPressed: () => _step(1),
-              icon: Icon(Icons.chevron_left, color: palette.ink),
-              tooltip: 'اليوم اللي بعده',
-            ),
-          ],
-          footer: PageAction(
-            label: 'اقفل الوردية على ${(page?.expected ?? Money.zero).grouped}',
-            icon: Icons.lock_outline,
-            onPressed: () {},
+          footer: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: 50,
+                child: OutlinedButton.icon(
+                  onPressed: _saving ? null : _addLine,
+                  icon: Icon(Icons.add, size: 20, color: palette.ink),
+                  label: Text('سطر جديد: داخل / خارج',
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink)),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: palette.line),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              PageAction(
+                label:
+                    'اقفل الوردية على ${(page?.expected ?? Money.zero).grouped}',
+                icon: Icons.lock_outline,
+                onPressed: () {},
+              ),
+            ],
           ),
           body: page == null
               ? const SizedBox.shrink()
@@ -246,16 +380,13 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     _corners(page, palette),
+                    _dayBar(palette),
                     _headerRow(palette),
                     for (final line in page.lines) _line(line, palette),
                     if (page.counted != null) ...[
                       _divider(palette),
                       _line(
                         BookLine(
-                          date: _dayName == 'النهاردة'
-                              ? '${_day.day.toString().padLeft(2, '0')}/'
-                                  '${_day.month.toString().padLeft(2, '0')}'
-                              : '',
                           name: 'المعدود في الدرج',
                           balance: page.counted!,
                           strong: true,
@@ -328,6 +459,33 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
         ),
       );
 
+  /// Which day he is looking at, and the only two arrows on the page: one pair,
+  /// named, away from the way back.
+  Widget _dayBar(Palette palette) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+        child: Row(
+          children: [
+            TextButton(
+              onPressed: () => _step(-1),
+              child: Text('اليوم اللي فات',
+                  style: TextStyle(fontSize: 12, color: palette.muted)),
+            ),
+            const Spacer(),
+            Text(_dayName,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: palette.ink)),
+            const Spacer(),
+            TextButton(
+              onPressed: () => _step(1),
+              child: Text('اليوم اللي بعده',
+                  style: TextStyle(fontSize: 12, color: palette.muted)),
+            ),
+          ],
+        ),
+      );
+
   Widget _headerRow(Palette palette) => Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
         decoration: BoxDecoration(
@@ -335,21 +493,21 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
         ),
         child: Row(
           children: [
-            _cell('الرصيد', 78, palette, bold: true),
-            _cell('خارج', 68, palette, bold: true),
-            _cell('داخل', 68, palette, bold: true),
+            _cell('الرصيد', 88, palette, bold: true),
+            _cell('خارج', 74, palette, bold: true),
+            _cell('داخل', 74, palette, bold: true),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(right: 10),
                 child: _cell('البيان', null, palette, bold: true),
               ),
             ),
-            _cell('التاريخ', 40, palette, bold: true),
           ],
         ),
       );
 
-  Widget _cell(String text, double? width, Palette palette, {bool bold = false}) {
+  Widget _cell(String text, double? width, Palette palette,
+      {bool bold = false}) {
     final style = TextStyle(
       fontSize: 10.5,
       fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
@@ -380,25 +538,24 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
+      padding: const EdgeInsets.fromLTRB(16, 11, 16, 11),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: palette.line)),
       ),
       child: Row(
         children: [
           SizedBox(
-            width: 78,
+            width: 88,
             child: Text(line.balance.grouped,
                 textAlign: TextAlign.left,
                 maxLines: 1,
                 softWrap: false,
-                overflow: TextOverflow.visible,
                 style: money.copyWith(
                     fontSize: 12,
                     color: line.strong ? palette.ink : palette.muted)),
           ),
           SizedBox(
-            width: 68,
+            width: 74,
             child: Text(line.cashOut?.grouped ?? '—',
                 textAlign: TextAlign.left,
                 maxLines: 1,
@@ -409,7 +566,7 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
                     fontWeight: FontWeight.w500)),
           ),
           SizedBox(
-            width: 68,
+            width: 74,
             child: Text(line.cashIn?.grouped ?? '—',
                 textAlign: TextAlign.left,
                 maxLines: 1,
@@ -432,16 +589,6 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
                           line.strong ? FontWeight.w700 : FontWeight.w500,
                       color: palette.ink)),
             ),
-          ),
-          SizedBox(
-            width: 40,
-            child: Text(line.date,
-                textAlign: TextAlign.left,
-                maxLines: 1,
-                style: TextStyle(
-                    fontSize: 10.5,
-                    color: palette.muted,
-                    fontFeatures: const [FontFeature.tabularFigures()])),
           ),
         ],
       ),

@@ -84,8 +84,10 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     );
   }
 
-  Money _expenseTotal(List<Expense> expenses) => expenses.fold(
-      Money.zero, (Money sum, Expense expense) => sum + expense.amount);
+  /// Cash out of the drawer, and cash he put in, kept apart: the page shows
+  /// both lines and the drawer is the opening plus what came in minus what
+  /// went out.
+  DrawerTotals _drawer(List<Expense> expenses) => DrawerTotals.of(expenses);
 
   /// Cash out of the drawer. The shift report subtracts it, so the drawer can
   /// never be read off the tickets alone.
@@ -281,7 +283,8 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
         if (closed != null && _counted.text.isEmpty) {
           _counted.text = closed.counted.grouped;
         }
-        final expenseTotal = _expenseTotal(expenses);
+        final drawer = _drawer(expenses);
+        final expenseTotal = drawer.outCash;
         // His model: what was in the drawer when the day opened, plus the
         // day's cash sales, minus what went out with a name on it. Once the
         // day is closed the shift itself is the record, so the page reads the
@@ -290,7 +293,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
         final cashShown = closed?.sales ?? totals.cash;
         final expensesShown = closed?.expenses ?? expenseTotal;
         final expected = closed?.expected ??
-            opening + totals.cash - expenseTotal;
+            drawer.drawerFrom(opening, totals.cash, totals.returns);
         final counted = closed?.counted ?? Money.tryParse(_counted.text.trim());
         final difference = counted == null ? Money.zero : counted - expected;
         final shift = closed?.number ?? (data?.nextNumber ?? 1);
@@ -321,7 +324,9 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                             letterSpacing: -0.8)),
                     const SizedBox(height: 4),
                     Text(
-                      'افتتاحي ${openingShown.grouped} + مبيعات ${cashShown.grouped} − مصاريف ${expensesShown.grouped}',
+                      'افتتاحي ${openingShown.grouped} + مبيعات ${cashShown.grouped}'
+                      '${drawer.inCash.piasters == 0 ? '' : ' + داخل ${drawer.inCash.grouped}'}'
+                      ' − خارج ${expensesShown.grouped}',
                       style: TextStyle(fontSize: 11, color: palette.muted),
                     ),
                   ],

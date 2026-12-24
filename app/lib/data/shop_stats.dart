@@ -55,8 +55,7 @@ class ShopStats {
         liveTickets(await store.ticketsForDate(todayKey(at)));
     final todayExpenses =
         await store.expensesBetween(todayKey(at), todayKey(at));
-    final expenses = todayExpenses.fold(
-        Money.zero, (Money sum, Expense expense) => sum + expense.amount);
+    final expenses = DrawerTotals.of(todayExpenses).outCash;
     final totals = DayTotals.of(todayKey(at), todayTickets);
 
     // نواقص is movement, not the catalog: an item counts only after an
