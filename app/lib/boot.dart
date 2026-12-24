@@ -145,6 +145,21 @@ class _BootState extends State<Boot> {
     }
 
     try {
+      // The counter is already up, so the file itself has to be proven open
+      // before anything else: a damaged database must still land on the screen
+      // that says so and offers his own copy back, not on an empty shelf.
+      try {
+        await store.appSettings();
+      } catch (error) {
+        if (mounted) {
+          setState(() {
+            _maintaining = false;
+            _ready = false;
+            _error = '$error';
+          });
+        }
+        return;
+      }
       await step('بنشيل صنف التجربة', () => clearSeedOnce(store));
       await step('بنحمّل قائمة أصنافك', () => loadStock(store));
       await step('بنستورد فواتيرك القديمة', () async {

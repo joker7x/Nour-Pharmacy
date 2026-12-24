@@ -3,7 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pharma_core/pharma_core.dart';
 import 'package:pharmacy_app/boot.dart';
+import 'package:pharmacy_app/data/providers.dart';
+
+/// A store that will not open, the way a damaged file behaves: the first read
+/// throws, and nothing else in the app ever gets a row.
+class _BrokenStore extends MemoryPharmacyStore {
+  @override
+  Future<Map<String, String>> appSettings() async =>
+      throw StateError('database disk image is malformed');
+}
 
 /// The build that cost him an hour: the window sat on the Flutter logo because
 /// the first frame waited for the database. This proves it cannot happen
@@ -20,6 +30,22 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(find.text('بنفتح دفاتر الصيدلية'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('a file that will not open still lands on the way out',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Boot(
+          open: () async =>
+              [storeProvider.overrideWithValue(_BrokenStore())]),
+    ));
+    // The counter comes up first, then the file is proven open behind it.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('دفاترك مش راضية تتفتح'), findsOneWidget);
+    expect(find.text('رجّع نسخة'), findsOneWidget);
+    expect(find.text('ابدأ من جديد'), findsOneWidget);
   });
 
   testWidgets('ten seconds of silence says so instead of waiting forever',
