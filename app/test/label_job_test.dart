@@ -190,6 +190,16 @@ void main() {
     expect(RegExp('PRINT').allMatches(ascii).length, 1);
   });
 
+  test('the page follows the gap field: 25 mm at 0, 28 mm at 1.5', () async {
+    // One number drives the page: the gap. Nothing here is a constant.
+    final none = pageGeometry(LabelTemplate.ringzRoll.copyWith(gapMm: 0));
+    expect(none.cellDots, 100, reason: '12.5 mm at gap 0');
+    expect(none.pageHeightMm, 25);
+    final his = pageGeometry(LabelTemplate.ringzRoll.copyWith(gapMm: 1.5));
+    expect(his.cellDots, 112, reason: '12.5 + 1.5 mm');
+    expect(his.pageHeightMm, 28);
+  });
+
   test('a quarter turn on strip paper is refused, not printed sideways',
       () async {
     // A turned 38 x 25 label is 25 wide and 38 tall: taller than the label, so

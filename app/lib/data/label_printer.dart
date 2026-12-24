@@ -177,14 +177,18 @@ class LabelPrinter {
     final int pages;
     if (design != null && !chosen.blindFeed) {
       pages = (count + 1) ~/ 2;
+      // Every number of the page comes from the gap field and nowhere else:
+      // a constant here would let the feed and the cells disagree, which is
+      // how the second sticker ended up drawn low on his paper.
+      final geometry = pageGeometry(chosen);
       job = labelPageJob(
         sticker: sticker,
         template: chosen,
         pages: pages,
-        pageWidthMm: design.pageWidthCm * 10,
-        pageHeightMm: design.pageHeightCm * 10,
-        cellDots: ((chosen.heightMm + chosen.gapMm) * 8).round(),
-        leftDots: (design.leftMarginCm * 80).round(),
+        pageWidthMm: geometry.pageWidthMm,
+        pageHeightMm: geometry.pageHeightMm,
+        cellDots: geometry.cellDots,
+        leftDots: geometry.leftDots,
       );
     } else {
       pages = 0;
