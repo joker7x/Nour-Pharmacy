@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pharma_core/native.dart' show BackupVerdict;
 import 'package:pharma_core/pharma_core.dart';
 
 import 'app.dart';
@@ -441,15 +439,7 @@ class _BootState extends State<Boot> {
   /// the app.
   Future<void> _startFresh() async {
     try {
-      final file = await BackupFiles.databaseFile();
-      if (file.existsSync()) {
-        final stamp = DateTime.now().millisecondsSinceEpoch;
-        await file.rename('${file.path}.broken-$stamp');
-      }
-      for (final suffix in ['-wal', '-shm']) {
-        final side = File('${file.path}$suffix');
-        if (side.existsSync()) side.deleteSync();
-      }
+      await BackupFiles.moveBrokenAside();
       if (!mounted) return;
       setState(() {
         _error = null;

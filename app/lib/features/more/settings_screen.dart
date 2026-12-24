@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:go_router/go_router.dart';
-import 'package:pharma_core/native.dart' show BackupVerdict;
-import 'package:pharma_core/pharma_core.dart' show Money;
+import 'package:pharma_core/pharma_core.dart' show BackupVerdict, Money;
 
 import '../../data/backup.dart';
 import '../../data/backup_files.dart';

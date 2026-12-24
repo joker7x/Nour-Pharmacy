@@ -27,6 +27,7 @@ export 'src/units.dart';
 export 'src/usecases/save_purchase.dart';
 export 'src/usecases/day_close.dart';
 export 'src/usecases/drawer_totals.dart';
+export 'src/store/backup_verdict.dart';
 export 'src/usecases/shift_opening.dart';
 export 'src/usecases/shift_window.dart';
 export 'src/usecases/quote.dart';
