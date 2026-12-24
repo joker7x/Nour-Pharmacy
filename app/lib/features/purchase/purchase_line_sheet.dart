@@ -18,9 +18,11 @@ class PurchaseLineSheet extends StatefulWidget {
 
   final PurchaseLineInput input;
 
-  /// The price he typed and the expiry as the store keeps it. An empty expiry
-  /// means the catalog's own date governs the line.
-  final void Function(Money? publicPrice, String expiry) onSave;
+  /// The price he typed, the expiry as the store keeps it, and the line's own
+  /// discount. An empty expiry means the catalog's own date governs the line;
+  /// a null discount means the line has none.
+  final void Function(Money? publicPrice, String expiry, LineDiscount? discount)
+      onSave;
   final VoidCallback onRemove;
 
   @override
@@ -30,6 +32,7 @@ class PurchaseLineSheet extends StatefulWidget {
 class _PurchaseLineSheetState extends State<PurchaseLineSheet> {
   late final TextEditingController _public;
   late final TextEditingController _expiry;
+  late final TextEditingController _discount;
 
   /// True while the expiry in the field is the catalog's own, untouched.
   late bool _fromCatalog;
@@ -55,6 +58,11 @@ class _PurchaseLineSheetState extends State<PurchaseLineSheet> {
         text: expiryLabel(input.expiryDate.isEmpty
             ? input.item.expiryDate
             : input.expiryDate));
+    // The supplier's percent, typed where the boxes are typed: this is the
+    // number he reads off the paper and the one that decides what he pays.
+    final current = input.discount;
+    _discount = TextEditingController(
+        text: current == null || !current.isPercent ? '' : current.plain);
     _fromCatalog =
         input.expiryDate.isEmpty && input.item.expiryDate.isNotEmpty;
     _formatter = ExpiryInputFormatter(initial: _expiry.text);
@@ -76,12 +84,23 @@ class _PurchaseLineSheetState extends State<PurchaseLineSheet> {
   void dispose() {
     _public.dispose();
     _expiry.dispose();
+    _discount.dispose();
     _expiryFocus.dispose();
     super.dispose();
   }
 
   /// What the box costs him is the public price less the line's own percent:
   /// it is never typed, and it never moves when the quantity does.
+  /// What he typed in the discount field, as a percent off the box. Empty is
+  /// no discount; anything that does not parse is ignored rather than guessed.
+  LineDiscount? get _typedDiscount {
+    final text = _discount.text.trim().replaceAll('%', '').replaceAll(',', '.');
+    if (text.isEmpty) return null;
+    final amount = Money.tryParse(text);
+    if (amount == null || amount.piasters <= 0) return null;
+    return LineDiscount(cents: amount.piasters, isPercent: true);
+  }
+
   PurchaseLine _preview() {
     final input = widget.input;
     final typedPublic = Money.tryParse(_public.text) ??
@@ -94,7 +113,7 @@ class _PurchaseLineSheetState extends State<PurchaseLineSheet> {
       bonus: input.bonus,
       salesPrice: typedPublic,
       costPrice: typedPublic,
-      discount: input.discount,
+      discount: _typedDiscount,
       expiryDate: input.expiryDate.isEmpty ? null : input.expiryDate,
     );
   }
@@ -130,9 +149,11 @@ class _PurchaseLineSheetState extends State<PurchaseLineSheet> {
                     children: [
                       Expanded(child: _field('سعر الجمهور', _public)),
                       const SizedBox(width: 10),
-                      Expanded(child: _expiryField()),
+                      Expanded(child: _field('خصم %', _discount)),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  _expiryField(),
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -186,7 +207,8 @@ class _PurchaseLineSheetState extends State<PurchaseLineSheet> {
                       Money.tryParse(_public.text),
                       _fromCatalog
                           ? ''
-                          : (parseExpiry(_expiry.text) ?? ''));
+                          : (parseExpiry(_expiry.text) ?? ''),
+                      _typedDiscount);
                   Navigator.of(context).pop();
                 },
                 child: const Text('تم'),

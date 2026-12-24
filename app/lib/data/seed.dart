@@ -381,6 +381,16 @@ const List<int> _seedCustomers = [1, 2];
 /// Takes the demo shelf out of a phone that already has it, and leaves
 /// everything else alone. Returns the names of seed rows that were edited since
 /// they were written, which are kept.
+/// The seed rows are removed once and never again: on a shop that has been
+/// running for a day there is nothing left to clear, and the check itself used
+/// to read the whole history — 49,250 tickets — before the app could paint.
+Future<void> clearSeedOnce(PharmacyStore store) async {
+  final settings = await store.appSettings();
+  if (settings['seed.cleared'] == 'done') return;
+  await clearSeed(store);
+  await store.setAppSetting('seed.cleared', 'done');
+}
+
 Future<List<String>> clearSeed(PharmacyStore store) async {
   final kept = <String>[];
 

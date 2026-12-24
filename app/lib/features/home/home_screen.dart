@@ -100,8 +100,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   child: Row(
                     children: [
-                      const Spacer(),
-                      Column(
+                      // نواقص الأدوية is the page he opens most, so it is one
+                      // tap from the first screen and not behind المزيد.
+                      InkWell(
+                        onTap: () => context.push('/shortages'),
+                        borderRadius: BorderRadius.circular(Radii.pill),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: (s?.lowStock ?? 0) > 0
+                                ? palette.hot
+                                : palette.surface,
+                            borderRadius: BorderRadius.circular(Radii.pill),
+                            border: Border.all(color: palette.line),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.error_outline,
+                                  size: 16,
+                                  color: (s?.lowStock ?? 0) > 0
+                                      ? palette.onHot
+                                      : palette.ink),
+                              const SizedBox(width: 6),
+                              Text(
+                                'نواقص'
+                                '${(s?.lowStock ?? 0) > 0 ? ' ${s!.lowStock}' : ''}',
+                                style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: (s?.lowStock ?? 0) > 0
+                                        ? palette.onHot
+                                        : palette.ink),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text('$_shop · وردية رقم 1',
@@ -117,6 +156,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                           ),
                         ],
+                        ),
                       ),
                     ],
                   ),
@@ -133,7 +173,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         note: 'تحت حد الطلب',
                         value: '${s?.lowStock ?? 0}',
                         alert: (s?.lowStock ?? 0) > 0,
-                        onTap: () => context.go('/more'),
+                        onTap: () => context.push('/shortages'),
                       ),
                       _TodayRow(
                         icon: Icons.schedule,

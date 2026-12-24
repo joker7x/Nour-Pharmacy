@@ -79,7 +79,7 @@ void main() {
             alignment: Alignment.bottomCenter,
             child: PurchaseLineSheet(
               input: PurchaseLineInput(item: abimol()),
-              onSave: (price, expiry) {
+              onSave: (price, expiry, discount) {
                 saved = price;
                 savedExpiry = expiry;
               },
@@ -145,7 +145,7 @@ void main() {
               alignment: Alignment.bottomCenter,
               child: PurchaseLineSheet(
                 input: PurchaseLineInput(item: abimol()),
-                onSave: (_, __) {},
+                onSave: (_, __, ___) {},
                 onRemove: () {},
               ),
             ),
@@ -158,5 +158,54 @@ void main() {
     final done = tester.getRect(find.text('تم'));
     expect(done.bottom, lessThan(850 - 300 + 1),
         reason: '«تم» stays above the keyboard');
+  });
+
+  testWidgets('a percent typed where the boxes are typed prices the line',
+      (tester) async {
+    tester.view.physicalSize = const Size(392 * 2, 850 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    LineDiscount? savedDiscount;
+    Money? savedPrice;
+
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(kPalette),
+      locale: const Locale('ar', 'EG'),
+      supportedLocales: const [Locale('ar', 'EG'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: PurchaseLineSheet(
+            input: PurchaseLineInput(
+                item: abimol(), packs: 5, publicPrice: Money.parse('78.00')),
+            onSave: (price, expiry, discount) {
+              savedPrice = price;
+              savedDiscount = discount;
+            },
+            onRemove: () {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    // Five boxes at 78 with 25% off: the pharmacist pays 292.50, and the sheet
+    // says so before he confirms.
+    await tester.enterText(find.byType(TextField).at(1), '25');
+    await tester.pumpAndSettle();
+    expect(find.text('إجمالي السطر 292.50'), findsOneWidget);
+
+    await tester.tap(find.text('تم'));
+    await tester.pumpAndSettle();
+    expect(savedDiscount?.isPercent, isTrue);
+    expect(savedDiscount?.plain, '25');
+    expect(savedPrice?.plain, '78.00');
   });
 }

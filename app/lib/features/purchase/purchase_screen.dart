@@ -679,10 +679,12 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
       ),
       builder: (_) => PurchaseLineSheet(
         input: widget.input,
-        onSave: (publicMoney, expiry) => controller.update(
+        onSave: (publicMoney, expiry, discount) => controller.update(
           widget.index,
           (current) => current.copyWith(
             publicPrice: publicMoney,
+            discount: discount,
+            clearDiscount: discount == null,
             // سعر الصيدلي is the public price less the line's percent; it is
             // never typed on its own.
             pharmacistPrice: publicMoney,
