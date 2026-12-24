@@ -1,5 +1,7 @@
 import 'package:pharma_core/pharma_core.dart';
 
+import 'shift_number.dart';
+
 import '../widgets/common.dart' show daysToExpiry, todayKey;
 import 'shortages.dart';
 
@@ -88,9 +90,8 @@ class ShopStats {
 
     final people = mergeCustomers(tickets, saved);
 
-    final shift = todayTickets.fold(1, (int max, PosTicket t) {
-      return t.shiftId > max ? t.shiftId : max;
-    });
+    // The shift number the shop is on, from the one place that decides it.
+    final shift = await shiftNumberFor(store);
 
     return ShopStats(
       items: items,

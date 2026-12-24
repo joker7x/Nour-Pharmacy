@@ -306,9 +306,21 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 Expanded(
                   child: rows.isEmpty
                       ? Center(
-                          child: Text('مفيش أصناف هنا',
+                          // A search that found nothing says so, and says what
+                          // it looked for. «مفيش أصناف هنا» under a typed name
+                          // reads as if the shelf were empty.
+                          child: Padding(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 24),
+                            child: Text(
+                              _query.trim().isEmpty
+                                  ? 'مفيش أصناف هنا'
+                                  : 'مفيش نتايج عن «${_query.trim()}»',
+                              textAlign: TextAlign.center,
                               style: TextStyle(
-                                  fontSize: 13, color: palette.muted)),
+                                  fontSize: 13, color: palette.muted),
+                            ),
+                          ),
                         )
                       : ListView.separated(
                           padding: EdgeInsets.zero,

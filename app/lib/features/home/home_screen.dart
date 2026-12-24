@@ -7,6 +7,7 @@ import 'package:pharma_core/pharma_core.dart';
 import '../../data/arabic_counts.dart';
 import '../../data/providers.dart';
 import '../../data/shop_stats.dart';
+import '../../data/shift_number.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/demo_strip.dart';
@@ -45,6 +46,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// The shop's own name, the one he typed in الإعدادات.
   String _shop = 'صيدلية النور';
 
+  /// The shift the shop is on. Home used to print a hard-coded 1 while
+  /// الورديات said 13, and a drawer reconciled against the wrong shift number
+  /// is a drawer he cannot trust.
+  int _shift = 1;
+
   @override
   void initState() {
     super.initState();
@@ -54,8 +60,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _loadShopName() async {
     final values = await ref.read(storeProvider).appSettings();
+    final shift = await shiftNumberFor(ref.read(storeProvider));
     if (!mounted) return;
-    setState(() => _shop = values['shop_name'] ?? 'صيدلية النور');
+    setState(() {
+      _shop = values['shop_name'] ?? 'صيدلية النور';
+      _shift = shift;
+    });
   }
 
   Future<_DaySummary> _load() async {
@@ -146,7 +156,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('$_shop · وردية رقم 1',
+                          Text('$_shop · وردية رقم $_shift',
                               style: TextStyle(
                                   fontSize: 12, color: palette.muted)),
                           Text(

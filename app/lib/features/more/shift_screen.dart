@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/shift_number.dart';
 import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show invoicesWord, todayKey;
@@ -226,8 +227,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     if (confirmed != true || !mounted) return;
 
     final store = ref.read(storeProvider);
-    final previous = await store.closedShifts(limit: 5);
-    final number = previous.isEmpty ? 1 : previous.first.number + 1;
+    final number = await shiftNumberFor(store);
     final now = DateTime.now();
     final today = todayKey(now);
     // One shift per day: the id carries the date, so a second attempt on the
@@ -357,7 +357,11 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
               // the shift it came out of.
               for (final expense in expenses)
                 ListRow(
-                  title: expense.kind,
+                  // What he wrote, or the kind in Arabic. The raw kind used to
+                  // print here, so a closing screen read «general · 18:00».
+                  title: (expense.note?.trim().isNotEmpty ?? false)
+                      ? expense.note!.trim()
+                      : expense.label,
                   subtitle: '${expense.time} · من الدرج',
                   value: expense.amount.grouped,
                 ),
