@@ -186,6 +186,22 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
   }
 
   /// Closes the shift: writes what the drawer should have held, what was
+  /// The counted cash is money on this screen, so it is written the way every
+  /// other figure here is written: 4,057.99, not 4057.99.
+  void _groupCounted() {
+    final raw = _counted.text.replaceAll(',', '').trim();
+    if (raw.isEmpty || raw.endsWith('.')) return;
+    if (!RegExp(r'^\d+(\.\d{0,2})?$').hasMatch(raw)) return;
+    final value = Money.tryParse(raw);
+    if (value == null) return;
+    final grouped = value.grouped;
+    if (grouped == _counted.text) return;
+    _counted.value = TextEditingValue(
+      text: grouped,
+      selection: TextSelection.collapsed(offset: grouped.length),
+    );
+  }
+
   /// counted, and the difference, once. A retry cannot close it twice.
   Future<void> _close(
       DayTotals totals, Money expected, Money opening, Money expenses) async {
@@ -430,7 +446,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                         textAlign: TextAlign.end,
                         enabled: closed == null,
                         keyboardType: TextInputType.number,
-                        onChanged: (_) => setState(() {}),
+                        onChanged: (_) => setState(_groupCounted),
                         style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,

@@ -387,11 +387,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                           ],
                                           const SizedBox(height: 2),
                                           Text(
+                                            // The digits alone: the chip
+                                            // above already says باركود, and
+                                            // the word twice read as a second
+                                            // barcode on the row.
                                             item.barcodes.isEmpty
                                                 ? 'مفيش باركود'
                                                 : item.barcodes.length == 1
-                                                    ? 'باركود ${item.barcodes.first}'
-                                                    : 'باركود ${item.barcodes.first} +${item.barcodes.length - 1}',
+                                                    ? item.barcodes.first
+                                                    : '${item.barcodes.first} +${item.barcodes.length - 1}',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
