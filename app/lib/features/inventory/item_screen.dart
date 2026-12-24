@@ -1,0 +1,385 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pharma_core/pharma_core.dart';
+
+import '../../data/label_printer.dart';
+import '../../data/providers.dart';
+import '../../data/arabic_counts.dart';
+import '../../data/balance_text.dart';
+import '../../theme/tokens.dart';
+import '../../widgets/common.dart';
+import '../../widgets/sub_page.dart';
+import '../purchase/purchase_controller.dart';
+
+/// 07 — تفاصيل الصنف: what the shelf holds, what it sells for, and the
+/// movements that brought it to this number. The one action is ordering more
+/// of it from the supplier, at the pharmacist's price.
+class ItemScreen extends ConsumerStatefulWidget {
+  const ItemScreen({super.key, required this.item});
+
+  final Item item;
+
+  @override
+  ConsumerState<ItemScreen> createState() => _ItemScreenState();
+}
+
+class _ItemScreenState extends ConsumerState<ItemScreen> {
+  late Item _item;
+  late Future<List<StockMovement>> _movements;
+
+  @override
+  void initState() {
+    super.initState();
+    _item = widget.item;
+    _movements = ref.read(storeProvider).movementsForItem(_item.id);
+  }
+
+  void _reload(Item item) {
+    setState(() {
+      _item = item;
+      _movements = ref.read(storeProvider).movementsForItem(item.id);
+    });
+  }
+
+  Future<void> _edit() async {
+    final saved = await context.push<Item>('/item-edit', extra: _item);
+    if (saved != null) _reload(saved);
+  }
+
+  /// Hides the item from the shelf and from selling, without touching its
+  /// history: old invoices and tickets keep pointing at it. Asked once.
+  Future<void> _toggleHidden() async {
+    final hide = !_item.hidden;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kPalette.surface,
+        title: Text(hide ? 'حذف الصنف' : 'إرجاع الصنف',
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: kPalette.ink)),
+        content: Text(
+          hide
+              ? 'الصنف هيتشال من المخزن والبيع. فواتيره القديمة تفضل زي ما هي، '
+                  'وتلاقيه في المخزن تحت «المحذوفة» لو حبيت ترجّعه.'
+              : 'الصنف هيرجع يظهر في المخزن والبيع.',
+          style: TextStyle(fontSize: 13.5, color: kPalette.muted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('رجوع',
+                style: TextStyle(fontSize: 14, color: kPalette.ink)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(hide ? 'اخفيه' : 'رجّعه',
+                style: TextStyle(fontSize: 14, color: kPalette.accent)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final updated = _item.copyWith(hidden: hide);
+    await ref.read(storeProvider).upsertItem(updated);
+    if (!mounted) return;
+    _reload(updated);
+  }
+
+  /// One tap from the item to a label on the printer: no dialog, no picker.
+  Future<void> _printLabel({int copies = 1}) async {
+    final store = ref.read(storeProvider);
+    final settings = await store.appSettings();
+    final shop = (settings['shop_name'] ?? '').trim();
+    final result = await const LabelPrinter().print(
+      store: store,
+      item: _item,
+      copies: copies,
+      pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
+    );
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(
+      content: Text(result.ok
+          ? (result.note ?? 'الليبل طلع على ${result.device}')
+          : (result.message ?? '')),
+    ));
+  }
+
+  /// How many stickers for this item: one tap prints one, a long press asks.
+  Future<void> _askCopies() async {
+    final copies = await showModalBottomSheet<int>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: Text('كام ليبل للصنف ده؟',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: kPalette.ink)),
+            ),
+            for (final count in const [1, 2, 3, 4, 5, 6])
+              ListTile(
+                dense: true,
+                title: Text('$count',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, color: kPalette.ink)),
+                onTap: () => Navigator.of(sheet).pop(count),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (copies == null || !mounted) return;
+    await _printLabel(copies: copies);
+  }
+
+  void _order() {
+    ref.read(purchaseControllerProvider.notifier).addItem(_item);
+    context.go('/purchase');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    final parts = _item.parts;
+    final balance = balanceText(_item);
+    final expiry = _expiryLabel(_item.expiryDate);
+    final caption = [
+      'حد الطلب ${_item.minStockAlert}',
+      if (expiry.isNotEmpty) 'صلاحية $expiry',
+      if (parts > 1) partsInBox(parts, form: _item.form),
+    ].join(' · ');
+
+    return SubPage(
+      title: _item.name,
+      subtitle: _itemHeadline(_item),
+      back: '/inventory',
+      actionIcon: Icons.edit_outlined,
+      onAction: _edit,
+      extraActions: [
+        IconButton(
+          tooltip: 'حركة الصنف',
+          icon: Icon(Icons.history, size: 20, color: palette.ink),
+          onPressed: () => context.push('/item-history', extra: _item),
+        ),
+        IconButton(
+          tooltip: 'اطبع ليبل — اضغط مطوّل وتختار عدد النسخ',
+          icon: Icon(Icons.print_outlined, size: 20, color: palette.ink),
+          onPressed: () => _printLabel(),
+          onLongPress: _askCopies,
+        ),
+        PopupMenuButton<int>(
+          icon: Icon(Icons.more_vert, size: 20, color: palette.ink),
+          onSelected: (_) => _toggleHidden(),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: 0,
+              child: Text(_item.hidden ? 'إرجاع الصنف' : 'حذف الصنف'),
+            ),
+          ],
+        ),
+      ],
+      footer: PageAction(
+        label: 'طلب من المورد · ${_item.costPrice.grouped}',
+        icon: Icons.local_shipping_outlined,
+        onPressed: _order,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+        children: [
+          Panel(
+            tonal: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('الرصيد',
+                    style: TextStyle(fontSize: 12, color: palette.muted)),
+                const SizedBox(height: 2),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      balance.main,
+                      style: TextStyle(
+                        fontSize: 40,
+                        fontWeight: FontWeight.w700,
+                        color:
+                            balance.negative ? palette.danger : palette.ink,
+                        letterSpacing: -1.6,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(balance.unit,
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: balance.negative
+                                ? palette.danger
+                                : palette.muted)),
+                    if (balance.tail != null) ...[
+                      const SizedBox(width: 6),
+                      Text(balance.tail!,
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: palette.muted)),
+                    ],
+                  ],
+                ),
+                if (caption.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(caption,
+                      style:
+                          TextStyle(fontSize: 11.5, color: palette.muted)),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: palette.line)),
+            ),
+            child: Row(
+              children: [
+                _price('سعر الجمهور', _item.salesPrice.grouped),
+                // A cost of 0 in his catalog is unknown, not free, so it is
+                // not printed as a price.
+                _price('سعر الصيدلي',
+                    _item.costPrice.isZero ? 'مش معروف' : _item.costPrice.grouped),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          const SectionTitle('حركة الصنف'),
+          FutureBuilder<List<StockMovement>>(
+            future: _movements,
+            builder: (context, snapshot) {
+              final rows = snapshot.data ?? const <StockMovement>[];
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const SizedBox(height: 60);
+              }
+              if (rows.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: Text('مفيش حركة على الصنف',
+                        style:
+                            TextStyle(fontSize: 13, color: palette.muted)),
+                  ),
+                );
+              }
+              return InsetList(
+                children: [
+                  for (final movement in rows)
+                    InsetRow(
+                      title: _movementTitle(movement),
+                      subtitle: _movementWhen(movement.at),
+                      trailing: Text(
+                        _movementDelta(movement, parts),
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _price(String label, String value) {
+    final palette = kPalette;
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(label,
+              style: TextStyle(fontSize: 11, color: palette.muted)),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: palette.ink,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _movementTitle(StockMovement movement) {
+    if (movement.reason.isNotEmpty) return movement.reason;
+    return switch (movement.refType) {
+      'open' => 'رصيد افتتاحي',
+      'sale' => 'فاتورة بيع',
+      'purchase' => 'فاتورة مورد',
+      'purchase_return' => 'مرتجع للمورد',
+      'sale_return' => 'مرتجع من عميل',
+      _ => 'تسوية مخزن',
+    };
+  }
+
+  String _movementDelta(StockMovement movement, int parts) {
+    final packs = movement.packsDelta;
+    final units = movement.unitsDelta;
+    final buffer = StringBuffer();
+    if (packs != 0) buffer.write(packs > 0 ? '+$packs' : '$packs');
+    if (units != 0) {
+      if (buffer.isNotEmpty) buffer.write(' · ');
+      buffer.write(units > 0 ? '+$units' : '$units');
+    }
+    if (buffer.isEmpty) buffer.write('0');
+    if (units != 0) buffer.write(' شريط');
+    return buffer.toString();
+  }
+}
+
+String _itemHeadline(Item item) {
+  final bits = <String>[
+    item.itemCode,
+    if ((item.category ?? '').trim().isNotEmpty) item.category!.trim(),
+    if ((item.shelfLocation ?? '').trim().isNotEmpty)
+      'رف ${item.shelfLocation!.trim()}',
+  ];
+  return bits.join(' · ');
+}
+
+/// `09/2027` from the stored ISO date, empty when the item has none.
+String _expiryLabel(String isoDate) {
+  final date = DateTime.tryParse(isoDate);
+  if (date == null) return '';
+  return '${date.month.toString().padLeft(2, '0')}/${date.year}';
+}
+
+/// `17/12 · 2:01 م` — the same day/time shape the design uses.
+String _movementWhen(String iso) {
+  final at = DateTime.tryParse(iso);
+  if (at == null) return '';
+  final hour = at.hour % 12 == 0 ? 12 : at.hour % 12;
+  final minute = at.minute.toString().padLeft(2, '0');
+  final suffix = at.hour < 12 ? 'ص' : 'م';
+  return '${at.day.toString().padLeft(2, '0')}/'
+      '${at.month.toString().padLeft(2, '0')} · $hour:$minute $suffix';
+}

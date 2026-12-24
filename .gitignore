@@ -1,0 +1,22 @@
+# Build output and tool state
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+*.iml
+.idea/
+
+# The shop's own data — never in a repository
+app/assets/pharmafly-history-v2.tsv.gz
+app/assets/pharmacy-base.sqlite.gz
+packages/pharma_core/test/fixtures/from-053.sqlite
+
+# Signing material
+signing/
+*.jks
+*.keystore
+keystore.properties
+
+# Golden failure output
+app/test/failures/
