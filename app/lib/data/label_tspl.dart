@@ -136,25 +136,6 @@ String _gapField(LabelTemplate template) {
       : gap.toStringAsFixed(1);
 }
 
-/// Where the two stickers of a page sit, and how long the page is.
-///
-/// One number drives all of it: the gap he sets in «الفراغ بين الليبلين». The
-/// second sticker's top is one sticker plus that gap below the first, and the
-/// page is two of those cells, so the feed and the cells can never disagree.
-/// At gap 0 the second sticker is 100 dots down and the page is 25 mm; at
-/// 1.5 mm it is 112 dots down and the page is 28 mm.
-({double pageWidthMm, double pageHeightMm, int cellDots, int leftDots})
-    pageGeometry(LabelTemplate template) {
-  final design = template.design;
-  final pitch = template.heightMm + template.gapMm;
-  return (
-    pageWidthMm: design == null ? template.widthMm + 3 : design.pageWidthCm * 10,
-    pageHeightMm: pitch * 2,
-    cellDots: (pitch * 8).round(),
-    leftDots: design == null ? 12 : (design.leftMarginCm * 80).round(),
-  );
-}
-
 /// One page of his paper: two stickers, one above the other, at the pitch his
 /// own design file declares.
 ///
