@@ -1,9 +1,13 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pharma_core/native.dart' show BackupVerdict;
+import 'package:pharma_core/pharma_core.dart' show Money;
 
 import '../../data/backup.dart';
+import '../../data/backup_files.dart';
 import '../../data/label_template.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
@@ -280,6 +284,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onTap: _loaded ? _backup : null,
           ),
           ListRow(
+            title: 'ابعت النسخة',
+            subtitle: 'تبعت آخر نسخة لنفسك على واتساب أو درايف أو على الكمبيوتر',
+            value: kIsWeb ? 'الموبايل بس' : 'مشاركة',
+            onTap: kIsWeb ? null : _sendCopy,
+          ),
+          ListRow(
+            title: 'رجّع نسخة',
+            subtitle: 'تختار ملف نسخة وترجّع الدفاتر منه · بيتأكد منه الأول',
+            value: kIsWeb ? 'الموبايل بس' : 'استرجاع',
+            onTap: kIsWeb ? null : _restore,
+          ),
+          ListRow(
             title: 'الإصدار',
             subtitle: 'من البناء نفسه',
             value: SettingsScreen.buildNumber.isEmpty
@@ -302,6 +318,127 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  /// Takes the latest copy, making one now if the day has none, and hands it to
+  /// the share sheet so it can leave the phone.
+  Future<void> _sendCopy() async {
+    try {
+      final file = await ref.read(backupProvider)();
+      if (file == null) {
+        _say('المشاركة بتشتغل على الموبايل، مش على نسخة المتصفح.');
+        return;
+      }
+      await BackupFiles.share(file);
+      _say('اختار فين تبعته: واتساب، درايف، أو الكمبيوتر.');
+    } catch (error) {
+      _say('مقدرتش أبعته: $error');
+    }
+  }
+
+  /// Puts a copy back. The picked file is read first, the shop as it stands is
+  /// kept, and only then is anything replaced.
+  Future<void> _restore() async {
+    final picked = await openFile();
+    if (picked == null) return;
+    final info = BackupFiles.inspect(picked.path);
+    if (!info.restorable) {
+      await _tell(
+        title: info.verdict == BackupVerdict.notPharmacy
+            ? 'الملف ده مش نسخة من دفاتر الصيدلية'
+            : 'الملف تالف',
+        body: info.verdict == BackupVerdict.notPharmacy
+            ? 'مفيش فيه فواتير وأصناف، فمش نسخة من دفاترك. مفيش حاجة اتغيرت.'
+            : 'مقدرتش أقرا الملف. مفيش حاجة اتغيرت.',
+        accept: 'تمام',
+      );
+      return;
+    }
+    final confirmed = await _tell(
+      title: 'ترجّع النسخة دي؟',
+      body: 'فيها ${info.tickets} فاتورة، و${info.items} صنف، '
+          'وإجمالي مبيعات ${Money(info.sold).grouped}'
+          '${info.lastInvoice == null ? '' : '، وآخر فاتورة ${info.lastInvoice}'}.'
+          '\n\nالدفاتر اللي على الموبايل هتتستبدل بيها، وهنحفظلك نسخة من '
+          'اللي موجود قبل ما نغيّر حاجة.',
+      accept: 'رجّع النسخة',
+      danger: true,
+    );
+    if (confirmed != true || !mounted) return;
+    String? kept;
+    try {
+      final store = ref.read(storeProvider);
+      kept = await BackupFiles.keepCurrent(store, DateTime.now());
+      await BackupFiles.replaceDatabase(picked.path);
+      if (!mounted) return;
+      await _tell(
+        title: 'رجعت النسخة',
+        body: '${info.tickets} فاتورة، و${info.purchases} فاتورة مشتريات، '
+            'و${info.items} صنف، وإجمالي مبيعات ${Money(info.sold).grouped}'
+            '${info.lastInvoice == null ? '' : '، وآخر فاتورة ${info.lastInvoice}'}.'
+            '\n\nاقفل التطبيق وافتحه تاني وهتلاقي الدفاتر زي ما كانت. '
+            'نسخة اللي كان موجود محفوظة باسم ${kept.split('/').last}.',
+        accept: 'تمام',
+      );
+    } catch (error) {
+      try {
+        if (kept != null) await BackupFiles.putBack(kept);
+      } catch (_) {}
+      if (!mounted) return;
+      await _tell(
+        title: 'الاسترجاع وقف',
+        body: 'رجّعت الدفاتر اللي كانت على الموبايل زي ما هي. الخطأ: $error',
+        accept: 'تمام',
+      );
+    }
+  }
+
+  Future<bool?> _tell({
+    required String title,
+    required String body,
+    required String accept,
+    bool danger = false,
+  }) =>
+      showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: kPalette.surface,
+          title: Text(title,
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: kPalette.ink)),
+          content: Text(body,
+              style: TextStyle(
+                  fontSize: 13.5, height: 1.5, color: kPalette.muted)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text('رجوع',
+                  style: TextStyle(fontSize: 14, color: kPalette.ink)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(accept,
+                  style: TextStyle(
+                      fontSize: 14,
+                      color: danger ? kPalette.danger : kPalette.accent)),
+            ),
+          ],
+        ),
+      );
+
+  void _say(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(
+        content: Text(message,
+            textDirection: TextDirection.rtl,
+            style: const TextStyle(fontSize: 13)),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: kPalette.ink,
+      ));
   }
 
   /// A copy of the database beside the original, with the day in its name, so

@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pharma_core/native.dart' show BackupVerdict;
 import 'package:pharma_core/pharma_core.dart';
 
 import 'app.dart';
 import 'data/backup.dart';
+import 'data/backup_files.dart';
 import 'data/history_import.dart';
 import 'data/providers.dart';
 import 'data/store_factory.dart';
@@ -233,15 +237,34 @@ class _BootState extends State<Boot> {
   Widget _failed() => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('الاستيراد وقف',
+          Text('دفاترك مش راضية تتفتح',
+              textAlign: TextAlign.center,
               style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: kPalette.ink)),
           const SizedBox(height: 8),
-          Text('مفيش حاجة ضاعت: اللي دخل محفوظ، والباقي هيكمّل لما تحاول تاني.',
+          Text('الملف اللي فيه الدفاتر مش راضي يتفتح. مفيش حاجة اتمسحت، '
+              'ومفيش حاجة اتغيرت. ترجّع نسخة محفوظة عندك، أو تبدأ من جديد.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: kPalette.muted)),
+              style: TextStyle(fontSize: 13, height: 1.5, color: kPalette.muted)),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: Sizes.button,
+            child: FilledButton.icon(
+              onPressed: _restoreFromBackup,
+              icon: const Icon(Icons.settings_backup_restore, size: 18),
+              label: const Text('رجّع نسخة'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: Sizes.button,
+            child: OutlinedButton(
+              onPressed: _startFresh,
+              child: const Text('ابدأ من جديد'),
+            ),
+          ),
           if (_error != null)
             Container(
               margin: const EdgeInsets.only(top: 14),
@@ -259,11 +282,63 @@ class _BootState extends State<Boot> {
                 ),
               ),
             ),
-          const SizedBox(height: 18),
-          FilledButton(
+          const SizedBox(height: 12),
+          TextButton(
             onPressed: _open,
             child: const Text('حاول تاني'),
           ),
         ],
       );
+
+  /// A copy he has kept: read first, then put in place, then the counter tries
+  /// to open again.
+  Future<void> _restoreFromBackup() async {
+    final picked = await openFile();
+    if (picked == null) return;
+    final info = BackupFiles.inspect(picked.path);
+    if (!info.restorable) {
+      if (!mounted) return;
+      setState(() => _error = info.verdict == BackupVerdict.notPharmacy
+          ? 'الملف ده مش نسخة من دفاتر الصيدلية'
+          : 'الملف تالف');
+      return;
+    }
+    await BackupFiles.replaceDatabase(picked.path);
+    if (!mounted) return;
+    setState(() {
+      _error = null;
+      _tickets = 0;
+      _purchases = 0;
+      _vendors = 0;
+    });
+    await _open();
+  }
+
+  /// Nothing left to open: the broken file is kept under its own name, never
+  /// deleted, and the shop starts from the shelf and the history that ship with
+  /// the app.
+  Future<void> _startFresh() async {
+    try {
+      final file = await BackupFiles.databaseFile();
+      if (file.existsSync()) {
+        final stamp = DateTime.now().millisecondsSinceEpoch;
+        await file.rename('${file.path}.broken-$stamp');
+      }
+      for (final suffix in ['-wal', '-shm']) {
+        final side = File('${file.path}$suffix');
+        if (side.existsSync()) side.deleteSync();
+      }
+      if (!mounted) return;
+      setState(() {
+        _error = null;
+        _tickets = 0;
+        _purchases = 0;
+        _vendors = 0;
+      });
+      await _open();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = '$error');
+    }
+  }
 }

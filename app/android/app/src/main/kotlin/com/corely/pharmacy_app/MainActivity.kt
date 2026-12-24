@@ -87,9 +87,38 @@ class MainActivity : FlutterActivity() {
                             result.error("share_failed", error.message, null)
                         }
                     }
+                    "shareFile" -> {
+                        val path = call.argument<String>("path")
+                        val mime = call.argument<String>("mime") ?: "application/octet-stream"
+                        val title = call.argument<String>("title") ?: "مشاركة"
+                        if (path == null) {
+                            result.error("no_path", "the file path is missing", null)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            shareFile(File(path), mime, title)
+                            result.success(null)
+                        } catch (error: Exception) {
+                            result.error("share_failed", error.message, null)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun shareFile(file: File, mime: String, title: String) {
+        val uri = FileProvider.getUriForFile(
+            this,
+            "${applicationContext.packageName}.fileprovider",
+            file,
+        )
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(send, title))
     }
 
     override fun onDestroy() {

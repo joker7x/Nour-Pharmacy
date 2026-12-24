@@ -3,4 +3,5 @@
 library;
 
 export 'src/db/database.dart' hide StockMovement;
+export 'src/store/backup_file.dart';
 export 'src/store/drift_store.dart';
