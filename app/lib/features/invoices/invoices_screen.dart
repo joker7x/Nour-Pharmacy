@@ -326,18 +326,26 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                                             ],
                                           ),
                                           const SizedBox(width: 4),
-                                          InkWell(
-                                            onTap: () => _actions(ticket),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 4,
-                                                      vertical: 6),
-                                              child: Icon(Icons.more_vert,
-                                                  size: 18,
-                                                  color: palette.muted),
+                                          // The dot is the same dot, the
+                                          // target is a fingertip: 44 square,
+                                          // and held in from the screen edge.
+                                          // A control a thumb cannot land on
+                                          // is a control that is not there.
+                                          SizedBox(
+                                            width: 44,
+                                            height: 44,
+                                            child: InkWell(
+                                              onTap: () => _actions(ticket),
+                                              borderRadius:
+                                                  BorderRadius.circular(22),
+                                              child: Center(
+                                                child: Icon(Icons.more_vert,
+                                                    size: 18,
+                                                    color: palette.muted),
+                                              ),
                                             ),
                                           ),
+                                          const SizedBox(width: 6),
                                         ],
                                       ),
                                     ),

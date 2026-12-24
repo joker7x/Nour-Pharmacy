@@ -352,6 +352,23 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                               ],
                                             ],
                                           ),
+                                          // Two medicines can carry one name
+                                          // and two prices: same drug, another
+                                          // company, another box. The company
+                                          // and the box size sit under the name
+                                          // so he can tell them apart without
+                                          // opening either.
+                                          if (_maker(item) != null) ...[
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              _maker(item)!,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  color: palette.muted),
+                                            ),
+                                          ],
                                           const SizedBox(height: 2),
                                           Text(
                                             item.barcodes.isEmpty
@@ -505,6 +522,16 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   }
 
   /// How the row was tied to the shop's own list, in the list's own words.
+  /// «الشركة · العلبة ١٠ شرائط»: what tells two items with one name apart.
+  /// Null when the row knows neither, so nothing empty is printed.
+  String? _maker(Item item) {
+    final parts = <String>[];
+    final company = item.company?.trim();
+    if (company != null && company.isNotEmpty) parts.add(company);
+    if (item.parts > 1) parts.add(partsInBox(item.parts, form: item.form));
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
   Widget _stateChip(String state) {
     final palette = kPalette;
     final late = state.startsWith('راجع');

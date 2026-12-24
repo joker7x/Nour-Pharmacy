@@ -12,6 +12,16 @@ import '../../data/doc_barcode.dart';
 import 'receipt_pdf.dart';
 import 'receipt_png.dart';
 
+/// The menu on the receipt itself, drawn but not live.
+///
+/// He reaches a ticket from الرئيسية, holds the paper, and the only controls
+/// on that screen are print and share. The way to return or void it exists on
+/// the invoices list behind a dot the size of a grain. This puts the same door
+/// where the paper is. It goes in only when he has seen the picture and said
+/// yes, so it is compiled out of every build he is given: render it with
+/// `--dart-define=receiptMenu=true`.
+const bool kReceiptMenu = bool.fromEnvironment('receiptMenu');
+
 /// The ticket as it is handed over: one figure, then the lines, then the
 /// money walk. Reached straight after a sale is saved, never edited here.
 class ReceiptScreen extends ConsumerStatefulWidget {
@@ -117,6 +127,143 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     );
   }
 
+  /// The same sheet the invoices list opens, on the screen he is actually
+  /// holding: the ticket's own number and money, then the way to edit it, to
+  /// name the customer, to take it back, or to cancel it.
+  Future<void> _actions() async {
+    final palette = kPalette;
+    final done = ticket.status == 'returned'
+        ? 'مرتجعة خلاص'
+        : ticket.status == 'voided'
+            ? 'ملغاة خلاص'
+            : null;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: palette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+              child: Row(
+                children: [
+                  Text('فاتورة رقم ${ticket.ticketNumber}',
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink)),
+                  const Spacer(),
+                  Text(ticket.grandTotal.grouped,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink)),
+                ],
+              ),
+            ),
+            if (done == null) _sheetRow(sheetContext, 'تعديل الفاتورة', 'edit'),
+            if (done == null)
+              _sheetRow(sheetContext, 'اسم العميل على الفاتورة', 'customer'),
+            if (done == null) _sheetRow(sheetContext, 'مرتجع', 'return'),
+            if (done == null) _sheetRow(sheetContext, 'إلغاء الفاتورة', 'void'),
+            if (done != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
+                child: Row(children: [
+                  Text(done,
+                      style: TextStyle(fontSize: 12.5, color: palette.muted)),
+                ]),
+              ),
+            _sheetRow(sheetContext, 'رجوع', 'cancel'),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null || choice == 'cancel') return;
+    switch (choice) {
+      case 'edit':
+        await context.push('/sale', extra: ticket);
+      case 'return':
+        final ok = await _confirm(
+          'مرتجع فاتورة رقم ${ticket.ticketNumber}؟',
+          'البضاعة ترجع للمخزن والمبلغ ${ticket.grandTotal.grouped} '
+              'يتسجل مرتجع على اليوم.',
+        );
+        if (!ok || !mounted) return;
+        try {
+          await ref.read(returnSaleProvider)(ticket.id);
+        } on StateError {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('الفاتورة دي مرتجعة قبل كده')),
+          );
+        }
+      case 'void':
+        final ok = await _confirm(
+          'إلغاء فاتورة رقم ${ticket.ticketNumber}؟',
+          'البضاعة ترجع للمخزن والفاتورة تفضل في الأرشيف مكتوب عليها ملغاة.',
+        );
+        if (!ok || !mounted) return;
+        await ref.read(voidSaleProvider)(ticket.id);
+      case 'customer':
+        await context.push('/invoices');
+    }
+    if (!mounted) return;
+    context.go('/invoices');
+  }
+
+  Widget _sheetRow(BuildContext context, String label, String value) {
+    final palette = kPalette;
+    return InkWell(
+      onTap: () => Navigator.of(context).pop(value),
+      child: Container(
+        width: double.infinity,
+        height: 54,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: palette.line)),
+        ),
+        child: Text(label,
+            textAlign: TextAlign.end,
+            style: TextStyle(fontSize: 14.5, color: palette.ink)),
+      ),
+    );
+  }
+
+  Future<bool> _confirm(String title, String body) async {
+    final answer = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kPalette.surface,
+        title: Text(title,
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: kPalette.ink)),
+        content:
+            Text(body, style: TextStyle(fontSize: 13, color: kPalette.muted)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('رجوع',
+                style: TextStyle(fontSize: 14, color: kPalette.ink)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text('تأكيد',
+                style: TextStyle(fontSize: 14, color: kPalette.accent)),
+          ),
+        ],
+      ),
+    );
+    return answer == true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -152,6 +299,23 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                       ),
                     ],
                   ),
+                  if (kReceiptMenu) ...[
+                    const SizedBox(width: 6),
+                    // A fingertip, like the list's dot is now, and on the
+                    // other side of the header from the way back.
+                    SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: InkWell(
+                        onTap: _actions,
+                        borderRadius: BorderRadius.circular(22),
+                        child: Center(
+                          child: Icon(Icons.more_vert,
+                              size: 20, color: palette.ink),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
