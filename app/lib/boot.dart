@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pharma_core/pharma_core.dart';
 
 import 'app.dart';
+import 'data/backup.dart';
 import 'data/history_import.dart';
 import 'data/providers.dart';
 import 'data/store_factory.dart';
@@ -95,6 +97,9 @@ class _BootState extends State<Boot> {
         if (!mounted) return;
         _watchdog?.cancel();
         setState(() => _ready = true);
+        // The copy of his books is taken after the counter is open, not in
+        // front of it: one a day, and never a second time on the same day.
+        unawaited(_backupToday(store));
         return;
       }
       await importHistory(store, onProgress: (section, done) {
@@ -108,11 +113,30 @@ class _BootState extends State<Boot> {
       if (!mounted) return;
       _watchdog?.cancel();
       setState(() => _ready = true);
+      unawaited(_backupToday(store));
     } catch (error, stack) {
       if (!mounted) return;
       setState(() => _error = '$error\n\n${stack.toString().split('\n').take(6).join('\n')}');
     } finally {
       container.dispose();
+    }
+  }
+
+  /// One copy of the database a day, taken behind the first screen. A failure
+  /// here never blocks the counter, and the day is only marked once a file
+  /// exists, so a failed copy is retried on the next launch.
+  Future<void> _backupToday(PharmacyStore store) async {
+    try {
+      final now = DateTime.now();
+      final today = '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')}';
+      final settings = await store.appSettings();
+      if (settings['backup.day'] == today) return;
+      final path = await takeBackup(store);
+      if (path == null) return;
+      await store.setAppSetting('backup.day', today);
+    } catch (_) {
+      // The next launch tries again.
     }
   }
 
