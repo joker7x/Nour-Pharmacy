@@ -81,15 +81,10 @@ class LabelPrinter {
     final settings = await store.appSettings();
 
     final chosen = (template ?? templateFor(settings)).copyWith(copies: copies);
-    final labelShop = (settings['label.pharmacy'] ?? '').trim();
-    final values = LabelValues(
-      pharmacy: labelShop.isEmpty ? LabelTemplate.defaultPharmacyName : labelShop,
-      itemName: _labelName(item),
-      price: '${item.salesPrice.grouped} جم',
-      code: item.itemCode,
-      barcode: item.barcodes.isEmpty ? '' : item.barcodes.first,
-      expiry: _expiry(item.expiryDate),
-    );
+    // His own name, from the label's setting if he set one, otherwise the shop
+    // name the receipt prints. If neither is set the sticker carries no name:
+    // it never falls back to a sample.
+    final values = labelValuesFor(item, settings);
     // The whole sticker is drawn here, bars included, and the printer is sent
     // nothing but the picture: the same model as the label software he was
     // shown, where the browser rasterized the sticker and the driver printed
@@ -338,3 +333,31 @@ Future<Uint8List> labelPreviewPng({
       price: price,
       expiry: expiry,
     ));
+
+/// What a sticker says, from his own settings and his own item.
+///
+/// The name on the sticker is his shop's name: the label's own setting when he
+/// set one, otherwise the same name the receipt prints. When neither is set
+/// the sticker carries no name at all. It used to fall back to a sample
+/// pharmacy that belongs to nobody, and that sample printed on every sticker.
+/// The sample names the app used to write into his settings. A shop that
+/// saved the label screen before this was fixed has one of these stored, and
+/// it would keep printing; they are read as "no name".
+const List<String> kSampleLabelNames = [
+  'صيدلية الزين الحديثة',
+  'صيدلية الزين الجديدة',
+];
+
+LabelValues labelValuesFor(Item item, Map<String, String> settings) {
+  final stored = (settings['label.pharmacy'] ?? '').trim();
+  final labelShop = kSampleLabelNames.contains(stored) ? '' : stored;
+  final shopName = (settings['shop_name'] ?? '').trim();
+  return LabelValues(
+    pharmacy: labelShop.isNotEmpty ? labelShop : shopName,
+    itemName: LabelPrinter._labelName(item),
+    price: '${item.salesPrice.grouped} جم',
+    code: item.itemCode,
+    barcode: item.barcodes.isEmpty ? '' : item.barcodes.first,
+    expiry: LabelPrinter._expiry(item.expiryDate),
+  );
+}

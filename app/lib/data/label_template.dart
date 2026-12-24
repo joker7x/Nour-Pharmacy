@@ -228,9 +228,9 @@ class LabelTemplate {
     return band > most ? most : band;
   }
 
-  /// The pharmacy's own name on the sticker. It is its own setting, not the
-  /// one the receipts print, because the label is a separate thing he tunes.
-  static const String defaultPharmacyName = 'صيدلية الزين الحديثة';
+  /// There is no sample name. A sticker that prints a stranger's pharmacy is
+  /// worse than a sticker with an empty line: every field on paper comes from
+  /// his own data or prints nothing.
 
   /// The label the app ships with, and the one every fresh install prints on:
   /// his own roll. A 38 × 25 default here is what made the printer advance a

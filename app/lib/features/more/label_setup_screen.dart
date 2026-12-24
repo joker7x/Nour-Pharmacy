@@ -80,7 +80,9 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
       _template = chosen.isNotEmpty
           ? chosen.first
           : (saved.isNotEmpty ? saved.first : LabelTemplate.shipped);
-      _shop = shop.isEmpty ? LabelTemplate.defaultPharmacyName : shop;
+      // A shop that saved the label screen before this was fixed has the old
+      // sample name stored. It reads as empty so it stops printing.
+      _shop = kSampleLabelNames.contains(shop.trim()) ? '' : shop;
       _shopName.text = _shop;
       _loading = false;
     });
@@ -215,9 +217,9 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     final store = ref.read(storeProvider);
     await store.setAppSetting('label.templates', LabelTemplate.encodeAll(list));
     await store.setAppSetting('label.default', name);
-    final shopName = _shop.trim();
-    await store.setAppSetting('label.pharmacy',
-        shopName.isEmpty ? LabelTemplate.defaultPharmacyName : shopName);
+    // Empty stays empty: the sticker then prints the shop name from
+    // الإعدادات, and nothing at all if that is empty too.
+    await store.setAppSetting('label.pharmacy', _shop.trim());
     if (!mounted) return;
     setState(() => _saved = list);
     if (quiet) return;
