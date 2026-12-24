@@ -47,7 +47,20 @@ void main() {
     final blank = labelValuesFor(item, const {});
     final template = LabelPrinter.templateFor({'shop_name': 'صيدلية النور'});
 
-    for (final pair in [('named', named), ('blank', blank)]) {
+    // A name longer than the line: it must be cut, not shrunk to a smudge and
+    // not spilled over the bar.
+    final longName = labelValuesFor(
+        item, {'shop_name': 'صيدلية النور فارما الحديثة للإمداد الدوائي'});
+
+    for (final pair in [
+      ('named', named),
+      ('blank', blank),
+      ('long', longName),
+      ('huge', labelValuesFor(item, {
+        'shop_name':
+            'صيدلية النور فارما الحديثة للإمداد الدوائي والخدمات الطبية المتكاملة'
+      })),
+    ]) {
       final values = pair.$2;
       final label = await renderLabel(template, values, drawBars: true);
       final png = await dotsToPng(label);

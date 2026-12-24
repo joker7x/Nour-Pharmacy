@@ -281,8 +281,14 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
         )..layout();
     var painter = make(size);
     final room = widest ?? dotsWide - x - 2;
+    // Shrink to fit, but only so far: a name shrunk to a third of its size is
+    // a smudge on paper. Below the floor the line is cut with an ellipsis
+    // instead, so it prints what fits and stops rather than spilling over the
+    // bar underneath.
+    final floor = size * 0.62;
     if (painter.width > room && painter.width > 0) {
-      painter = make(size * room / painter.width);
+      final fitted = size * room / painter.width;
+      painter = make(fitted < floor ? floor : fitted);
     }
     // A name longer than its row is cut with an ellipsis, never allowed to
     // grow into the bar underneath it.
