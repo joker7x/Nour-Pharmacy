@@ -41,7 +41,7 @@ class PharmacyDatabase extends _$PharmacyDatabase {
       PharmacyDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   /// The ways he looks for an invoice: by its day, by its supplier, and by its
   /// number. With 49,250 tickets and 1,718 supplier invoices in the table,
@@ -105,6 +105,12 @@ class PharmacyDatabase extends _$PharmacyDatabase {
                   "ELSE NULL END "
                   "WHERE date IS NOT NULL AND length(date) >= 10");
             }
+          }
+          // A return remembers the ticket it came from, so one line can never
+          // be paid back twice. Old returns keep a null here and are found by
+          // the movement that carried them.
+          if (from < 12) {
+            await m.addColumn(posTickets, posTickets.originalTicketId);
           }
           // The notebook learned how many he is short of and a note beside it.
           if (from < 11) {

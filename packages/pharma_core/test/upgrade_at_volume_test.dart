@@ -112,7 +112,7 @@ void main() {
         'ticketCount+purchases+shelf in ${watch.elapsedMilliseconds}ms; '
         'tickets=$tickets purchases=$purchases items=${items.length}');
 
-    expect(version, 11, reason: 'the file was upgraded, not recreated');
+    expect(version, 12, reason: 'the file was upgraded, not recreated');
     expect(tickets, expected['pos_tickets'], reason: 'every ticket came through');
     expect(purchases, expected['purchase_invoices'],
         reason: 'every supplier invoice came through');

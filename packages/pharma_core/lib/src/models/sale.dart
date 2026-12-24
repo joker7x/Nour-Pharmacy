@@ -143,6 +143,7 @@ class PosTicket {
     this.customerPhone,
     this.deliveryAddress,
     this.deliveryFee = Money.zero,
+    this.originalTicketId,
     this.rev = 1,
   });
 
@@ -172,6 +173,10 @@ class PosTicket {
   final String? customerPhone;
   final String? deliveryAddress;
   final Money deliveryFee;
+
+  /// The ticket this return came from. Null on a sale, and null on a return
+  /// written before the column existed.
+  final String? originalTicketId;
   final int rev;
 
   /// The same ticket with one thing changed: the number, the customer, or the
@@ -204,6 +209,7 @@ class PosTicket {
       customerPhone: customerPhone ?? this.customerPhone,
       deliveryAddress: deliveryAddress,
       deliveryFee: deliveryFee,
+      originalTicketId: originalTicketId,
       rev: rev ?? this.rev,
     );
   }

@@ -188,9 +188,14 @@ class ReturnSale {
     // A ticket that already gave something back cannot give the same line back
     // again. Without this, two taps on the same line handed the money back
     // twice and put the boxes on the shelf twice, and nothing on any screen
-    // said so. The returns already written are found by the movement that
-    // carried them: its refType names the ticket, and the older ones carry the
-    // ticket number in their reason.
+    // said so. A return written since the column exists names the ticket it
+    // came from; the older ones are found by the movement that carried them.
+    final already = await store.returnsForTicket(ticketId);
+    if (already.isNotEmpty) {
+      throw StateError(
+          'الفاتورة ${ticket.ticketNumber} رجع منها صنف قبل كده — '
+          'مينفعش يترجع تاني');
+    }
     for (final itemId in picked.map((line) => line.itemId).toSet()) {
       final movements = await store.movementsForItem(itemId);
       final alreadyReturned = movements.any((movement) {
@@ -230,6 +235,7 @@ class ReturnSale {
       status: 'completed',
       customerName: ticket.customerName,
       customerPhone: ticket.customerPhone,
+      originalTicketId: ticketId,
     );
 
     final at = now.toIso8601String();

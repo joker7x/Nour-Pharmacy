@@ -211,6 +211,6 @@ void main() {
         .then((row) => row.data.values.first as int);
     print('OLD SCHEMA items=${items.length} user_version=$version '
         'codes=${items.map((i) => i.itemCode).join(',')}');
-    expect(version, 11);
+    expect(version, 12);
   });
 }

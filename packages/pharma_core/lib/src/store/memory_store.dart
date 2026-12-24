@@ -476,6 +476,12 @@ class MemoryPharmacyStore implements PharmacyStore {
   Future<PosTicket?> ticketById(String id) async => _tickets[id];
 
   @override
+  Future<List<PosTicket>> returnsForTicket(String ticketId) async => _tickets
+      .values
+      .where((ticket) => ticket.originalTicketId == ticketId)
+      .toList();
+
+  @override
   Future<List<PosTicket>> ticketsForDate(String date) async => _tickets.values
       .where((ticket) => _isoDay(ticket.date) == _isoDay(date))
       .toList()

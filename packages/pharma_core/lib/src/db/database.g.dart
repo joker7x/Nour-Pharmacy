@@ -1849,6 +1849,12 @@ class $PosTicketsTable extends PosTickets
   late final GeneratedColumn<int> shiftId = GeneratedColumn<int>(
       'shift_id', aliasedName, true,
       type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _originalTicketIdMeta =
+      const VerificationMeta('originalTicketId');
+  @override
+  late final GeneratedColumn<String> originalTicketId = GeneratedColumn<String>(
+      'original_ticket_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _customerNameMeta =
       const VerificationMeta('customerName');
   @override
@@ -1960,6 +1966,7 @@ class $PosTicketsTable extends PosTickets
         type,
         cashier,
         shiftId,
+        originalTicketId,
         customerName,
         customerPhone,
         deliveryAddress,
@@ -2020,6 +2027,12 @@ class $PosTicketsTable extends PosTickets
     if (data.containsKey('shift_id')) {
       context.handle(_shiftIdMeta,
           shiftId.isAcceptableOrUnknown(data['shift_id']!, _shiftIdMeta));
+    }
+    if (data.containsKey('original_ticket_id')) {
+      context.handle(
+          _originalTicketIdMeta,
+          originalTicketId.isAcceptableOrUnknown(
+              data['original_ticket_id']!, _originalTicketIdMeta));
     }
     if (data.containsKey('customer_name')) {
       context.handle(
@@ -2090,6 +2103,8 @@ class $PosTicketsTable extends PosTickets
           .read(DriftSqlType.string, data['${effectivePrefix}cashier']),
       shiftId: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}shift_id']),
+      originalTicketId: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}original_ticket_id']),
       customerName: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}customer_name']),
       customerPhone: attachedDatabase.typeMapping
@@ -2160,6 +2175,10 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
   final String type;
   final String? cashier;
   final int? shiftId;
+
+  /// The ticket a return came from. Null on a sale, and null on a return
+  /// written before this column existed - those are found by their movement.
+  final String? originalTicketId;
   final String? customerName;
   final String? customerPhone;
   final String? deliveryAddress;
@@ -2184,6 +2203,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
       required this.type,
       this.cashier,
       this.shiftId,
+      this.originalTicketId,
       this.customerName,
       this.customerPhone,
       this.deliveryAddress,
@@ -2221,6 +2241,9 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
     }
     if (!nullToAbsent || shiftId != null) {
       map['shift_id'] = Variable<int>(shiftId);
+    }
+    if (!nullToAbsent || originalTicketId != null) {
+      map['original_ticket_id'] = Variable<String>(originalTicketId);
     }
     if (!nullToAbsent || customerName != null) {
       map['customer_name'] = Variable<String>(customerName);
@@ -2286,6 +2309,9 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
       shiftId: shiftId == null && nullToAbsent
           ? const Value.absent()
           : Value(shiftId),
+      originalTicketId: originalTicketId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originalTicketId),
       customerName: customerName == null && nullToAbsent
           ? const Value.absent()
           : Value(customerName),
@@ -2326,6 +2352,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
       type: serializer.fromJson<String>(json['type']),
       cashier: serializer.fromJson<String?>(json['cashier']),
       shiftId: serializer.fromJson<int?>(json['shiftId']),
+      originalTicketId: serializer.fromJson<String?>(json['originalTicketId']),
       customerName: serializer.fromJson<String?>(json['customerName']),
       customerPhone: serializer.fromJson<String?>(json['customerPhone']),
       deliveryAddress: serializer.fromJson<String?>(json['deliveryAddress']),
@@ -2355,6 +2382,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
       'type': serializer.toJson<String>(type),
       'cashier': serializer.toJson<String?>(cashier),
       'shiftId': serializer.toJson<int?>(shiftId),
+      'originalTicketId': serializer.toJson<String?>(originalTicketId),
       'customerName': serializer.toJson<String?>(customerName),
       'customerPhone': serializer.toJson<String?>(customerPhone),
       'deliveryAddress': serializer.toJson<String?>(deliveryAddress),
@@ -2382,6 +2410,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
           String? type,
           Value<String?> cashier = const Value.absent(),
           Value<int?> shiftId = const Value.absent(),
+          Value<String?> originalTicketId = const Value.absent(),
           Value<String?> customerName = const Value.absent(),
           Value<String?> customerPhone = const Value.absent(),
           Value<String?> deliveryAddress = const Value.absent(),
@@ -2407,6 +2436,9 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
         type: type ?? this.type,
         cashier: cashier.present ? cashier.value : this.cashier,
         shiftId: shiftId.present ? shiftId.value : this.shiftId,
+        originalTicketId: originalTicketId.present
+            ? originalTicketId.value
+            : this.originalTicketId,
         customerName:
             customerName.present ? customerName.value : this.customerName,
         customerPhone:
@@ -2439,6 +2471,9 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
       type: data.type.present ? data.type.value : this.type,
       cashier: data.cashier.present ? data.cashier.value : this.cashier,
       shiftId: data.shiftId.present ? data.shiftId.value : this.shiftId,
+      originalTicketId: data.originalTicketId.present
+          ? data.originalTicketId.value
+          : this.originalTicketId,
       customerName: data.customerName.present
           ? data.customerName.value
           : this.customerName,
@@ -2481,6 +2516,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
           ..write('type: $type, ')
           ..write('cashier: $cashier, ')
           ..write('shiftId: $shiftId, ')
+          ..write('originalTicketId: $originalTicketId, ')
           ..write('customerName: $customerName, ')
           ..write('customerPhone: $customerPhone, ')
           ..write('deliveryAddress: $deliveryAddress, ')
@@ -2510,6 +2546,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
         type,
         cashier,
         shiftId,
+        originalTicketId,
         customerName,
         customerPhone,
         deliveryAddress,
@@ -2538,6 +2575,7 @@ class TicketRow extends DataClass implements Insertable<TicketRow> {
           other.type == this.type &&
           other.cashier == this.cashier &&
           other.shiftId == this.shiftId &&
+          other.originalTicketId == this.originalTicketId &&
           other.customerName == this.customerName &&
           other.customerPhone == this.customerPhone &&
           other.deliveryAddress == this.deliveryAddress &&
@@ -2564,6 +2602,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
   final Value<String> type;
   final Value<String?> cashier;
   final Value<int?> shiftId;
+  final Value<String?> originalTicketId;
   final Value<String?> customerName;
   final Value<String?> customerPhone;
   final Value<String?> deliveryAddress;
@@ -2589,6 +2628,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
     this.type = const Value.absent(),
     this.cashier = const Value.absent(),
     this.shiftId = const Value.absent(),
+    this.originalTicketId = const Value.absent(),
     this.customerName = const Value.absent(),
     this.customerPhone = const Value.absent(),
     this.deliveryAddress = const Value.absent(),
@@ -2615,6 +2655,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
     this.type = const Value.absent(),
     this.cashier = const Value.absent(),
     this.shiftId = const Value.absent(),
+    this.originalTicketId = const Value.absent(),
     this.customerName = const Value.absent(),
     this.customerPhone = const Value.absent(),
     this.deliveryAddress = const Value.absent(),
@@ -2641,6 +2682,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
     Expression<String>? type,
     Expression<String>? cashier,
     Expression<int>? shiftId,
+    Expression<String>? originalTicketId,
     Expression<String>? customerName,
     Expression<String>? customerPhone,
     Expression<String>? deliveryAddress,
@@ -2667,6 +2709,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
       if (type != null) 'type': type,
       if (cashier != null) 'cashier': cashier,
       if (shiftId != null) 'shift_id': shiftId,
+      if (originalTicketId != null) 'original_ticket_id': originalTicketId,
       if (customerName != null) 'customer_name': customerName,
       if (customerPhone != null) 'customer_phone': customerPhone,
       if (deliveryAddress != null) 'delivery_address': deliveryAddress,
@@ -2695,6 +2738,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
       Value<String>? type,
       Value<String?>? cashier,
       Value<int?>? shiftId,
+      Value<String?>? originalTicketId,
       Value<String?>? customerName,
       Value<String?>? customerPhone,
       Value<String?>? deliveryAddress,
@@ -2720,6 +2764,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
       type: type ?? this.type,
       cashier: cashier ?? this.cashier,
       shiftId: shiftId ?? this.shiftId,
+      originalTicketId: originalTicketId ?? this.originalTicketId,
       customerName: customerName ?? this.customerName,
       customerPhone: customerPhone ?? this.customerPhone,
       deliveryAddress: deliveryAddress ?? this.deliveryAddress,
@@ -2765,6 +2810,9 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
     }
     if (shiftId.present) {
       map['shift_id'] = Variable<int>(shiftId.value);
+    }
+    if (originalTicketId.present) {
+      map['original_ticket_id'] = Variable<String>(originalTicketId.value);
     }
     if (customerName.present) {
       map['customer_name'] = Variable<String>(customerName.value);
@@ -2834,6 +2882,7 @@ class PosTicketsCompanion extends UpdateCompanion<TicketRow> {
           ..write('type: $type, ')
           ..write('cashier: $cashier, ')
           ..write('shiftId: $shiftId, ')
+          ..write('originalTicketId: $originalTicketId, ')
           ..write('customerName: $customerName, ')
           ..write('customerPhone: $customerPhone, ')
           ..write('deliveryAddress: $deliveryAddress, ')
@@ -7815,6 +7864,7 @@ typedef $$PosTicketsTableCreateCompanionBuilder = PosTicketsCompanion Function({
   Value<String> type,
   Value<String?> cashier,
   Value<int?> shiftId,
+  Value<String?> originalTicketId,
   Value<String?> customerName,
   Value<String?> customerPhone,
   Value<String?> deliveryAddress,
@@ -7841,6 +7891,7 @@ typedef $$PosTicketsTableUpdateCompanionBuilder = PosTicketsCompanion Function({
   Value<String> type,
   Value<String?> cashier,
   Value<int?> shiftId,
+  Value<String?> originalTicketId,
   Value<String?> customerName,
   Value<String?> customerPhone,
   Value<String?> deliveryAddress,
@@ -7891,6 +7942,10 @@ class $$PosTicketsTableFilterComposer
 
   ColumnFilters<int> get shiftId => $composableBuilder(
       column: $table.shiftId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get originalTicketId => $composableBuilder(
+      column: $table.originalTicketId,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get customerName => $composableBuilder(
       column: $table.customerName, builder: (column) => ColumnFilters(column));
@@ -7985,6 +8040,10 @@ class $$PosTicketsTableOrderingComposer
   ColumnOrderings<int> get shiftId => $composableBuilder(
       column: $table.shiftId, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get originalTicketId => $composableBuilder(
+      column: $table.originalTicketId,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get customerName => $composableBuilder(
       column: $table.customerName,
       builder: (column) => ColumnOrderings(column));
@@ -8068,6 +8127,9 @@ class $$PosTicketsTableAnnotationComposer
 
   GeneratedColumn<int> get shiftId =>
       $composableBuilder(column: $table.shiftId, builder: (column) => column);
+
+  GeneratedColumn<String> get originalTicketId => $composableBuilder(
+      column: $table.originalTicketId, builder: (column) => column);
 
   GeneratedColumn<String> get customerName => $composableBuilder(
       column: $table.customerName, builder: (column) => column);
@@ -8153,6 +8215,7 @@ class $$PosTicketsTableTableManager extends RootTableManager<
             Value<String> type = const Value.absent(),
             Value<String?> cashier = const Value.absent(),
             Value<int?> shiftId = const Value.absent(),
+            Value<String?> originalTicketId = const Value.absent(),
             Value<String?> customerName = const Value.absent(),
             Value<String?> customerPhone = const Value.absent(),
             Value<String?> deliveryAddress = const Value.absent(),
@@ -8179,6 +8242,7 @@ class $$PosTicketsTableTableManager extends RootTableManager<
             type: type,
             cashier: cashier,
             shiftId: shiftId,
+            originalTicketId: originalTicketId,
             customerName: customerName,
             customerPhone: customerPhone,
             deliveryAddress: deliveryAddress,
@@ -8205,6 +8269,7 @@ class $$PosTicketsTableTableManager extends RootTableManager<
             Value<String> type = const Value.absent(),
             Value<String?> cashier = const Value.absent(),
             Value<int?> shiftId = const Value.absent(),
+            Value<String?> originalTicketId = const Value.absent(),
             Value<String?> customerName = const Value.absent(),
             Value<String?> customerPhone = const Value.absent(),
             Value<String?> deliveryAddress = const Value.absent(),
@@ -8231,6 +8296,7 @@ class $$PosTicketsTableTableManager extends RootTableManager<
             type: type,
             cashier: cashier,
             shiftId: shiftId,
+            originalTicketId: originalTicketId,
             customerName: customerName,
             customerPhone: customerPhone,
             deliveryAddress: deliveryAddress,

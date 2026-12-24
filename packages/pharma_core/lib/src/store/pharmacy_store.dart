@@ -131,6 +131,10 @@ abstract class PharmacyStore {
   Future<List<PosTicket>> ticketsBetween(String fromDate, String toDate);
   Future<int> ticketCount({String? date});
 
+  /// The returns written against one ticket. A line that already came back
+  /// cannot come back a second time.
+  Future<List<PosTicket>> returnsForTicket(String ticketId);
+
   /// One page of tickets, filtered and searched where the rows live.
   ///
   /// [from] and [to] are `yyyy-MM-dd` and empty means "no limit" — the archive

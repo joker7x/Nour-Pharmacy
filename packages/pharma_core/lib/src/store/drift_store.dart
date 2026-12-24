@@ -514,6 +514,7 @@ class DriftPharmacyStore implements PharmacyStore {
         shiftId: Value(ticket.shiftId),
         customerName: Value(ticket.customerName),
         customerPhone: Value(ticket.customerPhone),
+        originalTicketId: Value(ticket.originalTicketId),
         deliveryAddress: Value(ticket.deliveryAddress),
         deliveryFee: Value(ticket.deliveryFee),
         subtotal: Value(ticket.subtotal),
@@ -586,6 +587,7 @@ class DriftPharmacyStore implements PharmacyStore {
       changeAmount: row.changeAmount,
       paymentMethod: row.paymentMethod,
       status: row.status,
+      originalTicketId: row.originalTicketId,
       rev: row.rev,
     );
   }
@@ -644,6 +646,40 @@ class DriftPharmacyStore implements PharmacyStore {
       expiryDate: json['expiryDate'] as String? ?? '',
       costPrice: money(json['costPrice']),
     );
+  }
+
+  @override
+  Future<List<PosTicket>> returnsForTicket(String ticketId) async {
+    final rows = await (db.select(db.posTickets)
+          ..where((t) => t.originalTicketId.equals(ticketId)))
+        .get();
+    return [
+      for (final row in rows)
+        _ticketFromRow({
+          'id': row.id,
+          'ticket_number': row.ticketNumber,
+          'type': row.type,
+          'date': row.date,
+          'time': row.time,
+          'created_at': row.createdAt,
+          'shift_id': row.shiftId,
+          'cashier': row.cashier,
+          'customer_name': row.customerName,
+          'customer_phone': row.customerPhone,
+          'original_ticket_id': row.originalTicketId,
+          'delivery_address': row.deliveryAddress,
+          'delivery_fee': row.deliveryFee,
+          'lines': row.lines,
+          'subtotal': row.subtotal,
+          'discount': row.discount,
+          'grand_total': row.grandTotal,
+          'paid_amount': row.paidAmount,
+          'change_amount': row.changeAmount,
+          'payment_method': row.paymentMethod,
+          'status': row.status,
+          'rev': row.rev,
+        })
+    ];
   }
 
   @override
@@ -906,6 +942,7 @@ class DriftPharmacyStore implements PharmacyStore {
       cashierName: row['cashier'] as String? ?? '',
       customerName: row['customer_name'] as String?,
       customerPhone: row['customer_phone'] as String?,
+      originalTicketId: row['original_ticket_id'] as String?,
       deliveryAddress: row['delivery_address'] as String?,
       deliveryFee: money('delivery_fee'),
       lines: lines,

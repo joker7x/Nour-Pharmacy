@@ -112,6 +112,11 @@ class PosTickets extends Table {
   TextColumn get type => text().withDefault(const Constant('cash'))();
   TextColumn get cashier => text().nullable()();
   IntColumn get shiftId => integer().named('shift_id').nullable()();
+
+  /// The ticket a return came from. Null on a sale, and null on a return
+  /// written before this column existed - those are found by their movement.
+  TextColumn get originalTicketId =>
+      text().named('original_ticket_id').nullable()();
   TextColumn get customerName => text().named('customer_name').nullable()();
   TextColumn get customerPhone => text().named('customer_phone').nullable()();
   TextColumn get deliveryAddress =>
