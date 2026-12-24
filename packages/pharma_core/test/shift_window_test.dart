@@ -90,6 +90,26 @@ void main() {
     expect(evening.linesIn(lines).map((e) => e.id), ['b', 'c']);
   });
 
+  test('the opening is the count before it, or the expected figure, or his', () {
+    final counted = ShiftOpening.of(
+        previousCounted: Money.parse('2822.00'),
+        previousExpected: Money.parse('2800.00'));
+    expect(counted.amount, Money.parse('2822.00'));
+    expect(counted.source, OpeningSource.counted);
+    expect(counted.note, isEmpty);
+
+    final unclosed = ShiftOpening.of(
+        previousCounted: null, previousExpected: Money.parse('2822.00'));
+    expect(unclosed.amount, Money.parse('2822.00'));
+    expect(unclosed.source, OpeningSource.unclosedExpected);
+    expect(unclosed.note,
+        'افتتاحي من شيفت مش مقفول · المتوقع 2,822.00 · مش معدود');
+
+    final first = ShiftOpening.of(previousCounted: null, previousExpected: null);
+    expect(first.amount, Money.zero);
+    expect(first.isTyped, isTrue);
+  });
+
   test('the title says which shift and its hours', () {
     const morning = ShiftWindow(date: '2026-12-24', kind: ShiftKind.morning);
     const evening = ShiftWindow(date: '2026-12-24', kind: ShiftKind.evening);
