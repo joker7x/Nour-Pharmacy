@@ -280,9 +280,10 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     }
     // Only the code changes; every other field of the item is carried over
     // exactly as it was.
-    await store.upsertItem(item.copyWith(itemCode: free));
+    final fresh = await store.itemById(item.id) ?? item;
+    await store.upsertItem(fresh.copyWith(itemCode: free));
     if (!mounted) return;
-    setState(() => _item = item.copyWith(itemCode: free));
+    setState(() => _item = fresh.copyWith(itemCode: free));
     await _draw();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

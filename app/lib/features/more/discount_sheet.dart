@@ -94,10 +94,14 @@ Future<void> showDiscountSheet(
                 onPressed: () async {
                   final store = ref.read(storeProvider);
                   for (final item in items) {
-                    final next = item.copyWith(
-                      salesPrice: item.salesPrice -
-                          item.salesPrice.percent(percent * 100),
-                      rev: item.rev + 1,
+                    // The row as it is now: the shelf may have moved while
+                    // this sheet was open, and a discount is not a reason to
+                    // put it back.
+                    final fresh = await store.itemById(item.id) ?? item;
+                    final next = fresh.copyWith(
+                      salesPrice: fresh.salesPrice -
+                          fresh.salesPrice.percent(percent * 100),
+                      rev: fresh.rev + 1,
                     );
                     await store.upsertItem(next);
                   }

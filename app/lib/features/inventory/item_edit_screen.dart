@@ -198,6 +198,11 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
     });
     final store = ref.read(storeProvider);
     final existing = widget.item;
+    // The row as it stands right now, not as it stood when the page opened: a
+    // sale, a purchase or a count may have moved the shelf since, and this page
+    // must not write that movement back to where it was.
+    final current = existing == null ? null : await store.itemById(existing.id);
+    final base = current ?? existing;
     var id = existing?.id;
     if (id == null) {
       final all = await store.allItems();
@@ -210,22 +215,34 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
     final code = _code.text.trim().isEmpty
         ? (existing?.itemCode ?? '1${id.toString().padLeft(5, '0')}')
         : _code.text.trim();
+    // Everything this page does not show is carried over from the row as it
+    // is: the barcodes, the English and Arabic names, the company, the active
+    // substance, the form, whether it is hidden. Editing a price used to write
+    // a fresh row and drop all of that, which took the item off the scanner.
     final saved = Item(
       id: id,
       itemCode: code,
       name: name,
       commercialName: _blank(_commercial.text),
+      activeSubstance: base?.activeSubstance,
+      barcodes: base?.barcodes ?? const [],
+      nameAr: base?.nameAr,
+      englishName: base?.englishName,
+      company: base?.company,
+      matchState: base?.matchState,
+      hidden: base?.hidden ?? false,
       category: _blank(_category.text),
-      shelfLocation: existing?.shelfLocation,
+      form: base?.form,
+      shelfLocation: base?.shelfLocation,
       parts: parts,
       salesPrice: sales,
       costPrice: cost,
-      stockPacks: existing?.stockPacks ?? opening,
-      stockUnits: existing?.stockUnits ?? 0,
+      stockPacks: base?.stockPacks ?? opening,
+      stockUnits: base?.stockUnits ?? 0,
       minStockAlert: limit,
       expiryDate: expiry,
       updatedAt: DateTime.now().toIso8601String(),
-      rev: (existing?.rev ?? 0) + 1,
+      rev: (base?.rev ?? 0) + 1,
     );
     await store.upsertItem(saved);
     // The boxes he already has on the shelf are written into the ledger too,
