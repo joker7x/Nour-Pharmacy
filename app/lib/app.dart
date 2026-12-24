@@ -35,8 +35,13 @@ import 'theme/tokens.dart';
 
 /// The one router the app runs on. Exposed so a test that walks two flows in
 /// a row starts each one on the counter instead of where the last one ended.
-final appRouter = GoRouter(
-  initialLocation: '/home',
+final appRouter = buildRouter();
+
+/// A router of its own, starting wherever it is told. The audit walks every
+/// route with a fresh one, so it reads the screen it asked for and not the one
+/// the previous walk left behind.
+GoRouter buildRouter({String initial = '/home'}) => GoRouter(
+  initialLocation: initial,
   routes: [
     GoRoute(
       path: '/home',

@@ -185,6 +185,27 @@ class ReturnSale {
           ];
     if (picked.isEmpty) throw ArgumentError('a return needs a line');
 
+    // A ticket that already gave something back cannot give the same line back
+    // again. Without this, two taps on the same line handed the money back
+    // twice and put the boxes on the shelf twice, and nothing on any screen
+    // said so. The returns already written are found by the movement that
+    // carried them: its refType names the ticket, and the older ones carry the
+    // ticket number in their reason.
+    for (final itemId in picked.map((line) => line.itemId).toSet()) {
+      final movements = await store.movementsForItem(itemId);
+      final alreadyReturned = movements.any((movement) {
+        if (!movement.refType.startsWith('sale_return')) return false;
+        if (movement.refType == 'sale_return:$ticketId') return true;
+        final number = ticket.ticketNumber;
+        return number != null && movement.reason.contains('#$number');
+      });
+      if (alreadyReturned) {
+        throw StateError(
+            'الفاتورة ${ticket.ticketNumber} رجع منها صنف قبل كده — '
+            'مينفعش يترجع تاني');
+      }
+    }
+
     final now = clock();
     final total =
         picked.fold(Money.zero, (Money sum, SaleLine line) => sum + line.lineTotal);
@@ -218,7 +239,7 @@ class ReturnSale {
       movements.add(StockMovement(
         id: ids.next(),
         itemId: line.itemId,
-        refType: 'sale_return',
+        refType: 'sale_return:$ticketId',
         refId: returned.id,
         packsDelta: line.packs,
         unitsDelta: line.units,
