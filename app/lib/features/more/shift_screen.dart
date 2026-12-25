@@ -6,7 +6,7 @@ import '../../data/providers.dart';
 import '../../data/shift_number.dart';
 import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
-import '../../widgets/common.dart' show invoicesWord, todayKey;
+import '../../widgets/common.dart' show arabicDate, todayKey;
 import '../../widgets/sub_page.dart';
 
 /// الورديات والخزينة — page 16. What the drawer should hold, what was counted,
@@ -23,6 +23,7 @@ class _ShiftData {
   const _ShiftData({
     required this.totals,
     required this.expenses,
+    required this.tickets,
     required this.opening,
     required this.closed,
     required this.nextNumber,
@@ -31,6 +32,10 @@ class _ShiftData {
 
   final DayTotals totals;
   final List<Expense> expenses;
+
+  /// Every ticket of the day, so the statement can show each movement and not
+  /// only its total.
+  final List<PosTicket> tickets;
 
   /// What the drawer held when the day opened: the counted cash of the shift
   /// before it.
@@ -76,6 +81,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     return _ShiftData(
       totals: DayTotals.of(today, tickets),
       expenses: expenses,
+      tickets: tickets,
       // Yesterday's closing cash is today's opening cash, the way he keeps the
       // drawer: the money never leaves, it only moves.
       opening: previous?.counted ?? Money.zero,
@@ -276,6 +282,77 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     });
   }
 
+  /// Every movement of the drawer, oldest first: a sale puts money in, a
+  /// return and an expense take it out. The order is the clock, which is how
+  /// he reads the drawer back.
+  List<_Move> _moves(List<PosTicket> tickets, List<Expense> expenses) {
+    final moves = <_Move>[];
+    for (final ticket in tickets) {
+      if (ticket.type == 'return') {
+        moves.add(_Move(
+          time: ticket.time,
+          label: 'مرتجع فاتورة ${ticket.ticketNumber}',
+          delta: Money(-ticket.grandTotal.piasters.abs()),
+          out: true,
+        ));
+        continue;
+      }
+      moves.add(_Move(
+        time: ticket.time,
+        label: 'فاتورة بيع ${ticket.ticketNumber}',
+        delta: ticket.grandTotal,
+        out: false,
+      ));
+    }
+    for (final expense in expenses) {
+      final name = _expenseName(expense);
+      if (DrawerTotals.isIn(expense)) {
+        moves.add(_Move(
+          time: expense.time,
+          label: '$name · داخل الدرج',
+          delta: expense.amount,
+          out: false,
+        ));
+      } else {
+        moves.add(_Move(
+          time: expense.time,
+          label: '$name · مصروف',
+          delta: Money(-expense.amount.piasters),
+          out: true,
+        ));
+      }
+    }
+    moves.sort((a, b) => a.time.compareTo(b.time));
+    return moves;
+  }
+
+  /// What he called the expense. He types the name himself («كهربا», «طلبية»),
+  /// so the typed name is the name; the fixed codes only stand in for the ones
+  /// that come from elsewhere.
+  String _expenseName(Expense expense) {
+    final note = expense.note?.trim();
+    if (note != null && note.isNotEmpty) return note;
+    const coded = {'bills', 'transport', 'cleaning', 'maintenance', 'salary'};
+    return coded.contains(expense.kind) ? expense.label : expense.kind;
+  }
+
+  /// A negative amount reads −1,200.00, with the minus he uses, never -1200.
+  String _signed(Money money) => money.piasters < 0
+      ? '−${Money(-money.piasters).grouped}'
+      : '+${money.grouped}';
+
+  String _balanceText(Money money) => money.piasters < 0
+      ? '−${Money(-money.piasters).grouped}'
+      : money.grouped;
+
+  /// The day in three parts, the way he talks about it.
+  String _partOf(String time) {
+    final hour = int.tryParse(time.split(':').first) ?? 0;
+    if (hour < 12) return 'الصبح';
+    if (hour < 18) return 'بعد الضهر';
+    return 'بالليل';
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -286,7 +363,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
         final totals =
             data?.totals ?? DayTotals.of(todayKey(DateTime.now()), const []);
         final expenses = data?.expenses ?? const <Expense>[];
-        final opening = data?.opening ?? Money.zero;
+        final tickets = data?.tickets ?? const <PosTicket>[];
         final closed = data?.closed;
         // A closed day shows what it was closed on: its own cashier and its
         // own counted cash, both read-only.
@@ -300,188 +377,294 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
           _counted.text = closed.counted.grouped;
         }
         final drawer = _drawer(expenses);
-        final expenseTotal = drawer.outCash;
-        // His model: what was in the drawer when the day opened, plus the
-        // day's cash sales, minus what went out with a name on it. Once the
-        // day is closed the shift itself is the record, so the page reads the
-        // figures it was closed on and not a fresh count.
-        final openingShown = closed?.opening ?? opening;
-        final cashShown = closed?.sales ?? totals.cash;
-        final expensesShown = closed?.expenses ?? expenseTotal;
+        final openingShown = closed?.opening ?? data?.opening ?? Money.zero;
         final expected = closed?.expected ??
-            drawer.drawerFrom(opening, totals.cash, totals.returns);
+            drawer.drawerFrom(openingShown, totals.cash, totals.returns);
         final counted = closed?.counted ?? Money.tryParse(_counted.text.trim());
         final difference = counted == null ? Money.zero : counted - expected;
         final shift = closed?.number ?? (data?.nextNumber ?? 1);
+        final moves = _moves(tickets, expenses);
+
+        // The statement: every movement in the order it happened, the drawer's
+        // balance beside each one, and the drawer itself at the foot of the
+        // column. Nothing here is a form.
+        final rows = <Widget>[];
+        var running = openingShown;
+        String? part;
+        for (final move in moves) {
+          final here = _partOf(move.time);
+          if (here != part) {
+            part = here;
+            rows.add(_partHeading(here));
+          }
+          running = running + move.delta;
+          rows.add(_moveRow(move, running));
+        }
 
         return SubPage(
-          title: 'وردية رقم $shift · تقفيل اليوم',
-          subtitle: 'الورديات والخزينة',
+          title: 'كشف الخزنة',
+          subtitle:
+              '${arabicDate(DateTime.now()).split(' ').skip(1).join(' ')} · وردية $shift',
           actionIcon: Icons.payments_outlined,
           body: ListView(
-            padding: EdgeInsets.zero,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             children: [
               Container(
-                width: double.infinity,
-                color: palette.tonal,
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  borderRadius: BorderRadius.circular(Radii.card),
+                  border: Border.all(color: palette.line),
+                ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(closed == null ? 'الدرج المتوقع' : 'الدرج المقفول عليه',
-                        style:
-                            TextStyle(fontSize: 12, color: palette.muted)),
-                    const SizedBox(height: 2),
-                    Text((closed?.expected ?? expected).grouped,
-                        style: TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w700,
-                            color: palette.ink,
-                            letterSpacing: -0.8)),
-                    const SizedBox(height: 4),
-                    Text(
-                      'افتتاحي ${openingShown.grouped} + مبيعات ${cashShown.grouped}'
-                      '${drawer.inCash.piasters == 0 ? '' : ' + داخل ${drawer.inCash.grouped}'}'
-                      ' − خارج ${expensesShown.grouped}',
-                      style: TextStyle(fontSize: 11, color: palette.muted),
-                    ),
-                  ],
-                ),
-              ),
-              ListRow(
-                title: 'رصيد افتتاحي',
-                subtitle: openingShown.isZero
-                    ? 'مفيش وردية قبل كده · الدرج فاضي'
-                    : 'المعدود في وردية أمس',
-                value: openingShown.grouped,
-              ),
-              ListRow(
-                title: 'مبيعات نقدية',
-                subtitle:
-                    '${totals.ticketCount} ${invoicesWord(totals.ticketCount)} · كلها كاش',
-                value: cashShown.grouped,
-              ),
-              ListRow(
-                title: 'مصاريف',
-                subtitle: expenses.isEmpty
-                    ? 'نقدي من الدرج · اضغط لتسجيل مصروف'
-                    : '${expenses.length} مصروف من الدرج',
-                value: expensesShown.grouped,
-                onTap: closed == null ? _addExpense : null,
-              ),
-              // Every expense of the day, with its name and its amount, under
-              // the shift it came out of.
-              for (final expense in expenses)
-                ListRow(
-                  // What he wrote, or the kind in Arabic. The raw kind used to
-                  // print here, so a closing screen read «general · 18:00».
-                  title: (expense.note?.trim().isNotEmpty ?? false)
-                      ? expense.note!.trim()
-                      : expense.label,
-                  subtitle: '${expense.time} · من الدرج',
-                  value: expense.amount.grouped,
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text('اسم الكاشير',
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('بداية الوردية',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 13.5,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.ink)),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(openingShown.grouped,
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: palette.ink)),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Divider(height: 1, color: palette.line),
+                    if (rows.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 22),
+                        child: Text('مفيش حركة على الدرج النهاردة',
+                            style: TextStyle(
+                                fontSize: 13, color: palette.muted)),
+                      )
+                    else
+                      ...rows,
+                    const SizedBox(height: 6),
+                    Divider(height: 1, color: palette.line),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('المفروض في الدرج',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   color: palette.ink)),
-                          Text('بيتسجل على الوردية',
-                              style: TextStyle(
-                                  fontSize: 11.5, color: palette.muted)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 160,
-                      child: TextField(
-                        controller: _cashier,
-                        textAlign: TextAlign.end,
-                        enabled: closed == null,
-                        style: TextStyle(fontSize: 14, color: palette.ink),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          hintText: 'اسم الكاشير',
-                          contentPadding: EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 12),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        Text(expected.grouped,
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: palette.ink)),
+                      ],
                     ),
+                    const SizedBox(height: 6),
                   ],
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text('المعدود في الدرج',
-                              style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: palette.ink)),
-                          Text('عدّ النقد واكتب الرقم',
-                              style: TextStyle(
-                                  fontSize: 11.5, color: palette.muted)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 130,
-                      child: TextField(
-                        controller: _counted,
-                        textAlign: TextAlign.end,
-                        enabled: closed == null,
-                        keyboardType: TextInputType.number,
-                        onChanged: (_) => setState(_groupCounted),
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: palette.accent),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          hintText: '0.00',
-                          contentPadding: EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 12),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              ListRow(
-                title: 'الفرق',
-                subtitle: 'المعدود − المتوقع',
-                // Before he counts, the difference is unknown, not zero.
-                value: counted == null ? '—' : difference.grouped,
               ),
             ],
           ),
-          footer: PageAction(
-            label: closed == null
-                ? 'تقفيل الوردية · ${expected.grouped}'
-                : 'الوردية مقفلة · ${closed.counted.grouped}',
-            icon: closed == null ? Icons.check : Icons.lock_outline,
-            onPressed:
-                closed == null
-                    ? () => _close(totals, expected, opening, expenseTotal)
-                    : null,
+          footer: Container(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            decoration: BoxDecoration(
+              color: palette.surface,
+              border: Border(top: BorderSide(color: palette.line)),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Text('العدّ الفعلي',
+                        style:
+                            TextStyle(fontSize: 12.5, color: palette.muted)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: TextField(
+                          controller: _counted,
+                          textAlign: TextAlign.end,
+                          enabled: closed == null,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => setState(_groupCounted),
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: palette.ink),
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            hintText: '0.00',
+                            contentPadding: EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 10),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: counted == null
+                            ? palette.tint
+                            : (difference.isZero ? palette.tint : palette.hot),
+                        borderRadius: BorderRadius.circular(Radii.field),
+                      ),
+                      child: Text(
+                          counted == null
+                              ? '—'
+                              : _balanceText(difference),
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: counted == null
+                                  ? palette.accent
+                                  : (difference.isZero
+                                      ? palette.accent
+                                      : palette.onHot))),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: OutlinedButton(
+                          onPressed: closed == null ? _addExpense : null,
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: palette.line),
+                            shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(Radii.button)),
+                          ),
+                          child: Text('مصروف +',
+                              style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.ink)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: SizedBox(
+                        height: 48,
+                        child: FilledButton(
+                          onPressed: closed == null
+                              ? () => _close(
+                                  totals, expected, openingShown,
+                                  drawer.outCash)
+                              : null,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: palette.accent,
+                            shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(Radii.button)),
+                          ),
+                          child: Text(
+                              closed == null
+                                  ? 'اقفل الوردية'
+                                  : 'الوردية مقفلة · ${closed.counted.grouped}',
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: palette.onAccent)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
     );
   }
+
+  Widget _partHeading(String label) => Padding(
+        padding: const EdgeInsets.fromLTRB(0, 10, 0, 2),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: kPalette.muted,
+                  letterSpacing: 0.2)),
+        ),
+      );
+
+  Widget _moveRow(_Move move, Money balance) {
+    final palette = kPalette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 40,
+            child: Text(move.time,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 11, color: palette.muted)),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(move.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, color: palette.ink)),
+          ),
+          const SizedBox(width: 8),
+          Text(_signed(move.delta),
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: palette.ink)),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 74,
+            child: Text(_balanceText(balance),
+                textAlign: TextAlign.left,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 11, color: palette.muted)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Move {
+  const _Move({
+    required this.time,
+    required this.label,
+    required this.delta,
+    required this.out,
+  });
+
+  final String time;
+  final String label;
+
+  /// Signed: what the drawer gained or lost with this movement.
+  final Money delta;
+  final bool out;
 }

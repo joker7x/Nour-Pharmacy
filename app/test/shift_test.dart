@@ -118,9 +118,17 @@ void main() {
     // 10,000 + 573.50 − 3,300 = 7,273.50
     expect(find.text('7,273.50'), findsWidgets);
     expect(find.text('10,000.00'), findsWidgets);
-    // Both expenses are listed under the shift with their names.
-    expect(find.text('طلبية'), findsWidgets);
-    expect(find.text('إيجار'), findsWidgets);
+    // Both expenses are statement lines, with their names, in the order the
+    // money left, and the balance beside each one.
+    expect(find.textContaining('طلبية'), findsWidgets);
+    expect(find.textContaining('إيجار'), findsWidgets);
+    expect(find.text('الصبح'), findsOneWidget);
+    expect(find.text('بعد الضهر'), findsOneWidget);
+    expect(find.text('+573.50'), findsOneWidget);
+    expect(find.text('−1,500.00'), findsOneWidget);
+    expect(find.text('−1,800.00'), findsOneWidget);
+    expect(find.text('10,573.50'), findsOneWidget);
+    expect(find.text('9,073.50'), findsOneWidget);
   });
 
   testWidgets('a day closes once', (tester) async {
@@ -129,9 +137,9 @@ void main() {
 
     await tester.enterText(find.byType(TextField).last, '573.50');
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('تقفيل الوردية'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('اقفل الوردية'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'اقفل الوردية'));
     await tester.pumpAndSettle();
 
     final today = todayKey(DateTime.now());
