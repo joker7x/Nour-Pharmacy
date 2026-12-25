@@ -17,12 +17,15 @@ Widget _ticketBody({
       children: [
         Row(
           children: [
+            // The way out, at the far right and pointing the way the app's own
+            // back control points. Swipe up and down belong to the tickets, so
+            // the reel needs a door of its own.
             SizedBox(
               width: 44,
               height: 44,
               child: InkWell(
                 onTap: () {},
-                child: Icon(Icons.more_vert, size: 20, color: pd.ink),
+                child: Icon(Icons.arrow_back_ios_new, size: 17, color: pd.ink),
               ),
             ),
             const Spacer(),
@@ -39,15 +42,13 @@ Widget _ticketBody({
                     style: TextStyle(fontSize: 11.5, color: pd.muted)),
               ],
             ),
-            // The way out. Swipe up and down belong to the tickets, so the
-            // reel needs a door of its own, in the place every screen puts it.
             const SizedBox(width: 6),
             SizedBox(
               width: 44,
               height: 44,
               child: InkWell(
                 onTap: () {},
-                child: Icon(Icons.arrow_forward_ios, size: 17, color: pd.ink),
+                child: Icon(Icons.more_vert, size: 20, color: pd.ink),
               ),
             ),
           ],
