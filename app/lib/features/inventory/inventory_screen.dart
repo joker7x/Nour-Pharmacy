@@ -222,7 +222,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                   color: palette.ink)),
                           Text(
                               '${kItems.of(all.where((i) => !i.hidden).length)}'
-                              ' · ${groupDigits(attention.length)} محتاج انتباه',
+                              ' · ${groupDigits(attention.length)} محتاجة انتباه',
                               style: TextStyle(
                                   fontSize: 11, color: palette.muted)),
                         ],
@@ -661,20 +661,44 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           color: palette.ink)),
                   const SizedBox(height: 2),
                   Text(
-                      'علبة ${item.salesPrice.grouped}'
-                      '${shelf.isEmpty ? '' : ' · الرف $shelf'}',
+                      [
+                        'علبة ${item.salesPrice.grouped}',
+                        if ((item.company ?? '').trim().isNotEmpty)
+                          item.company!.trim(),
+                        if (shelf.isNotEmpty) 'الرف $shelf',
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style:
                           TextStyle(fontSize: 11.5, color: palette.muted)),
                   const SizedBox(height: 4),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: bg,
-                      borderRadius: BorderRadius.circular(Radii.pill),
-                    ),
-                    child: Text(state,
-                        style: TextStyle(fontSize: 10.5, color: edge)),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: bg,
+                          borderRadius: BorderRadius.circular(Radii.pill),
+                        ),
+                        child: Text(state,
+                            style: TextStyle(fontSize: 10.5, color: edge)),
+                      ),
+                      if (isOut && ending)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: palette.warm,
+                            borderRadius: BorderRadius.circular(Radii.pill),
+                          ),
+                          child: Text('قرب ينتهي',
+                              style: TextStyle(
+                                  fontSize: 10.5, color: palette.warn)),
+                        ),
+                    ],
                   ),
                 ],
               ),

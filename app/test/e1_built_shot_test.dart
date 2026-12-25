@@ -60,13 +60,13 @@ void main() {
     final store = MemoryPharmacyStore(items: [
       make(1, 'كولشيسين 500مكجم 100 قرص', '46.00', 1, 10,
           company: 'النيل', shelf: 'B3', expiry: '2026-12-31'),
-      make(2, 'فولتارين إيمولجيل', '34.00', 3, 6, shelf: 'A1'),
+      make(2, 'فولتارين إيمولجيل', '34.00', 3, 6, company: 'نوفارتس', shelf: 'A1'),
       make(3, 'أوجمنتين 1 جم', '87.50', 5, 8,
-          shelf: 'C2', expiry: '2027-01-31'),
-      make(4, 'أموكسيل 500 مجم', '62.00', 24, 6, shelf: 'A2'),
-      make(5, 'كتافلام 50 مجم', '12.50', 31, 6, shelf: 'D1'),
-      make(6, 'سيتال 500 مجم', '9.00', 58, 6, shelf: 'D2'),
-      make(7, 'فولتارين كريم', '46.00', 64, 6, shelf: 'A1'),
+          company: 'جلاكسو', shelf: 'C2', expiry: '2027-01-31'),
+      make(4, 'أموكسيل 500 مجم', '62.00', 24, 6, company: 'ممفيس', shelf: 'A2'),
+      make(5, 'كتافلام 50 مجم', '12.50', 31, 6, company: 'نوفارتس', shelf: 'D1'),
+      make(6, 'سيتال 500 مجم', '9.00', 58, 6, company: 'سيديكو', shelf: 'D2'),
+      make(7, 'فولتارين كريم', '46.00', 64, 6, company: 'نوفارتس', shelf: 'A1'),
     ]);
 
     // A real sale marks the items as touched, which is what makes a low

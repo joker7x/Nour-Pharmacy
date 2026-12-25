@@ -42,9 +42,14 @@ class AppNavBar extends StatelessWidget {
             Expanded(
               child: InkWell(
                 onTap: i == active ? null : () => context.go(kNavDests[i].route),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+                // Every item is the same height, so no label can sit on a
+                // different line from its neighbours.
+                child: SizedBox(
+                  height: 56,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 160),
                       height: 30,
@@ -71,7 +76,8 @@ class AppNavBar extends StatelessWidget {
                         color: i == active ? palette.accent : palette.muted,
                       ),
                     ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
