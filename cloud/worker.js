@@ -47,6 +47,89 @@ const randomToken = () => {
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 };
 
+
+// --- identity: the shop is a phone number and a password -------------------
+//
+// The phone number is the shop's name here, so it is unique and normalised
+// before anything else looks at it. The password never leaves the phone in
+// clear over a log: it is hashed with PBKDF2 here, and only the hash and its
+// salt are stored.
+
+// Every number he can type, in one shape: 01xxxxxxxxx, no spaces, no dashes.
+function normalPhone(raw) {
+  let digits = String(raw || '').replace(/[^0-9+]/g, '');
+  if (digits.startsWith('+20')) digits = '0' + digits.slice(3);
+  else if (digits.startsWith('0020')) digits = '0' + digits.slice(4);
+  else if (digits.startsWith('20') && digits.length === 12) digits = '0' + digits.slice(2);
+  return digits;
+}
+
+function phoneProblem(phone) {
+  if (!/^01[0-9]{9}$/.test(phone)) return 'bad_phone';
+  return null;
+}
+
+function passwordProblem(password) {
+  const value = String(password || '');
+  if (value.length < 8) return 'password_too_short';
+  if (!/[a-z]/i.test(value) && !/[0-9]/.test(value)) return 'password_too_weak';
+  return null;
+}
+
+const bytesToHex = (bytes) =>
+  [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+async function hashPassword(password, saltHex, iterations) {
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const salt = new Uint8Array(saltHex.match(/.{2}/g).map((h) => parseInt(h, 16)));
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, key, 256);
+  return bytesToHex(bits);
+}
+
+const randomHex = (bytes) => {
+  const buf = new Uint8Array(bytes);
+  crypto.getRandomValues(buf);
+  return bytesToHex(buf);
+};
+
+// A short code a man can read out loud: no 0/O, no 1/I/L.
+const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+function shortCode(length = 8) {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+}
+
+async function tooManyFor(env, bucket, key, limit) {
+  const hourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
+  const row = await env.DB
+    .prepare('SELECT COUNT(*) AS n FROM attempts WHERE key = ? AND at > ?')
+    .bind(`${bucket}:${key}`, hourAgo).first();
+  if ((row?.n ?? 0) >= limit) return true;
+  await env.DB.prepare('INSERT INTO attempts (key, at) VALUES (?, ?)')
+    .bind(`${bucket}:${key}`, now()).run();
+  return false;
+}
+
+async function newDevice(env, shopId, deviceId, name) {
+  const id = deviceId ? String(deviceId) : crypto.randomUUID();
+  const token = randomToken();
+  await env.DB.prepare(
+    `INSERT INTO devices (id, name, token_hash, created_at, last_seen, shop_id)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET name = excluded.name,
+       token_hash = excluded.token_hash, last_seen = excluded.last_seen,
+       shop_id = excluded.shop_id`
+  ).bind(id, String(name || ''), await sha256(token), now(), now(), shopId).run();
+  return { deviceId: id, token };
+}
+
+async function shopByPhone(env, phone) {
+  return env.DB.prepare('SELECT * FROM shops WHERE phone = ?').bind(phone).first();
+}
+
 async function deviceFrom(request, env) {
   const auth = request.headers.get('authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
@@ -135,9 +218,155 @@ async function handle(request, env) {
     return json({ ok: true, deviceId: id, token });
   }
 
+
+  // --- identity -----------------------------------------------------------
+  // A shop is created here, once, by the phone number and the password he
+  // chooses. There is no shop code to type and nothing derived from a device:
+  // the same two things open the same shop on any phone.
+  if (path === '/v1/signup' && request.method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const phone = normalPhone(body.phone);
+    const problem = phoneProblem(phone) || passwordProblem(body.password);
+    if (problem) return json({ ok: false, error: problem }, 400);
+    if (await tooManyFor(env, 'signup', phone, 5)) {
+      return json({ ok: false, error: 'too_many_attempts' }, 429);
+    }
+    if (await shopByPhone(env, phone)) {
+      // Two shops for one pharmacy is worse than no login: the number is the
+      // shop, so it can only be created once.
+      return json({ ok: false, error: 'phone_taken' }, 409);
+    }
+    const salt = randomHex(16);
+    const iterations = 100000;
+    const id = crypto.randomUUID();
+    await env.DB.prepare(
+      `INSERT INTO shops (id, phone, password_hash, salt, iterations, name, created_at, last_login)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(id, phone, await hashPassword(String(body.password), salt, iterations),
+      salt, iterations, String(body.name || ''), now(), now()).run();
+    const device = await newDevice(env, id, body.deviceId, body.deviceName);
+    return json({ ok: true, shopId: id, phone, ...device });
+  }
+
+  if (path === '/v1/login' && request.method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const phone = normalPhone(body.phone);
+    const problem = phoneProblem(phone);
+    if (problem) return json({ ok: false, error: problem }, 400);
+    if (await tooManyFor(env, 'login', phone, 5)) {
+      return json({ ok: false, error: 'too_many_attempts' }, 429);
+    }
+    const shop = await shopByPhone(env, phone);
+    // The same answer for an unknown number and a wrong password: a stranger
+    // learns nothing about which shops exist here.
+    if (!shop) return json({ ok: false, error: 'bad_login' }, 403);
+    const hash = await hashPassword(String(body.password || ''), shop.salt, shop.iterations);
+    if (hash !== shop.password_hash) {
+      return json({ ok: false, error: 'bad_login' }, 403);
+    }
+    await env.DB.prepare('UPDATE shops SET last_login = ? WHERE id = ?')
+      .bind(now(), shop.id).run();
+    const device = await newDevice(env, shop.id, body.deviceId, body.deviceName);
+    return json({ ok: true, shopId: shop.id, phone: shop.phone, ...device });
+  }
+
+  // A reset that proves the number, without him typing anything clever: the
+  // app asks for a request code, he sends it in the chat he already uses, and
+  // the shop's own Instinct turns it into a code he types once.
+  if (path === '/v1/reset/request' && request.method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const phone = normalPhone(body.phone);
+    const problem = phoneProblem(phone);
+    if (problem) return json({ ok: false, error: problem }, 400);
+    if (await tooManyFor(env, 'reset', phone, 5)) {
+      return json({ ok: false, error: 'too_many_attempts' }, 429);
+    }
+    const shop = await shopByPhone(env, phone);
+    // A number with no shop gets the same shape of answer, and a code that
+    // will never be minted: the reset cannot be used to discover shops.
+    const requestCode = shortCode(8);
+    if (shop) {
+      await env.DB.prepare(
+        `INSERT INTO resets (id, shop_id, code_hash, created_at) VALUES (?, ?, ?, ?)`
+      ).bind(crypto.randomUUID(), shop.id, await sha256('request:' + requestCode), now()).run();
+    }
+    return json({ ok: true, requestCode, minutes: 15 });
+  }
+
+  // The minting side. Only a task agent on his account holds this token; the
+  // code it returns is useless without the request code it was minted for and
+  // dies the moment it is used.
+  if (path === '/v1/admin/reset/mint' && request.method === 'POST') {
+    const admin = (request.headers.get('x-admin-token') || '').trim();
+    if (!env.ADMIN_TOKEN || admin !== env.ADMIN_TOKEN) {
+      return json({ ok: false, error: 'unauthorized' }, 401);
+    }
+    if (await tooManyFor(env, 'mint', admin.slice(0, 8), 30)) {
+      return json({ ok: false, error: 'too_many_attempts' }, 429);
+    }
+    const body = await request.json().catch(() => ({}));
+    const requestCode = String(body.requestCode || '').trim().toUpperCase();
+    const wanted = await sha256('request:' + requestCode);
+    const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const row = await env.DB.prepare(
+      `SELECT * FROM resets WHERE code_hash = ? AND used_at IS NULL AND created_at > ?`
+    ).bind(wanted, since).first();
+    if (!row) return json({ ok: false, error: 'bad_request_code' }, 404);
+    const code = shortCode(8);
+    await env.DB.prepare(
+      `INSERT INTO resets (id, shop_id, code_hash, created_at) VALUES (?, ?, ?, ?)`
+    ).bind(crypto.randomUUID(), row.shop_id, await sha256('reset:' + code), now()).run();
+    await env.DB.prepare('UPDATE resets SET used_at = ? WHERE id = ?')
+      .bind(now(), row.id).run();
+    return json({ ok: true, code, minutes: 15 });
+  }
+
+  if (path === '/v1/reset/complete' && request.method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const phone = normalPhone(body.phone);
+    const code = String(body.code || '').trim().toUpperCase();
+    const problem = phoneProblem(phone) || passwordProblem(body.password);
+    if (problem) return json({ ok: false, error: problem }, 400);
+    if (await tooManyFor(env, 'reset_complete', phone, 5)) {
+      return json({ ok: false, error: 'too_many_attempts' }, 429);
+    }
+    const shop = await shopByPhone(env, phone);
+    if (!shop) return json({ ok: false, error: 'bad_code' }, 403);
+    const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const row = await env.DB.prepare(
+      `SELECT * FROM resets WHERE shop_id = ? AND code_hash = ? AND used_at IS NULL AND created_at > ?`
+    ).bind(shop.id, await sha256('reset:' + code), since).first();
+    if (!row) return json({ ok: false, error: 'bad_code' }, 403);
+    const salt = randomHex(16);
+    const iterations = 100000;
+    await env.DB.prepare(
+      'UPDATE shops SET password_hash = ?, salt = ?, iterations = ? WHERE id = ?'
+    ).bind(await hashPassword(String(body.password), salt, iterations),
+      salt, iterations, shop.id).run();
+    await env.DB.prepare('UPDATE resets SET used_at = ? WHERE id = ?')
+      .bind(now(), row.id).run();
+    // The reset proves the number, so the phones already signed in stay signed
+    // in: a forgotten password is not a lost phone.
+    return json({ ok: true, shopId: shop.id, phone: shop.phone });
+  }
+
   const device = await deviceFrom(request, env);
   if (!device) return json({ ok: false, error: 'unauthorized' }, 401);
   await env.DB.prepare('UPDATE devices SET last_seen = ? WHERE id = ?').bind(now(), device.id).run();
+
+  if (path === '/v1/logout' && request.method === 'POST') {
+    // One phone is cut off, deliberately, and the other stays signed in.
+    await env.DB.prepare('DELETE FROM devices WHERE id = ?').bind(device.id).run();
+    return json({ ok: true, deviceId: device.id });
+  }
+
+  if (path === '/v1/me') {
+    const shop = device.shop_id
+      ? await env.DB.prepare('SELECT id, phone, name FROM shops WHERE id = ?')
+          .bind(device.shop_id).first()
+      : null;
+    return json({ ok: true, deviceId: device.id, shop });
+  }
 
   if (path === '/v1/ops' && request.method === 'POST') {
     const body = await request.json().catch(() => ({}));

@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS shops (
   phone         TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   salt          TEXT NOT NULL,
-  iterations    INTEGER NOT NULL DEFAULT 120000,
+  iterations    INTEGER NOT NULL DEFAULT 100000,
   name          TEXT NOT NULL DEFAULT '',
   created_at    TEXT NOT NULL,
   last_login    TEXT
