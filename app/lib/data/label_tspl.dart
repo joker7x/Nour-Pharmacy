@@ -157,6 +157,10 @@ Uint8List labelPageJob({
   required double pageHeightMm,
   required int cellDots,
   required int leftDots,
+  /// How many cells of the page carry this sticker. One sticker on a two-up
+  /// page fills one cell and leaves the other blank; filling both with the
+  /// same item is what printed two stickers when he asked for one.
+  int cells = 2,
 }) {
   final count = pages < 1 ? 1 : pages;
   final job = BytesBuilder(copy: false)
@@ -168,7 +172,7 @@ Uint8List labelPageJob({
         'SPEED ${template.speed}\r\n'
         'DIRECTION 0\r\n'
         'CLS\r\n'));
-  for (final top in [0, cellDots]) {
+  for (final top in [0, cellDots].take(cells.clamp(1, 2))) {
     job
       ..add(utf8.encode(
           'BITMAP $leftDots,$top,${sticker.rowBytes},${sticker.height},0,'))

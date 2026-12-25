@@ -211,7 +211,12 @@ void _paintText(Canvas canvas, String text, double x, double y, double size,
   final left = element.align == 1
       ? origin.dx + (labelWidth - painter.width) / 2
       : x;
-  painter.paint(canvas, Offset(left, y));
+  // A line the file put close to the bottom edge, and that cannot shrink any
+  // further, is lifted until it sits whole inside the sticker. Printing a name
+  // with its feet cut off is worse than printing it a millimetre higher.
+  final highest = height - painter.height - 1;
+  final bottom = y > highest ? highest : y;
+  painter.paint(canvas, Offset(left, bottom < 0 ? 0 : bottom));
 }
 
 /// The bar: as wide as its own modules make it, centred on the sticker, at the

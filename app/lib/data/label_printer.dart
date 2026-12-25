@@ -98,7 +98,7 @@ class LabelPrinter {
     // His own name, from the label's setting if he set one, otherwise the shop
     // name the receipt prints. If neither is set the sticker carries no name:
     // it never falls back to a sample.
-    final values = labelValuesFor(item, settings);
+    final values = labelValuesFor(item, settings, pharmacy: pharmacy);
     // The whole sticker is drawn here, bars included, and the printer is sent
     // nothing but the picture: the same model as the label software he was
     // shown, where the browser rasterized the sticker and the driver printed
@@ -182,10 +182,14 @@ class LabelPrinter {
     // turns out to be a plain 14 mm pitch with no page, that is the job that
     // fits it.
     final design = chosen.design;
-    final Uint8List job;
+    var job = Uint8List(0);
     final int pages;
     if (design != null && !chosen.blindFeed) {
-      pages = (count + 1) ~/ 2;
+      // Full pages carry two stickers; an odd one leaves the last cell of the
+      // last page empty, the way his own software leaves it. One sticker is
+      // one sticker: it used to fill both cells of the page with the same
+      // item and print two.
+      pages = count ~/ 2;
       job = labelPageJob(
         sticker: sticker,
         template: chosen,
@@ -194,7 +198,21 @@ class LabelPrinter {
         pageHeightMm: design.pageHeightCm * 10,
         cellDots: ((chosen.heightMm + chosen.gapMm) * 8).round(),
         leftDots: (design.leftMarginCm * 80).round(),
+        cells: 2,
       );
+      if (count.isOdd) {
+        final tail = labelPageJob(
+          sticker: sticker,
+          template: chosen,
+          pages: 1,
+          pageWidthMm: design.pageWidthCm * 10,
+          pageHeightMm: design.pageHeightCm * 10,
+          cellDots: ((chosen.heightMm + chosen.gapMm) * 8).round(),
+          leftDots: (design.leftMarginCm * 80).round(),
+          cells: 1,
+        );
+        job = Uint8List.fromList([...job, ...tail]);
+      }
     } else {
       pages = 0;
       job = labelJob(
@@ -362,12 +380,20 @@ const List<String> kSampleLabelNames = [
   'صيدلية الزين الجديدة',
 ];
 
-LabelValues labelValuesFor(Item item, Map<String, String> settings) {
+/// [pharmacy] is the name the screen is showing right now. The preview draws
+/// it, so the paper has to draw it too: a name typed and not yet saved used to
+/// appear in the preview and vanish on the sticker, which is the same label
+/// disagreeing with itself.
+LabelValues labelValuesFor(Item item, Map<String, String> settings,
+    {String? pharmacy}) {
+  final typed = (pharmacy ?? '').trim();
   final stored = (settings['label.pharmacy'] ?? '').trim();
   final labelShop = kSampleLabelNames.contains(stored) ? '' : stored;
   final shopName = (settings['shop_name'] ?? '').trim();
+  final chosen =
+      typed.isNotEmpty ? typed : (labelShop.isNotEmpty ? labelShop : shopName);
   return LabelValues(
-    pharmacy: labelShop.isNotEmpty ? labelShop : shopName,
+    pharmacy: kSampleLabelNames.contains(chosen) ? '' : chosen,
     itemName: LabelPrinter._labelName(item),
     price: '${item.salesPrice.grouped} جم',
     code: item.itemCode,
