@@ -1,0 +1,8 @@
+name = "nour-pharmacy-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nour-pharmacy-db"
+database_id = "3ffc87dc-c1dd-411d-910d-c7f676a29320"

@@ -653,4 +653,26 @@ class MemoryPharmacyStore implements PharmacyStore {
   @override
   Future<List<SyncOutboxEntry>> pendingOutbox() async =>
       List<SyncOutboxEntry>.unmodifiable(_outbox);
+
+  final Map<String, String> _sync = {};
+
+  @override
+  Future<void> clearOutboxEntry(int id) async {
+    _outbox.removeWhere((entry) => entry.id == id);
+  }
+
+  @override
+  Future<void> markOutboxAttempt(int id, String error) async {
+    final index = _outbox.indexWhere((entry) => entry.id == id);
+    if (index < 0) return;
+    _outbox[index] = _outbox[index].withAttempt(error);
+  }
+
+  @override
+  Future<String?> syncValue(String key) async => _sync[key];
+
+  @override
+  Future<void> setSyncValue(String key, String value) async {
+    _sync[key] = value;
+  }
 }

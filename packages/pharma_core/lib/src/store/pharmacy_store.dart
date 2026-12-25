@@ -232,4 +232,17 @@ abstract class PharmacyStore {
 
   Future<void> enqueue(SyncOutboxEntry entry);
   Future<List<SyncOutboxEntry>> pendingOutbox();
+
+  /// Takes a row out of the queue once the server has it. The queue is the
+  /// only thing that knows what still needs to go up, so a row leaves it only
+  /// when the server said yes.
+  Future<void> clearOutboxEntry(int id);
+
+  /// Counts a failed push without losing the row: the next drain tries again.
+  Future<void> markOutboxAttempt(int id, String error);
+
+  /// A small key/value corner for sync state: the catalogue version the phone
+  /// has, the device id, the device token.
+  Future<String?> syncValue(String key);
+  Future<void> setSyncValue(String key, String value);
 }

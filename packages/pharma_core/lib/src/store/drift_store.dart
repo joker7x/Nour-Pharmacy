@@ -1387,6 +1387,38 @@ class DriftPharmacyStore implements PharmacyStore {
           mode: InsertMode.insertOrIgnore,
         );
   }
+  @override
+  Future<void> clearOutboxEntry(int id) async {
+    await (db.delete(db.syncOutbox)..where((t) => t.id.equals(id))).go();
+  }
+
+  @override
+  Future<void> markOutboxAttempt(int id, String error) async {
+    final row = await (db.select(db.syncOutbox)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    await (db.update(db.syncOutbox)..where((t) => t.id.equals(id))).write(
+      SyncOutboxCompanion(
+        attempts: Value(row.attempts + 1),
+        lastError: Value(error.length > 400 ? error.substring(0, 400) : error),
+      ),
+    );
+  }
+
+  @override
+  Future<String?> syncValue(String key) async {
+    final row = await (db.select(db.syncMeta)..where((t) => t.key.equals(key)))
+        .getSingleOrNull();
+    return row?.value;
+  }
+
+  @override
+  Future<void> setSyncValue(String key, String value) async {
+    await db.into(db.syncMeta).insertOnConflictUpdate(
+          SyncMetaCompanion.insert(key: key, value: value),
+        );
+  }
+
 
   @override
   Future<List<SyncOutboxEntry>> pendingOutbox() async {

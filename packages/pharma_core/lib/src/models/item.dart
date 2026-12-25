@@ -173,6 +173,37 @@ class Item {
         'rev': rev,
       };
 
+  /// The same item back, from the JSON the server holds. The catalogue is
+  /// pulled once and versioned, so this is the way an item returns to a phone
+  /// that was wiped.
+  factory Item.fromJson(Map<String, dynamic> json) => Item(
+        id: (json['id'] as num).toInt(),
+        itemCode: json['itemCode'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        commercialName: json['commercialName'] as String?,
+        activeSubstance: json['activeSubstance'] as String?,
+        barcodes:
+            (json['barcodes'] as List?)?.map((b) => b.toString()).toList() ??
+                const [],
+        nameAr: json['nameAr'] as String?,
+        englishName: json['englishName'] as String?,
+        company: json['company'] as String?,
+        matchState: json['matchState'] as String?,
+        hidden: json['hidden'] as bool? ?? false,
+        category: json['category'] as String?,
+        form: json['form'] as String?,
+        shelfLocation: json['shelfLocation'] as String?,
+        parts: (json['parts'] as num?)?.toInt() ?? 1,
+        salesPrice: Money.parse('${json['salesPrice']}'),
+        costPrice: Money.parse('${json['costPrice']}'),
+        stockPacks: (json['stockPacks'] as num?)?.toInt() ?? 0,
+        stockUnits: (json['stockUnits'] as num?)?.toInt() ?? 0,
+        minStockAlert: (json['minStockAlert'] as num?)?.toInt() ?? 10,
+        expiryDate: json['expiryDate'] as String? ?? '',
+        updatedAt: json['updatedAt'] as String? ?? '',
+        rev: (json['rev'] as num?)?.toInt() ?? 1,
+      );
+
   @override
   String toString() => 'Item($id, $name, $salesPrice)';
 }

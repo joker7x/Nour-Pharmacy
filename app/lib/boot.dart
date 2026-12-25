@@ -10,6 +10,8 @@ import 'data/backup.dart';
 import 'data/backup_files.dart';
 import 'data/history_import.dart';
 import 'data/seed.dart' show clearSeedOnce, loadStock;
+import 'data/sync/sync_client.dart';
+import 'data/sync/sync_engine.dart';
 import 'data/providers.dart';
 import 'data/store_factory.dart';
 import 'theme/tokens.dart';
@@ -120,7 +122,7 @@ class _BootState extends State<Boot> {
   /// again - and this time he can see which one it is instead of watching a
   /// bar that does not move.
   Future<void> _maintain(PharmacyStore store) async {
-    const total = 4;
+    const total = 5;
     var done = 0;
     final marks = <String, int>{};
     Future<void> step(String label, Future<void> Function() work) async {
@@ -171,6 +173,21 @@ class _BootState extends State<Boot> {
         });
       });
       await step('بنعمل نسخة احتياطية', () => _backupToday(store));
+      // Last, and only when this phone has enrolled: push whatever the queue
+      // still holds, then take the catalogue from the server. On a phone that
+      // was wiped this is the way its shelf comes back. It never blocks the
+      // counter and it never touches a sale in progress.
+      await step('بنزامن مع السيرفر', () async {
+        final engine = SyncEngine(store, SyncClient());
+        try {
+          if (await engine.token() == null) return;
+          await engine.drain();
+          await engine.pullCatalog();
+        } catch (_) {
+          // No network, or the server is down: the queue keeps its rows and
+          // the next launch tries again.
+        }
+      });
       await store.setAppSetting(
           'diag.launch',
           '{"open":$_opened,"total":${_clock.elapsedMilliseconds},'
