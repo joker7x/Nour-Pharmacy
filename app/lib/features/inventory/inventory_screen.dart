@@ -188,7 +188,13 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     item.stockPacks > 0 &&
                     daysToExpiry(item.expiryDate, now) <= 90)
                 .toList();
-            final attention = [...empty, ...aboutToRunOut, ...ending];
+            // One row per item: something empty and expiring is one thing to
+            // fix, not two.
+            final seen = <int>{};
+            final attention = <Item>[];
+            for (final item in [...empty, ...aboutToRunOut, ...ending]) {
+              if (seen.add(item.id)) attention.add(item);
+            }
 
             return Column(
               children: [
