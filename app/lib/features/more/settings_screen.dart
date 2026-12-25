@@ -294,6 +294,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             value: kIsWeb ? 'ذاكرة' : 'على الموبايل',
           ),
           ListRow(
+            title: 'المزامنة',
+            subtitle: 'اللي على الموبايل واللي على السيرفر، جنب بعض',
+            value: 'اعرض',
+            onTap: () => context.push('/sync'),
+          ),
+          ListRow(
             title: 'نسخة احتياطية من ملف البيانات',
             subtitle: 'بيتنسخ على الموبايل · المزامنة مع السيرفر لسه مش مفعّلة',
             value: _backupValue,

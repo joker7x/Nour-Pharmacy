@@ -20,6 +20,7 @@ import 'features/more/expiry_screen.dart';
 import 'features/more/more_screen.dart';
 import 'features/more/reports_screen.dart';
 import 'features/more/settings_screen.dart';
+import 'features/more/sync_screen.dart';
 import 'features/more/shift_screen.dart';
 import 'features/more/shortages_screen.dart';
 import 'features/more/suppliers_screen.dart';
@@ -56,6 +57,13 @@ GoRouter buildRouter({String initial = '/home'}) => GoRouter(
         back: '/home',
         child: SaleScreen(
             ticket: state.extra is PosTicket ? state.extra as PosTicket : null),
+      ),
+    ),
+    GoRoute(
+      path: '/sync',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const SyncScreen(),
       ),
     ),
     GoRoute(
