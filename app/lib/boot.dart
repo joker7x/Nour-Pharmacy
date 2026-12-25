@@ -122,7 +122,14 @@ class _BootState extends State<Boot> {
     try {
       final token = await store.syncValue(SyncEngine.tokenKey);
       if (token != null && token.isNotEmpty) {
-        restore = await store.itemsInStockCount() == 0 &&
+        // A phone that has pulled before remembers the catalogue version it
+        // holds, so a shop whose shelf happens to be empty is not mistaken for
+        // a phone that was wiped. And this screen never shows on a phone that
+        // already has its shop: no flash of it on every launch.
+        final version = await store.syncValue(SyncEngine.catalogVersionKey);
+        final pulled = version != null && version != '0';
+        restore = !pulled &&
+            await store.itemsInStockCount() == 0 &&
             await store.ticketCount() == 0;
       }
     } catch (_) {

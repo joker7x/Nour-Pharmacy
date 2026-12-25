@@ -47,6 +47,9 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _pull());
   }
 
+  /// Items first, then him. The till only needs the shelf: the moment the
+  /// catalogue is on the phone he can sell, and the history comes down behind
+  /// him. A slow line therefore never holds him at a spinner.
   Future<void> _pull() async {
     setState(() {
       _phase = _Phase.pulling;
@@ -58,28 +61,31 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     try {
       final token = await engine.token();
       if (token == null || token.isEmpty) {
-        // Nothing enrolled on this phone: there is no shop on the server to
-        // pull from, so nothing was lost and nothing is coming.
         if (!mounted) return;
         setState(() => _phase = _Phase.empty);
         return;
       }
       final pulled = await engine.pullCatalog();
+      final items = (await store.allItems()).length;
       if (!mounted) return;
       setState(() {
-        _step = pulled == 0 ? 'مفيش أصناف جديدة' : 'نزل $pulled صنف';
+        _items = items;
+        _step = pulled == 0
+            ? 'مفيش أصناف جديدة'
+            : 'نزل ${groupDigits(pulled)} صنف';
+        _phase = items == 0 ? _Phase.pulling : _Phase.done;
       });
-      final items = (await store.allItems()).length;
       final counts = await store.importTotals();
       if (!mounted) return;
-      final nothing = counts.tickets == 0 &&
-          counts.purchases == 0 &&
-          counts.vendors == 0 &&
-          pulled == 0;
       setState(() {
         _counts = counts;
         _items = items;
-        _phase = nothing ? _Phase.empty : _Phase.done;
+        _phase = (items == 0 &&
+                counts.tickets == 0 &&
+                counts.purchases == 0 &&
+                counts.vendors == 0)
+            ? _Phase.empty
+            : _Phase.done;
       });
     } on SyncException catch (error) {
       if (!mounted) return;
@@ -234,6 +240,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
             ],
           ),
           const Spacer(flex: 4),
+          if (_items > 0) _ghost('افتح باللي عندي', widget.onDone),
         ],
       );
 

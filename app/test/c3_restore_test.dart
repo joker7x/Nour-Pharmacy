@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pharma_core/pharma_core.dart';
 import 'package:pharmacy_app/data/providers.dart';
 import 'package:pharmacy_app/data/sync/sync_client.dart';
+import 'package:pharmacy_app/data/sync/sync_engine.dart';
 import 'package:pharmacy_app/data/sync/sync_providers.dart';
 import 'package:pharmacy_app/features/boot/restore_screen.dart';
 import 'package:pharmacy_app/widgets/common.dart' show todayKey;
@@ -127,6 +128,17 @@ void main() {
     expect(find.text('مفيش داتا على السيرفر للصيدلية دي'), findsOneWidget);
     expect(find.text('ابدأ من الأول'), findsOneWidget);
     expect(find.text('جرّب تنزّل تاني'), findsOneWidget);
+  });
+
+  testWidgets('a shop that pulled before is never sent to this screen',
+      (tester) async {
+    final store = MemoryPharmacyStore();
+    await store.setSyncValue('sync.token', 'tok');
+    await store.setSyncValue(SyncEngine.catalogVersionKey, '7');
+    // Empty shelf, empty archive, but this phone has its shop.
+    expect(await store.itemsInStockCount(), 0);
+    expect(await store.ticketCount(), 0);
+    expect(await store.syncValue(SyncEngine.catalogVersionKey), '7');
   });
 
   testWidgets('a download that fails says so and still lets him open',
