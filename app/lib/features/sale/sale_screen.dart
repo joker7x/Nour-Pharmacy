@@ -484,11 +484,14 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                               ),
                             ),
                           ],
-                          if (!state.discountTotal.isZero) ...[
+                          // Only the line discounts get a second row. The
+                          // invoice discount is already the row above; showing
+                          // the same pounds twice reads as twice the discount.
+                          if (!quote.discount.isZero) ...[
                             const SizedBox(height: 6),
                             _TotalRow(
                               label: 'الخصم',
-                              money: state.discountTotal,
+                              money: quote.discount,
                               color: palette.danger,
                               negative: true,
                             ),

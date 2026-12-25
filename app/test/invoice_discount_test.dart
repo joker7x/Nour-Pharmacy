@@ -158,7 +158,9 @@ void main() {
         'total=${state.grandTotal.plain}');
     expect(state.invoiceDiscount, Money.parse('2.00'));
     expect(state.grandTotal, state.quote.subtotal - Money.parse('2.00'));
-    expect(find.text('الخصم'), findsOneWidget);
+    expect(find.text('خصم على الفاتورة'), findsWidgets);
+    expect(find.text('الخصم'), findsNothing,
+        reason: 'the invoice discount is not printed twice');
     expect(find.text(state.grandTotal.grouped), findsWidgets);
   });
 }
