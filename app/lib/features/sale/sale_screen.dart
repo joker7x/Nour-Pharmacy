@@ -521,7 +521,21 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     const SizedBox(height: 10),
                     FilledButton(
                       onPressed:
-                          state.saving ? null : () => showCashSheet(context),
+                          state.saving
+                              ? null
+                              : () async {
+                                  final ticket = await showCashSheet(context);
+                                  if (ticket == null || !context.mounted) {
+                                    return;
+                                  }
+                                  // The sheet is closed before the receipt is
+                                  // asked for, so no barrier is left over the
+                                  // screen that eats the next tap.
+                                  await Future<void>.delayed(
+                                      const Duration(milliseconds: 260));
+                                  if (!context.mounted) return;
+                                  context.go('/receipt', extra: ticket);
+                                },
                       child: state.saving
                           ? const SizedBox(
                               width: 20,

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/arabic_counts.dart';
@@ -11,8 +10,11 @@ import 'sale_controller.dart';
 /// الدفع as a sheet over the invoice, the way he approved it: the sale stays
 /// on screen behind it, the amount is the biggest thing in the sheet, and the
 /// sale is saved once, here, with the cash that was actually taken.
-Future<void> showCashSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+/// Returns the ticket once the sale is saved, so the screen that opened the
+/// sheet does the walking. A sheet that navigates while it is closing leaves
+/// its barrier behind, and a barrier eats the next tap.
+Future<PosTicket?> showCashSheet(BuildContext context) {
+  return showModalBottomSheet<PosTicket>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -68,8 +70,7 @@ class _CashSheetState extends ConsumerState<_CashSheet> {
           paid: received,
         );
     if (ticket == null || !mounted) return;
-    Navigator.of(context).pop();
-    context.go('/receipt', extra: ticket);
+    Navigator.of(context).pop(ticket);
   }
 
   @override

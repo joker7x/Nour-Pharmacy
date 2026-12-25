@@ -118,8 +118,10 @@ void main() {
 
     await tester.tap(find.textContaining('بالضبط').first);
     await settle(tester);
-    await tester.tap(find.textContaining('تأكيد الدفع').first);
-    await settle(tester);
+    await tester.tap(find.textContaining('تم البيع ·').first);
+    // The sheet closes, then the receipt opens: settle the frames rather than
+    // counting them by hand.
+    await tester.pumpAndSettle();
     print('SEARCH after pay route=${router.routerDelegate.currentConfiguration.matches.map((m) => m.matchedLocation).join(' > ')}');
 
     // Back to a new sale, the way the receipt offers it.

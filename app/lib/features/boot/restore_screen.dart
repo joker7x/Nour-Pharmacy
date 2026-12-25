@@ -5,7 +5,6 @@ import 'package:pharma_core/pharma_core.dart';
 import '../../data/arabic_counts.dart';
 import '../../data/providers.dart';
 import '../../data/sync/sync_client.dart';
-import '../../data/sync/sync_engine.dart';
 import '../../data/sync/sync_providers.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';

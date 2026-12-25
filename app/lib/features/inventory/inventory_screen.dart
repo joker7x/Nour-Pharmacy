@@ -488,10 +488,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                           // company, another box. The company
                                           // sits under the name so he can tell
                                           // them apart without opening either.
-                                          if ((item.company ?? '')
-                                              .trim()
-                                              .isNotEmpty)
-                                            Text(item.company!.trim(),
+                                          if (_underName(item).isNotEmpty)
+                                            Text(_underName(item),
                                                 maxLines: 1,
                                                 overflow:
                                                     TextOverflow.ellipsis,
@@ -589,6 +587,20 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   /// One filter chip: the name, and the number of rows under it when it has
   /// one. It shrinks its own label before it lets the row wrap.
+  /// The two things that tell two same-name boxes apart: the company and the
+  /// barcode. One muted line under the name, so the row stays one row.
+  String _underName(Item item) {
+    final parts = <String>[];
+    final company = (item.company ?? '').trim();
+    if (company.isNotEmpty) parts.add(company);
+    if (item.barcodes.isNotEmpty) {
+      parts.add(item.barcodes.length == 1
+          ? item.barcodes.first
+          : '${item.barcodes.first} +${item.barcodes.length - 1}');
+    }
+    return parts.join(' · ');
+  }
+
   Widget _th(String label) => Text(label,
       textAlign: TextAlign.center,
       style: TextStyle(
