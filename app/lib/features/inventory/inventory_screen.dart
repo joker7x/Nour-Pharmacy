@@ -54,6 +54,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// can never describe a different moment than the rows under it.
   late Future<({List<Item> items, Set<int> moved})> _shelf;
   int _tab = 0;
+
+  /// Which of the three state cards is narrowing the shelf, if any.
+  int? _card;
   String _query = '';
   String? _section;
   String? _state;
@@ -105,6 +108,20 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             .toList();
       }
     }
+    if (_card == 0) {
+      rows = rows
+          .where((item) => isShortage(item, moved) && item.stockPacks <= 0)
+          .toList();
+    } else if (_card == 1) {
+      rows = rows
+          .where((item) => isShortage(item, moved) && item.stockPacks > 0)
+          .toList();
+    } else if (_card == 2) {
+      rows = rows
+          .where((item) =>
+              item.stockPacks > 0 && daysToExpiry(item.expiryDate, now) <= 90)
+          .toList();
+    }
     if (_section != null) {
       rows = rows.where((item) => item.category == _section).toList();
     }
@@ -135,12 +152,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             final all = snapshot.data?.items ?? const <Item>[];
             final moved = snapshot.data?.moved ?? const <int>{};
             final now = DateTime.now();
-            final low = all.where((item) => isShortage(item, moved)).length;
-            final expiring = all
-                .where((item) =>
-                    item.stockPacks > 0 &&
-                    daysToExpiry(item.expiryDate, now) <= 90)
-                .length;
             final rows = _view(all, moved);
             // The figures follow the rows on screen, so they always tie to
             // what he is looking at.
@@ -157,91 +168,131 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               }
               sections.add(name);
             }
+            // E1: the state of the shelf first, then the shelf. The three
+            // cards are the three things that need him, and they are filters:
+            // the number on a card is the number of rows behind it.
+            final empty = <Item>[];
+            final aboutToRunOut = <Item>[];
+            for (final item in all.where((item) => !item.hidden)) {
+              if (isShortage(item, moved)) {
+                if (item.stockPacks <= 0) {
+                  empty.add(item);
+                } else {
+                  aboutToRunOut.add(item);
+                }
+              }
+            }
+            final ending = all
+                .where((item) =>
+                    !item.hidden &&
+                    item.stockPacks > 0 &&
+                    daysToExpiry(item.expiryDate, now) <= 90)
+                .toList();
+            final attention = [...empty, ...aboutToRunOut, ...ending];
+
             return Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
                   child: Row(
                     children: [
-                      Icon(Icons.filter_list, size: 22, color: palette.ink),
-                      const SizedBox(width: 6),
                       InkWell(
-                        onTap: _openNew,
-                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => Navigator.of(context).maybePop(),
+                        borderRadius: BorderRadius.circular(22),
                         child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child:
-                              Icon(Icons.add, size: 24, color: palette.accent),
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(Icons.arrow_back_ios_new,
+                              size: 16, color: palette.ink),
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 4),
                       Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${kItems.of(rows.length)} · بيع ${value.grouped}',
+                          Text('المخزون',
                               style: TextStyle(
-                                  fontSize: 11.5, color: palette.muted)),
-                          Text('تكلفة ${cost.grouped}',
-                              style: TextStyle(
-                                  fontSize: 11.5, color: palette.muted)),
-                          Text('مخزون الصيدلية',
-                              style: TextStyle(
-                                  fontSize: 20,
+                                  fontSize: 19,
                                   fontWeight: FontWeight.w700,
-                                  color: palette.ink,
-                                  letterSpacing: -0.6)),
+                                  color: palette.ink)),
+                          Text(
+                              '${kItems.of(all.where((i) => !i.hidden).length)}'
+                              ' · ${groupDigits(attention.length)} محتاج انتباه',
+                              style: TextStyle(
+                                  fontSize: 11, color: palette.muted)),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-                Container(
-                  decoration: BoxDecoration(
-                    border: Border.symmetric(
-                        horizontal: BorderSide(color: palette.line)),
-                  ),
-                  child: Row(
-                    children: [
-                      _tabButton('الأصناف', 0),
-                      _tabButton('نواقص ${groupDigits(low)}', 1),
-                      // The number alone reads as «108 about to expire», and
-                      // a third of them are already past their date. The tab
-                      // says the window it counts.
-                      _tabButton('صلاحية ${groupDigits(expiring)}', 2,
-                          note: 'خلال 90 يوم'),
+                      const Spacer(),
+                      InkWell(
+                        onTap: _openNew,
+                        borderRadius: BorderRadius.circular(20),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child:
+                              Icon(Icons.add, size: 22, color: palette.accent),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: _openStateFilter,
+                        borderRadius: BorderRadius.circular(20),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(Icons.more_vert,
+                              size: 18, color: palette.muted),
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                   child: TextField(
                     onChanged: (v) => setState(() => _query = v),
-                    style: TextStyle(fontSize: 14, color: palette.ink),
+                    style: TextStyle(fontSize: 13.5, color: palette.ink),
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'ابحث بالاسم أو الباركود',
+                      hintText: 'ابحث بالاسم أو الباركود أو الكود',
                       hintStyle: TextStyle(fontSize: 13, color: palette.muted),
                       prefixIcon:
-                          Icon(Icons.search, size: 20, color: palette.muted),
+                          Icon(Icons.search, size: 18, color: palette.muted),
                       filled: true,
                       fillColor: palette.surface,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 13),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(Radii.field),
-                        borderSide: BorderSide(color: palette.line),
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                            color: palette.line.withValues(alpha: 0.7)),
                       ),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(Radii.field),
-                        borderSide: BorderSide(color: palette.line),
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                            color: palette.line.withValues(alpha: 0.7)),
                       ),
                     ),
                   ),
                 ),
-                // The sections of the shop's own list, on one line whatever
-                // the counts say: each chip shrinks its own label rather than
-                // pushing the row onto a second line.
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      _stateCard('ناقص', empty.length, palette.danger,
+                          palette.hot, _card == 0,
+                          onTap: () => setState(
+                              () => _card = _card == 0 ? null : 0)),
+                      const SizedBox(width: 8),
+                      _stateCard('قرب يخلص', aboutToRunOut.length,
+                          palette.warn, palette.warm, _card == 1,
+                          onTap: () => setState(
+                              () => _card = _card == 1 ? null : 1)),
+                      const SizedBox(width: 8),
+                      _stateCard('قرب ينتهي', ending.length, palette.onWarm,
+                          palette.warm, _card == 2,
+                          onTap: () => setState(
+                              () => _card = _card == 2 ? null : 2)),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -302,7 +353,66 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     ],
                   ),
                 ),
-                Divider(height: 1, color: palette.line),
+                if (_query.trim().isEmpty &&
+                    _card == null &&
+                    attention.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Text('محتاج انتباه',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: palette.muted)),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      children: [
+                        for (final item in attention.take(3))
+                          _attentionCard(item, moved),
+                      ],
+                    ),
+                  ),
+                ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                  child: Row(
+                    children: [
+                      Text('كل الأصناف',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: palette.muted)),
+                      const Spacer(),
+                      Text('بيع ${value.grouped} · تكلفة ${cost.grouped}',
+                          style: TextStyle(
+                              fontSize: 10.5, color: palette.muted)),
+                    ],
+                  ),
+                ),
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: palette.tonal,
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(12)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(flex: 5, child: _th('الصنف')),
+                      Expanded(flex: 2, child: _th('العلبة')),
+                      Expanded(flex: 2, child: _th('الرصيد')),
+                      Expanded(flex: 2, child: _th('الرف')),
+                    ],
+                  ),
+                ),
                 Expanded(
                   child: rows.isEmpty
                       ? Center(
@@ -330,9 +440,13 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           itemBuilder: (context, i) {
                             final item = rows[i];
                             final balance = balanceText(item);
+                            final shelf = (item.shelfLocation ?? '').trim();
+                            final out =
+                                balance.negative || item.stockPacks <= 0;
                             return InkWell(
                               onTap: () async {
-                                final saved = await context.push<Item>('/item',
+                                final saved = await context.push<Item>(
+                                    '/item',
                                     extra: item);
                                 if (saved == null) return;
                                 setState(() {
@@ -341,27 +455,28 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                               },
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 20, vertical: 10),
+                                    horizontal: 24, vertical: 11),
                                 child: Row(
                                   children: [
                                     Expanded(
+                                      flex: 5,
                                       child: Column(
                                         crossAxisAlignment:
-                                            CrossAxisAlignment.end,
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Row(
                                             children: [
                                               Flexible(
                                                 child: Text(item.name,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                        fontSize: 13.5,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        color: palette.ink)),
-                                              ),
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight:
+                                                        FontWeight.w500,
+                                                    color: palette.ink)),
+                                          ),
                                               if (item.matchState != null) ...[
                                                 const SizedBox(width: 6),
                                                 _stateChip(item.matchState!),
@@ -371,70 +486,49 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                           // Two medicines can carry one name
                                           // and two prices: same drug, another
                                           // company, another box. The company
-                                          // and the box size sit under the name
-                                          // so he can tell them apart without
-                                          // opening either.
-                                          if (_maker(item) != null) ...[
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              _maker(item)!,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                  fontSize: 10.5,
-                                                  color: palette.muted),
-                                            ),
-                                          ],
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            // The digits alone: the chip
-                                            // above already says باركود, and
-                                            // the word twice read as a second
-                                            // barcode on the row.
-                                            item.barcodes.isEmpty
-                                                ? 'مفيش باركود'
-                                                : item.barcodes.length == 1
-                                                    ? item.barcodes.first
-                                                    : '${item.barcodes.first} +${item.barcodes.length - 1}',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                                fontSize: 10.5,
-                                                color: item.barcodes.isEmpty
-                                                    ? palette.muted
-                                                    : palette.ink),
-                                          ),
-                                          Text(
-                                            item.minStockAlert > 0
-                                                ? 'الحد ${item.minStockAlert} · ${item.salesPrice.grouped} جمهور'
-                                                : '${item.salesPrice.grouped} جمهور',
-                                            style: TextStyle(
-                                                fontSize: 10.5,
-                                                color: palette.muted),
-                                          ),
+                                          // sits under the name so he can tell
+                                          // them apart without opening either.
+                                          if ((item.company ?? '')
+                                              .trim()
+                                              .isNotEmpty)
+                                            Text(item.company!.trim(),
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                    fontSize: 10.5,
+                                                    color: palette.muted)),
                                         ],
                                       ),
                                     ),
-                                    const SizedBox(width: 14),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(balance.main,
-                                            style: TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w700,
-                                                color: balance.negative
-                                                    ? palette.danger
-                                                    : palette.ink)),
-                                        if (balance.tail != null)
-                                          Text(balance.tail!,
-                                              style: TextStyle(
-                                                  fontSize: 10,
-                                                  color: palette.muted)),
-                                        const SizedBox(height: 2),
-                                        _badge(item, palette, moved),
-                                      ],
+                                    Expanded(
+                                      flex: 2,
+                                      child: Text(item.salesPrice.grouped,
+                                          textAlign: TextAlign.center,
+                                          textDirection: TextDirection.ltr,
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              color: palette.muted)),
+                                    ),
+                                    Expanded(
+                                      flex: 2,
+                                      child: Text(balance.main,
+                                          textAlign: TextAlign.center,
+                                          textDirection: TextDirection.ltr,
+                                          style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: out
+                                                  ? palette.danger
+                                                  : palette.ink)),
+                                    ),
+                                    Expanded(
+                                      flex: 2,
+                                      child: Text(shelf.isEmpty ? '—' : shelf,
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: palette.muted)),
                                     ),
                                   ],
                                 ),
@@ -495,6 +589,136 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   /// One filter chip: the name, and the number of rows under it when it has
   /// one. It shrinks its own label before it lets the row wrap.
+  Widget _th(String label) => Text(label,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+          fontSize: 10.5, fontWeight: FontWeight.w600, color: kPalette.muted));
+
+  /// A row that needs him: the state is on the edge of the card, the shelf and
+  /// the price under the name, and the one thing he can do about it is the +.
+  Widget _attentionCard(Item item, Set<int> moved) {
+    final palette = kPalette;
+    final now = DateTime.now();
+    final isOut = isShortage(item, moved) && item.stockPacks <= 0;
+    final ending = daysToExpiry(item.expiryDate, now) <= 90;
+    final edge = isOut ? palette.danger : palette.warn;
+    final bg = isOut ? palette.hot : palette.warm;
+    final state = isOut
+        ? 'الرصيد خلص'
+        : ending
+            ? 'قرب ينتهي'
+            : 'الرصيد ${balanceText(item).main}';
+    final shelf = (item.shelfLocation ?? '').trim();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(color: palette.line.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 5,
+            height: 64,
+            decoration: BoxDecoration(
+              color: edge,
+              borderRadius: const BorderRadius.horizontal(
+                  right: Radius.circular(Radii.card)),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: palette.ink)),
+                  const SizedBox(height: 2),
+                  Text(
+                      'علبة ${item.salesPrice.grouped}'
+                      '${shelf.isEmpty ? '' : ' · الرف $shelf'}',
+                      style:
+                          TextStyle(fontSize: 11.5, color: palette.muted)),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(Radii.pill),
+                    ),
+                    child: Text(state,
+                        style: TextStyle(fontSize: 10.5, color: edge)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: () async {
+              final saved = await context.push<Item>('/item', extra: item);
+              if (saved == null) return;
+              setState(() {
+                _shelf = _load();
+              });
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: 34,
+              height: 34,
+              margin: const EdgeInsets.only(left: 8),
+              decoration: BoxDecoration(
+                color: palette.tint,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(Icons.add, size: 18, color: palette.accent),
+            ),
+          ),
+          const SizedBox(width: 12),
+        ],
+      ),
+    );
+  }
+
+  /// A card that says how many items are in a state and filters to them.
+  Widget _stateCard(String label, int value, Color fg, Color bg, bool on,
+      {required VoidCallback onTap}) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Radii.card),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(Radii.card),
+            border: on ? Border.all(color: fg, width: 1.4) : null,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(groupDigits(value),
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: fg)),
+              Text(label, style: TextStyle(fontSize: 11, color: fg)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _filterChip({
     required String label,
     required int? count,
@@ -544,13 +768,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// How the row was tied to the shop's own list, in the list's own words.
   /// «الشركة · العلبة ١٠ شرائط»: what tells two items with one name apart.
   /// Null when the row knows neither, so nothing empty is printed.
-  String? _maker(Item item) {
-    final parts = <String>[];
-    final company = item.company?.trim();
-    if (company != null && company.isNotEmpty) parts.add(company);
-    if (item.parts > 1) parts.add(partsInBox(item.parts, form: item.form));
-    return parts.isEmpty ? null : parts.join(' · ');
-  }
 
   Widget _stateChip(String state) {
     final palette = kPalette;
@@ -580,77 +797,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// The row's state. ناقص means the item is in نواقص, and nothing else does:
   /// an item he has never touched is not a shortage however near its limit, so
   /// the badge never contradicts the count on the tab above it.
-  Widget _badge(Item item, Palette palette, Set<int> moved) {
-    late final String label;
-    late final Color bg;
-    late final Color fg;
-    if (item.stripsOnHand < 0) {
-      label = 'سالب';
-      bg = palette.hot;
-      fg = palette.danger;
-    } else if (item.stripsOnHand == 0) {
-      label = 'خلص';
-      bg = palette.hot;
-      fg = palette.danger;
-    } else if (isShortage(item, moved)) {
-      label = 'ناقص';
-      bg = palette.hot;
-      fg = palette.danger;
-    } else {
-      label = 'متوفر';
-      bg = palette.tint;
-      fg = palette.muted;
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(Radii.pill),
-      ),
-      child: Text(label,
-          style:
-              TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: fg)),
-    );
-  }
 
-  Widget _tabButton(String label, int index, {String? note}) {
-    final palette = kPalette;
-    final on = _tab == index;
-    return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _tab = index),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                  color: on ? palette.accent : Colors.transparent, width: 2),
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: on ? FontWeight.w700 : FontWeight.w600,
-                  color: on ? palette.ink : palette.muted,
-                ),
-              ),
-              if (note != null)
-                Text(
-                  note,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 9.5, color: palette.muted),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// The list of match states, each with the number of rows under it. The empty

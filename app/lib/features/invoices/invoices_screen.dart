@@ -70,6 +70,10 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     );
     if (!mounted) return;
     final shown = rows.where((t) => t.status != 'voided').toList();
+    final saved =
+        int.tryParse(await ref.read(storeProvider).syncValue(kWhereKey) ?? '') ??
+            _where;
+    _where = saved;
     final landed = shown.isEmpty ? 0 : _where.clamp(0, shown.length - 1);
     setState(() {
       _summary = summary;
@@ -120,7 +124,9 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
   }
 
   /// Where he stopped in the reel. It survives leaving the archive and coming
-  /// back, so a ticket he was reading is the ticket he lands on.
+  /// back, and it survives the app closing: it is written to the shop's own
+  /// settings, so a ticket he was reading is the ticket he lands on.
+  static const String kWhereKey = 'invoices.reelIndex';
   static int _where = 0;
 
   int _index = 0;
@@ -166,6 +172,9 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                               itemCount: tickets.length,
                               onPageChanged: (i) {
                                 _where = i;
+                                ref
+                                    .read(storeProvider)
+                                    .setSyncValue(kWhereKey, '$i');
                                 if (mounted) setState(() => _index = i);
                                 if (i >= tickets.length - 5) _loadMore();
                               },
