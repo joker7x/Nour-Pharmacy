@@ -21,6 +21,7 @@ import 'features/more/more_screen.dart';
 import 'features/more/reports_screen.dart';
 import 'features/more/settings_screen.dart';
 import 'features/more/sync_screen.dart';
+import 'features/boot/login_screen.dart';
 import 'features/more/shift_screen.dart';
 import 'features/more/shortages_screen.dart';
 import 'features/more/suppliers_screen.dart';
@@ -57,6 +58,14 @@ GoRouter buildRouter({String initial = '/home'}) => GoRouter(
         back: '/home',
         child: SaleScreen(
             ticket: state.extra is PosTicket ? state.extra as PosTicket : null),
+      ),
+    ),
+    GoRoute(
+      path: '/account',
+      builder: (_, __) => const LoginScreen(
+        embedded: true,
+        reason: 'اربط الصيدلية بالسيرفر: نفس الرقم وكلمة السر تفتح نفس الصيدلية على أي موبايل، '
+            'وداتا الموبايل ده تفضل زي ما هي.',
       ),
     ),
     GoRoute(

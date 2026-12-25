@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/sync/sync_client.dart';
+import '../../data/providers.dart';
 import '../../data/sync/sync_providers.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
@@ -14,20 +15,30 @@ import '../../theme/tokens.dart';
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({
     super.key,
-    required this.onDone,
-    this.hasLocalData = false,
+    this.onDone,
+    this.hasLocalData,
     this.reason,
+    this.embedded = false,
   });
 
   /// Why he is being asked, in his words, when the token was cut off rather
   /// than this being a first open.
   final String? reason;
 
-  final VoidCallback onDone;
+  /// What to do when the two fields land. Null when the screen was opened
+  /// from settings rather than standing in front of the counter: it goes back
+  /// to where it came from instead.
+  final VoidCallback? onDone;
 
   /// A phone that has been selling already. Its data becomes the shop's, so
-  /// the screen says so instead of asking him to choose.
-  final bool hasLocalData;
+  /// the screen says so instead of asking him to choose. Left null, the
+  /// screen reads the phone itself.
+  final bool? hasLocalData;
+
+  /// Opened as a page from settings: no app of its own, and a way back. The
+  /// screen is the same one the first run shows, so there is one door, not
+  /// two that can drift apart.
+  final bool embedded;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -38,6 +49,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final TextEditingController _password = TextEditingController();
   bool _busy = false;
   String? _error;
+  bool _hasLocal = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasLocal = widget.hasLocalData ?? false;
+    if (widget.hasLocalData == null) _readPhone();
+  }
+
+  /// A phone that has been selling says so on this screen, because its data
+  /// is what the shop gets. Read here so a page opened from settings knows
+  /// the same fact the first run does.
+  Future<void> _readPhone() async {
+    try {
+      final store = ref.read(storeProvider);
+      final shelf = (await store.allItems()).length;
+      final tickets = await store.ticketCount();
+      if (!mounted) return;
+      setState(() => _hasLocal = shelf > 0 || tickets > 0);
+    } catch (_) {
+      // Unreadable phone: it still gets the plain screen.
+    }
+  }
+
+  void _finish() {
+    final done = widget.onDone;
+    if (done != null) {
+      done();
+      return;
+    }
+    if (!mounted) return;
+    final nav = Navigator.of(context);
+    if (nav.canPop()) nav.pop();
+  }
 
   @override
   void dispose() {
@@ -65,7 +110,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
     try {
       await work();
-      if (mounted) widget.onDone();
+      if (mounted) _finish();
     } catch (error) {
       if (mounted) setState(() => _error = _message(error));
     } finally {
@@ -110,15 +155,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: buildTheme(palette),
-      home: Directionality(
+    final page = Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
           backgroundColor: palette.app,
           body: SafeArea(
-            child: Padding(
+            child: Column(
+              children: [
+                if (widget.embedded)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+                    child: Row(
+                      children: [
+                        InkWell(
+                          onTap: _finish,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Icon(Icons.arrow_forward_ios,
+                                size: 18, color: palette.ink),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                Expanded(
+                  child: Padding(
               padding: const EdgeInsets.fromLTRB(22, 8, 22, 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -160,7 +222,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 12),
                   ],
                   Text(
-                      widget.hasLocalData
+                      _hasLocal
                           ? 'ادخل برقم الموبايل وكلمة السر، وداتا الصيدلية اللي على الموبايل ده تبقى بتاعتك.'
                           : 'رقم الموبايل وكلمة السر بس. مفيش كود صيدلية.',
                       textAlign: TextAlign.center,
@@ -228,7 +290,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 BorderRadius.circular(Radii.button)),
                       ),
                       child: Text(
-                          widget.hasLocalData
+                          _hasLocal
                               ? 'أنشئ صيدليتي بالداتا اللي على الموبايل'
                               : 'أنشئ صيدلية جديدة',
                           style: TextStyle(
@@ -245,9 +307,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ],
               ),
             ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ),
+        ));
+    if (widget.embedded) return page;
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(palette),
+      home: page,
     );
   }
 }

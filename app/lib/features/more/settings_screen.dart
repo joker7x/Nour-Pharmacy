@@ -9,6 +9,7 @@ import '../../data/backup.dart';
 import '../../data/backup_files.dart';
 import '../../data/label_template.dart';
 import '../../data/providers.dart';
+import '../../data/sync/sync_providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
 
@@ -48,6 +49,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// «اتعملت؟», a question mark where the answer belongs.
   DateTime? _lastBackup;
 
+  /// The number this phone's shop is linked with, or null while it is not.
+  String? _linkedPhone;
+
   @override
   void initState() {
     super.initState();
@@ -68,10 +72,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _paperWidth = int.tryParse(values['paper.width'] ?? '') ?? 80;
       _loaded = true;
     });
+    await _loadLink();
     final stored = DateTime.tryParse(values['backup.last'] ?? '');
     final newest = stored ?? await BackupFiles.latest();
     if (!mounted) return;
     setState(() => _lastBackup = newest);
+  }
+
+  Future<void> _loadLink() async {
+    try {
+      final phone = await ref.read(syncEngineProvider).shopPhone();
+      if (!mounted) return;
+      setState(() => _linkedPhone = phone.isEmpty ? null : phone);
+    } catch (_) {
+      if (mounted) setState(() => _linkedPhone = null);
+    }
   }
 
   /// «آخر نسخة 24/12/2026» when there is one, «لسه مفيش نسخة» when there is
@@ -294,10 +309,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             value: kIsWeb ? 'ذاكرة' : 'على الموبايل',
           ),
           ListRow(
-            title: 'المزامنة',
-            subtitle: 'اللي على الموبايل واللي على السيرفر، جنب بعض',
-            value: 'اعرض',
-            onTap: () => context.push('/sync'),
+            title: _linkedPhone == null ? 'اربط الصيدلية بالسيرفر' : 'المزامنة',
+            subtitle: _linkedPhone == null
+                ? 'الموبايل لسه مش مربوط — نفس الرقم وكلمة السر تفتح نفس الصيدلية '
+                    'على أي موبايل تاني، وداتا الموبايل ده تفضل زي ما هي'
+                : 'اللي على الموبايل واللي على السيرفر، جنب بعض',
+            value: _linkedPhone == null ? 'اربط' : 'اعرض',
+            onTap: () async {
+              if (_linkedPhone == null) {
+                await context.push('/account');
+                await _loadLink();
+                return;
+              }
+              context.push('/sync');
+            },
           ),
           ListRow(
             title: 'نسخة احتياطية من ملف البيانات',
