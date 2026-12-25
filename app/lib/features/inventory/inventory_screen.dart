@@ -439,7 +439,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           ),
                         )
                       : ListView.separated(
-                          padding: EdgeInsets.zero,
+                          // The last item has to be able to scroll clear of
+                          // the bar, or the list looks broken at the bottom.
+                          padding: const EdgeInsets.only(bottom: 84),
                           itemCount: rows.length,
                           separatorBuilder: (_, __) =>
                               Divider(height: 1, color: palette.line),
