@@ -58,7 +58,12 @@ class SaleLine {
     return SaleLine(
       id: id,
       itemId: item.id,
-      name: item.name,
+      // The name the customer reads: the Arabic one when the catalogue has it.
+      // His catalogue is English in `name` and Arabic in `nameAr`, so a
+      // receipt printed `OPLEX 125ML SYP` on a slip he hands over.
+      name: (item.nameAr ?? '').trim().isNotEmpty
+          ? item.nameAr!.trim()
+          : item.name,
       itemCode: item.itemCode,
       parts: item.parts,
       packs: boxes,

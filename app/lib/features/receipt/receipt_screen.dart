@@ -47,13 +47,83 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   /// stood; the ticket says which line did it.
   Set<int> _oversold = const {};
 
-  PosTicket get ticket => widget.ticket;
+  /// The ticket as it is shown and printed. The lines keep the name that was
+  /// saved with the sale; an older sale saved the catalogue's English name, so
+  /// the Arabic one is put back here, on the copy the customer reads.
+  late PosTicket _shown = widget.ticket;
+
+  PosTicket get ticket => _shown;
+
+  static final RegExp _arabic = RegExp(r'[\u0600-\u06FF]');
+
+  Future<void> _arabicNames() async {
+    final store = ref.read(storeProvider);
+    final lines = <SaleLine>[];
+    var changed = false;
+    for (final line in widget.ticket.lines) {
+      if (_arabic.hasMatch(line.name)) {
+        lines.add(line);
+        continue;
+      }
+      final item = await store.itemById(line.itemId);
+      final arabic = (item?.nameAr ?? '').trim();
+      if (arabic.isEmpty) {
+        lines.add(line);
+        continue;
+      }
+      changed = true;
+      lines.add(SaleLine(
+        id: line.id,
+        itemId: line.itemId,
+        name: arabic,
+        itemCode: line.itemCode,
+        parts: line.parts,
+        packs: line.packs,
+        units: line.units,
+        salesPrice: line.salesPrice,
+        unitPrice: line.unitPrice,
+        discountBasisPoints: line.discountBasisPoints,
+        subtotal: line.subtotal,
+        discount: line.discount,
+        lineTotal: line.lineTotal,
+        expiryDate: line.expiryDate,
+        costPrice: line.costPrice,
+      ));
+    }
+    if (!changed || !mounted) return;
+    final t = widget.ticket;
+    setState(() => _shown = PosTicket(
+          id: t.id,
+          ticketNumber: t.ticketNumber,
+          type: t.type,
+          date: t.date,
+          time: t.time,
+          createdAt: t.createdAt,
+          shiftId: t.shiftId,
+          cashierName: t.cashierName,
+          lines: lines,
+          subtotal: t.subtotal,
+          discount: t.discount,
+          grandTotal: t.grandTotal,
+          paidAmount: t.paidAmount,
+          changeAmount: t.changeAmount,
+          paymentMethod: t.paymentMethod,
+          status: t.status,
+          customerName: t.customerName,
+          customerPhone: t.customerPhone,
+          deliveryAddress: t.deliveryAddress,
+          deliveryFee: t.deliveryFee,
+          originalTicketId: t.originalTicketId,
+          rev: t.rev,
+        ));
+  }
 
   @override
   void initState() {
     super.initState();
     _loadShop();
     _loadOversold();
+    _arabicNames();
   }
 
   /// Finds the oversell notes written for this very ticket, by its number.
