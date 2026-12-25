@@ -6,6 +6,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/scan_lookup.dart';
 
+import '../../data/invoice_codes.dart';
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
 import '../../data/expiry_text.dart';
@@ -91,6 +92,44 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
   }
 
   Future<void> _save() async {
+    // The same supplier invoice number twice is his call, not the app's: it is
+    // asked once, with the number, and it goes through if he says yes.
+    final code = ref.read(purchaseControllerProvider).invoiceCode.trim();
+    if (code.isNotEmpty && code != '-') {
+      final already = await invoiceWithCode(
+        ref.read(storeProvider),
+        code,
+        exceptId: ref.read(purchaseControllerProvider.notifier).editingId,
+      );
+      if (already != null && mounted) {
+        final go = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: kPalette.surface,
+            title: Text('الرقم $code مستعمل قبل كده',
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: kPalette.ink)),
+            content: Text('فاتورة تانية من ${already.vendorName} بنفس الرقم. تكمل؟',
+                style: TextStyle(fontSize: 13, color: kPalette.muted)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text('رجوع',
+                    style: TextStyle(fontSize: 14, color: kPalette.ink)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text('كمّل',
+                    style: TextStyle(fontSize: 14, color: kPalette.accent)),
+              ),
+            ],
+          ),
+        );
+        if (go != true || !mounted) return;
+      }
+    }
     final invoice = await ref.read(purchaseControllerProvider.notifier).save();
     if (!mounted) return;
     if (invoice == null) {

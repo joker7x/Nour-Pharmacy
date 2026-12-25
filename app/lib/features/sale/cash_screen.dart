@@ -77,7 +77,7 @@ class _CashScreenState extends ConsumerState<CashScreen> {
     final palette = kPalette;
     final state = ref.watch(saleControllerProvider);
     final quote = state.quote;
-    final total = quote.grandTotal;
+    final total = state.grandTotal;
     final received = _received;
     final change = received - total;
     final short = received < total;
@@ -103,8 +103,8 @@ class _CashScreenState extends ConsumerState<CashScreen> {
         children: [
           _totalRow('الإجمالي · ${kItems.of(quote.itemCount)}',
               quote.subtotal.grouped),
-          if (!quote.discount.isZero)
-            _totalRow('الخصم', '-${quote.discount.grouped}',
+          if (!state.discountTotal.isZero)
+            _totalRow('الخصم', '-${state.discountTotal.grouped}',
                 color: palette.danger),
           const SizedBox(height: 4),
           Container(height: 1, color: palette.line),

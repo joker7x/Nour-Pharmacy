@@ -10,9 +10,11 @@ import '../../widgets/common.dart';
 /// One supplier invoice as it was saved: the lines he can check against the
 /// paper, with the boxes, the loose units, the price, the line total, the
 /// expiry and the bonus that came with it.
-Future<void> showPurchaseInvoice(
+/// Returns 'edit' or 'print' when he asked for one from inside the invoice,
+/// null when he just closed it. Voiding stays in the row's own menu.
+Future<String?> showPurchaseInvoice(
     BuildContext context, PurchaseInvoice invoice) {
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     backgroundColor: kPalette.surface,
@@ -50,6 +52,34 @@ class _InvoiceSheet extends StatelessWidget {
               label: const Text('لواصق الفاتورة',
                   style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
             ),
+          ),
+          const SizedBox(height: 8),
+          // The two things he does to an invoice he is looking at, without
+          // leaving it for the row's menu.
+          Row(
+            children: [
+              if (invoice.status != 'voided') ...[
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).pop('edit'),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text('تعديل الفاتورة',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).pop('print'),
+                  icon: const Icon(Icons.print_outlined, size: 18),
+                  label: const Text('طباعة الفاتورة',
+                      style: TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Row(

@@ -32,6 +32,7 @@ class SaleRequest {
     required this.at,
     this.paymentMethod = 'cash',
     this.paidAmount,
+    this.invoiceDiscount = Money.zero,
     this.type = 'cash',
     this.ticketId,
     this.customerName,
@@ -47,6 +48,9 @@ class SaleRequest {
 
   /// Cash handed over. Null means exact.
   final Money? paidAmount;
+
+  /// A round amount off the whole invoice, on top of the line discounts.
+  final Money invoiceDiscount;
   final String type;
 
   /// Supplied by the caller so a retry reuses the same id instead of
@@ -110,7 +114,12 @@ class SaveSale {
         Money.zero, (Money sum, SaleLine line) => sum + line.subtotal);
     final discount = lines.fold(
         Money.zero, (Money sum, SaleLine line) => sum + line.discount);
-    final grandTotal = subtotal - discount;
+    final takenOff = discount + request.invoiceDiscount;
+    if (takenOff > subtotal) {
+      throw ArgumentError('discount ${takenOff.plain} is above the subtotal '
+          '${subtotal.plain}');
+    }
+    final grandTotal = subtotal - takenOff;
     final paid = request.paidAmount ?? grandTotal;
     if (paid < grandTotal) {
       throw ArgumentError(
@@ -137,7 +146,7 @@ class SaveSale {
       cashierName: request.cashierName,
       lines: lines,
       subtotal: subtotal,
-      discount: discount,
+      discount: takenOff,
       grandTotal: grandTotal,
       paidAmount: paid,
       changeAmount: paid - grandTotal,

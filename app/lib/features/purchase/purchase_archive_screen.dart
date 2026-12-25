@@ -306,8 +306,18 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                             }
                             final invoice = _rows[index];
                             return InkWell(
-                              onTap: () =>
-                                  showPurchaseInvoice(context, invoice),
+                              onTap: () async {
+                                final asked =
+                                    await showPurchaseInvoice(context, invoice);
+                                if (!mounted || asked == null) return;
+                                if (asked == 'edit') {
+                                  await context.push('/purchase',
+                                      extra: invoice);
+                                  if (mounted) _reload();
+                                } else if (asked == 'print') {
+                                  await _printInvoice(invoice);
+                                }
+                              },
                               onLongPress: () => _actions(invoice),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -492,25 +502,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
     );
     if (!mounted || choice == null || choice == 'cancel') return;
     if (choice == 'print' || choice == 'share') {
-      final settings = await ref.read(storeProvider).appSettings();
-      final shop = (settings['shop_name'] ?? '').trim();
-      final bytes = await purchasePdf(
-        invoice,
-        pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
-        phone: (settings['phone'] ?? '').trim(),
-      );
-      if (!mounted) return;
-      if (choice == 'print') {
-        await Printing.layoutPdf(
-          onLayout: (_) async => bytes,
-          name: 'purchase-${invoice.invoiceCode}',
-        );
-      } else {
-        await Printing.sharePdf(
-          bytes: bytes,
-          filename: 'purchase-${invoice.invoiceCode}.pdf',
-        );
-      }
+      await _printInvoice(invoice, share: choice == 'share');
       return;
     }
     if (choice == 'edit') {
@@ -522,6 +514,37 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
     final ok = await _confirmVoid(invoice);
     if (!ok || !mounted) return;
     final result = await ref.read(voidPurchaseProvider)(invoice.id);
+    await _afterVoid(invoice, result);
+  }
+
+  /// The invoice as an 80 mm page: printed, or handed to Android to share.
+  Future<void> _printInvoice(PurchaseInvoice invoice,
+      {bool share = false}) async {
+    final settings = await ref.read(storeProvider).appSettings();
+    final shop = (settings['shop_name'] ?? '').trim();
+    final bytes = await purchasePdf(
+      invoice,
+      pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
+      phone: (settings['phone'] ?? '').trim(),
+    );
+    if (!mounted) return;
+    if (!share) {
+      await Printing.layoutPdf(
+        onLayout: (_) async => bytes,
+        name: 'purchase-${invoice.invoiceCode}',
+      );
+    } else {
+      await Printing.sharePdf(
+        bytes: bytes,
+        filename: 'purchase-${invoice.invoiceCode}.pdf',
+      );
+    }
+  }
+
+  /// Puts the boxes back out of the shop and says plainly what could not come
+  /// back because it was already sold. Nothing is deleted.
+  Future<void> _afterVoid(PurchaseInvoice invoice,
+      ({PurchaseInvoice invoice, VoidResult result}) result) async {
     if (!mounted) return;
     _reload();
     if (!result.result.isShort) return;

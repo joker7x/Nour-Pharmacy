@@ -15,6 +15,7 @@ Future<Uint8List> receiptPdf(
   String pharmacy = 'صيدلية النور',
   String phone = '',
   DocBarcode barcode = const DocBarcode(),
+  Set<int> oversold = const {},
 }) async {
   final regular = await _load('IBMPlexSansArabic-Regular.ttf');
   final bold = await _load('IBMPlexSansArabic-Bold.ttf');
@@ -113,6 +114,13 @@ Future<Uint8List> receiptPdf(
               ),
               font: regular,
             ),
+            // A line of the ticket went past the shelf. Small, on the shop's
+            // copy, so it is not read as something the customer owes.
+            if (oversold.isNotEmpty) ...[
+              pw.SizedBox(height: 6),
+              pw.Text('تنبيه للمخزن: بعت أكتر من الرصيد',
+                  style: pw.TextStyle(font: regular, fontSize: 7.5)),
+            ],
             pw.SizedBox(height: 8),
             pw.Center(
               child: pw.Text('شكراً، ${ticket.cashierName}',

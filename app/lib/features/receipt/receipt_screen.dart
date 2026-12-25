@@ -43,12 +43,34 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   /// The shop's number, empty until he fills it in الإعدادات.
   String _phone = '';
 
+  /// Items on this ticket that went past the shelf when it was rung. The sale
+  /// stood; the ticket says which line did it.
+  Set<int> _oversold = const {};
+
   PosTicket get ticket => widget.ticket;
 
   @override
   void initState() {
     super.initState();
     _loadShop();
+    _loadOversold();
+  }
+
+  /// Finds the oversell notes written for this very ticket, by its number.
+  Future<void> _loadOversold() async {
+    final store = ref.read(storeProvider);
+    final day = formatDate(DateTime.parse(ticket.createdAt));
+    final notes = await store.shortageNotesBetween(day, day);
+    final hit = <int>{};
+    for (final note in notes) {
+      if (note.source != 'oversell') continue;
+      final id = note.itemId;
+      if (id == null) continue;
+      if ((note.note ?? '').trim() != 'فاتورة #${ticket.ticketNumber}') continue;
+      hit.add(id);
+    }
+    if (!mounted) return;
+    setState(() => _oversold = hit);
   }
 
   Future<void> _loadShop() async {
@@ -103,6 +125,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       pharmacy: values['name']!,
       phone: values['phone']!,
       barcode: barcode,
+      oversold: _oversold,
     );
     await Printing.layoutPdf(
       onLayout: (_) async => bytes,
@@ -120,6 +143,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       pharmacy: values['name']!,
       phone: values['phone']!,
       barcode: barcode,
+      oversold: _oversold,
     );
     await Printing.sharePdf(
       bytes: bytes,
@@ -356,6 +380,22 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                           style:
                               TextStyle(fontSize: 11.5, color: palette.muted),
                         ),
+                        if (_oversold.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: palette.hot,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text('بعت أكتر من الرصيد',
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.onHot)),
+                          ),
+                        ],
                       ],
                     ),
                   ),

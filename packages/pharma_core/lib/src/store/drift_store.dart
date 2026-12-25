@@ -532,33 +532,10 @@ class DriftPharmacyStore implements PharmacyStore {
 
   @override
   Future<void> saveTicket(PosTicket ticket) async {
-    await db.into(db.posTickets).insertOnConflictUpdate(
-          PosTicketsCompanion.insert(
-            id: ticket.id,
-            ticketNumber: Value(ticket.ticketNumber),
-            date: Value(ticket.date),
-            dateIso: Value(isoDay(ticket.date)),
-            time: Value(ticket.time),
-            type: Value(ticket.type),
-            cashier: Value(ticket.cashierName),
-            shiftId: Value(ticket.shiftId),
-            customerName: Value(ticket.customerName),
-            customerPhone: Value(ticket.customerPhone),
-            deliveryAddress: Value(ticket.deliveryAddress),
-            deliveryFee: Value(ticket.deliveryFee),
-            subtotal: Value(ticket.subtotal),
-            discount: Value(ticket.discount),
-            grandTotal: Value(ticket.grandTotal),
-            paidAmount: Value(ticket.paidAmount),
-            changeAmount: Value(ticket.changeAmount),
-            paymentMethod: Value(ticket.paymentMethod),
-            status: Value(ticket.status),
-            lines: Value(
-                jsonEncode(ticket.lines.map((line) => line.toJson()).toList())),
-            createdAt: Value(ticket.createdAt),
-            rev: Value(ticket.rev),
-          ),
-        );
+    // The same row builder the insert uses: a return's own ticket id was
+    // dropped here while the insert kept it, so a saved return named no
+    // ticket and returnsForTicket could not find it.
+    await db.into(db.posTickets).insertOnConflictUpdate(_ticketRow(ticket));
   }
 
   @override
@@ -930,7 +907,14 @@ class DriftPharmacyStore implements PharmacyStore {
         .cast<Map<String, dynamic>>()
         .map(_saleLine)
         .toList();
-    Money money(String column) => Money((row[column] as int?) ?? 0);
+    // Row data from a plain select carries the converter's Money already,
+    // while a hand-built map carries the stored piasters. Both come through
+    // here, so it takes either.
+    Money money(String column) {
+      final value = row[column];
+      if (value is Money) return value;
+      return Money((value as int?) ?? 0);
+    }
     return PosTicket(
       id: row['id'] as String,
       ticketNumber: row['ticket_number'] as String? ?? '',

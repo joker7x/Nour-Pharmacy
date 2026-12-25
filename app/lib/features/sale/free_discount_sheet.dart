@@ -5,12 +5,12 @@ import '../../theme/tokens.dart';
 
 /// A discount he says out loud: «خصم ٢ جنيه».
 ///
-/// Drawn, not wired: the cart's discount today is five preset percentages on a
-/// line, and a counter discount is usually a round number of pounds off the
-/// whole invoice. It goes in only when he has seen the picture and said yes,
-/// so it is compiled out of every build he is given: render it with
-/// `--dart-define=freeDiscount=true`.
-const bool kFreeDiscount = bool.fromEnvironment('freeDiscount');
+/// The cart's other discount is five preset percentages on a line. A counter
+/// discount is usually a round number of pounds off the whole invoice, so this
+/// one takes an amount, shows what is left to pay, and says plainly when it
+/// takes the invoice under cost. On by default since he asked for it on; the
+/// flag still lets a build leave it out with `--dart-define=freeDiscount=false`.
+const bool kFreeDiscount = bool.fromEnvironment('freeDiscount', defaultValue: true);
 
 /// The sheet as it would open from the cart: the amount, four round amounts he
 /// can tap instead of typing, and what is left to pay after it.

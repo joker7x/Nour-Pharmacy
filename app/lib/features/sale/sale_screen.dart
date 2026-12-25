@@ -12,6 +12,7 @@ import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
+import 'free_discount_sheet.dart';
 import 'sale_controller.dart';
 
 class SaleScreen extends ConsumerStatefulWidget {
@@ -107,8 +108,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
 
   /// Names the customer on this sale: one of the shop's own customers, or a
   /// name and a number typed on the spot.
-  Future<void> _pickCustomer(
-      SaleState state, SaleController controller) async {
+  Future<void> _pickCustomer(SaleState state, SaleController controller) async {
     final palette = kPalette;
     final customers = await ref.read(storeProvider).customers();
     if (!mounted) return;
@@ -159,8 +159,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
-                              borderRadius:
-                                  BorderRadius.circular(Radii.pill),
+                              borderRadius: BorderRadius.circular(Radii.pill),
                               border: Border.all(color: palette.line),
                             ),
                             child: Text(customer.name,
@@ -217,6 +216,18 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     ref.read(saleControllerProvider.notifier).scan(item);
   }
 
+  /// Asks for the amount off the whole invoice and puts it on the cart.
+  Future<void> _askInvoiceDiscount(Money total) async {
+    final amount = await showModalBottomSheet<Money>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => FreeDiscountSheet(total: total),
+    );
+    if (amount == null || !mounted) return;
+    ref.read(saleControllerProvider.notifier).setInvoiceDiscount(amount);
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -259,7 +270,9 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                             letterSpacing: -0.6,
                           )),
                       Text(
-                        quote.isEmpty ? 'فاتورة جديدة' : kItems.of(quote.itemCount),
+                        quote.isEmpty
+                            ? 'فاتورة جديدة'
+                            : kItems.of(quote.itemCount),
                         style: TextStyle(fontSize: 12, color: palette.muted),
                       ),
                     ],
@@ -365,26 +378,31 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                   child: Column(
                     children: [
                       for (final item in _results)
-                        ListTile(
-                          dense: true,
-                          title: Text(item.name,
-                              style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: palette.ink)),
-                          subtitle: Text(
-                            '${item.itemCode} · ${item.salesPrice.grouped} · '
-                            '${kBoxes.of(item.stockPacks)}',
-                            style:
-                                TextStyle(fontSize: 12, color: palette.muted),
+                        // The panel paints its own colour, so the tile needs a
+                        // Material of its own or the tap splash never shows.
+                        Material(
+                          type: MaterialType.transparency,
+                          child: ListTile(
+                            dense: true,
+                            title: Text(item.name,
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.ink)),
+                            subtitle: Text(
+                              '${item.itemCode} · ${item.salesPrice.grouped} · '
+                              '${kBoxes.of(item.stockPacks)}',
+                              style:
+                                  TextStyle(fontSize: 12, color: palette.muted),
+                            ),
+                            trailing:
+                                Icon(Icons.add_circle, color: palette.accent),
+                            onTap: () {
+                              controller.scan(item);
+                              _search.clear();
+                              setState(() => _results = const []);
+                            },
                           ),
-                          trailing: Icon(Icons.add_circle,
-                              color: palette.accent),
-                          onTap: () {
-                            controller.scan(item);
-                            _search.clear();
-                            setState(() => _results = const []);
-                          },
                         ),
                     ],
                   ),
@@ -450,11 +468,27 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                       child: Column(
                         children: [
                           _TotalRow(label: 'الإجمالي', money: quote.subtotal),
-                          if (!quote.discount.isZero) ...[
+                          if (kFreeDiscount) ...[
+                            const SizedBox(height: 6),
+                            InkWell(
+                              onTap: () =>
+                                  _askInvoiceDiscount(quote.grandTotal),
+                              child: _TotalRow(
+                                label: 'خصم على الفاتورة',
+                                money: state.invoiceDiscount.isZero
+                                    ? null
+                                    : state.invoiceDiscount,
+                                hint: 'ضيف',
+                                color: palette.danger,
+                                negative: !state.invoiceDiscount.isZero,
+                              ),
+                            ),
+                          ],
+                          if (!state.discountTotal.isZero) ...[
                             const SizedBox(height: 6),
                             _TotalRow(
                               label: 'الخصم',
-                              money: quote.discount,
+                              money: state.discountTotal,
                               color: palette.danger,
                               negative: true,
                             ),
@@ -468,7 +502,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                                       fontWeight: FontWeight.w700,
                                       color: palette.ink)),
                               const Spacer(),
-                              MoneyText(quote.grandTotal, size: 22),
+                              MoneyText(state.grandTotal, size: 22),
                             ],
                           ),
                         ],
@@ -477,14 +511,13 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     if (state.error != null) ...[
                       const SizedBox(height: 8),
                       Text(state.error!,
-                          style: TextStyle(
-                              fontSize: 13, color: palette.danger)),
+                          style:
+                              TextStyle(fontSize: 13, color: palette.danger)),
                     ],
                     const SizedBox(height: 10),
                     FilledButton(
-                      onPressed: state.saving
-                          ? null
-                          : () => context.push('/cash'),
+                      onPressed:
+                          state.saving ? null : () => context.push('/cash'),
                       child: state.saving
                           ? const SizedBox(
                               width: 20,
@@ -495,7 +528,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 const Text('الدفع · '),
-                                Text(quote.grandTotal.grouped),
+                                Text(state.grandTotal.grouped),
                               ],
                             ),
                     ),
@@ -560,9 +593,7 @@ class _CartLineState extends ConsumerState<_CartLine> {
           keyboardType: TextInputType.number,
           textAlign: TextAlign.center,
           style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: kPalette.ink),
+              fontSize: 24, fontWeight: FontWeight.w700, color: kPalette.ink),
         ),
         actions: [
           TextButton(
@@ -580,7 +611,9 @@ class _CartLineState extends ConsumerState<_CartLine> {
       ),
     );
     if (value != null) {
-      ref.read(saleControllerProvider.notifier).setQuantity(widget.index, value);
+      ref
+          .read(saleControllerProvider.notifier)
+          .setQuantity(widget.index, value);
     }
   }
 
@@ -645,8 +678,7 @@ class _CartLineState extends ConsumerState<_CartLine> {
                       Text(
                         '${unit.singular} '
                         '${(unit == SaleUnit.pack ? line.salesPrice : line.unitPrice).grouped}',
-                        style:
-                            TextStyle(fontSize: 12, color: palette.muted),
+                        style: TextStyle(fontSize: 12, color: palette.muted),
                       ),
                     ],
                   ),
@@ -661,11 +693,8 @@ class _CartLineState extends ConsumerState<_CartLine> {
                 // price and the stock follow the unit.
                 if (divisible)
                   InkWell(
-                    onTap: () => controller.setUnit(
-                        widget.index,
-                        unit == SaleUnit.pack
-                            ? SaleUnit.strip
-                            : SaleUnit.pack),
+                    onTap: () => controller.setUnit(widget.index,
+                        unit == SaleUnit.pack ? SaleUnit.strip : SaleUnit.pack),
                     borderRadius: BorderRadius.circular(Radii.pill),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -725,8 +754,8 @@ class _CartLineState extends ConsumerState<_CartLine> {
                     PopupMenuItem(value: 2000, child: Text('خصم 20%')),
                   ],
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       color: line.discount.isZero ? palette.tint : palette.hot,
                       borderRadius: BorderRadius.circular(12),
@@ -747,11 +776,29 @@ class _CartLineState extends ConsumerState<_CartLine> {
                 ),
               ],
             ),
+            if (overShelf(draft))
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('بعت أكتر من الرصيد',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: palette.danger)),
+              ),
           ],
         ),
       ),
     );
   }
+}
+
+/// True when the line asks for more than the shelf holds. The sale is not
+/// blocked: he sells what the customer asks for and the balance goes under
+/// zero, so the line says so instead of stopping him.
+bool overShelf(SaleLineDraft draft) {
+  final onShelf = draft.item.stripsOnHand;
+  final asked = draft.packs * draft.item.parts + draft.units;
+  return asked > onShelf;
 }
 
 /// One of the two round buttons either side of the count.
@@ -782,28 +829,39 @@ class _StepButton extends StatelessWidget {
 class _TotalRow extends StatelessWidget {
   const _TotalRow({
     required this.label,
-    required this.money,
+    this.money,
+    this.hint,
     this.color,
     this.negative = false,
   });
 
   final String label;
-  final Money money;
+  final Money? money;
+
+  /// What to say in place of the amount when there is none yet.
+  final String? hint;
   final Color? color;
   final bool negative;
 
   @override
   Widget build(BuildContext context) {
+    final amount = money;
     return Row(
       children: [
-        Text(label,
-            style: TextStyle(fontSize: 13, color: kPalette.muted)),
+        Text(label, style: TextStyle(fontSize: 13, color: kPalette.muted)),
         const Spacer(),
-        MoneyText(
-          negative ? money : money,
-          size: 15,
-          color: color,
-        ),
+        if (amount == null)
+          Text(hint ?? '—',
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: kPalette.accent))
+        else
+          MoneyText(
+            negative ? amount : amount,
+            size: 15,
+            color: color,
+          ),
       ],
     );
   }

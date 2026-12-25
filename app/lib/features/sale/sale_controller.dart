@@ -13,6 +13,7 @@ class SaleState {
     this.customerName,
     this.customerPhone,
     this.editingNumber,
+    this.invoiceDiscount = Money.zero,
   });
 
   final List<SaleLineDraft> lines;
@@ -31,7 +32,21 @@ class SaleState {
   /// saved one. Null on a new sale.
   final String? editingNumber;
 
+  /// A round amount off the whole invoice, as he says it at the counter.
+  /// Zero unless he typed one.
+  final Money invoiceDiscount;
+
   SaleQuote get quote => SaleQuote.of(lines);
+
+  /// Everything taken off this invoice: the line discounts plus the one he
+  /// said out loud.
+  Money get discountTotal => quote.discount + invoiceDiscount;
+
+  /// What the customer actually pays. Never below zero.
+  Money get grandTotal {
+    final left = quote.grandTotal - invoiceDiscount;
+    return left.piasters < 0 ? Money.zero : left;
+  }
   bool get isEmpty => lines.isEmpty;
 
   SaleState copyWith({
@@ -43,6 +58,7 @@ class SaleState {
     String? customerName,
     String? customerPhone,
     String? editingNumber,
+    Money? invoiceDiscount,
     bool clearError = false,
     bool clearTicket = false,
     bool clearCustomer = false,
@@ -58,6 +74,7 @@ class SaleState {
       customerPhone:
           clearCustomer ? null : (customerPhone ?? this.customerPhone),
       editingNumber: editingNumber ?? this.editingNumber,
+      invoiceDiscount: invoiceDiscount ?? this.invoiceDiscount,
     );
   }
 }
@@ -76,6 +93,11 @@ class SaleController extends Notifier<SaleState> {
   SaleState build() => const SaleState();
 
   String get ticketId => _ticketId ??= _ids.next();
+
+  /// Sets the amount off the whole invoice. Zero clears it.
+  void setInvoiceDiscount(Money amount) {
+    state = state.copyWith(invoiceDiscount: amount);
+  }
 
   /// Opens a saved ticket in the cart: its lines come back, the number stays,
   /// and saving writes over that ticket instead of making a second one.
@@ -303,13 +325,19 @@ class SaleController extends Notifier<SaleState> {
     for (final line in ticket.lines) {
       final item = await store.itemById(line.itemId);
       if (item == null || item.stripsOnHand > 0) continue;
+      // Under zero means this sale went past the shelf. The sale stands; the
+      // ticket carries the mark and نواقص carries the note, so he sees what
+      // ran out and on which invoice.
+      final oversold = item.stripsOnHand < 0;
       await store.insertShortageNoteIfAbsent(ShortageNote(
         id: ids.next(),
         date: formatDate(now),
         time: formatTime(now),
         name: item.name,
         itemId: item.id,
-        source: 'sale',
+        source: oversold ? 'oversell' : 'sale',
+        quantity: oversold ? -item.stripsOnHand : 1,
+        note: oversold ? 'فاتورة #${ticket.ticketNumber}' : null,
       ));
     }
   }
@@ -339,6 +367,7 @@ class SaleController extends Notifier<SaleState> {
         at: DateTime.now(),
         paymentMethod: state.paymentMethod,
         paidAmount: paid,
+        invoiceDiscount: state.invoiceDiscount,
         customerName: state.customerName,
         customerPhone: state.customerPhone,
         replace: _replacing,
