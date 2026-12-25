@@ -314,7 +314,7 @@ Widget frameF1() => Column(
                       fontWeight: FontWeight.w700,
                       color: pf.ink)),
               const Spacer(),
-              Text('الكل ١٣٣',
+              Text('١٣٣ صنف',
                   style: TextStyle(fontSize: 11.5, color: pf.accent)),
             ],
           ),
@@ -330,16 +330,39 @@ Widget frameF1() => Column(
                   'اطلب', whyColor: kAmber),
               _workRow('فولتارين جيل ٥٠ جم', 'بينتهي ٠٣/٢٦ · فاضل ١١',
                   'حرّك', whyColor: pf.accent, icon: Icons.swap_horiz),
+              _workRow('بيتادين غرغرة ١٢٠ مل', 'بينتهي ٠٧/٢٦ · فاضل ٢٤ عبوة',
+                  'حرّك', whyColor: pf.accent, icon: Icons.swap_horiz),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Text('راكد ومش بيتباع',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: pf.ink)),
+              const Spacer(),
+              Text('٢,٣٠٦ صنف',
+                  style: TextStyle(fontSize: 11.5, color: pf.muted)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 2),
+        _card(
+          pad: EdgeInsets.zero,
+          child: Column(
+            children: [
               _workRow('بانادول إكسترا ٢٤', 'مش بيتباع من ٩٤ يوم · ٤٠ علبة',
                   'رجّع', whyColor: pf.muted, icon: Icons.undo),
-              _workRow('زيرتك ١٠ مجم ١٠ قرص', 'فاضل ٦ علب · يتباع ٣ في اليوم',
-                  'اطلب', whyColor: kAmber),
-              _workRow('بيتادين غرغرة ١٢٠ مل', 'مش بيتباع من ١٢٠ يوم · ٢٤ عبوة',
+              _workRow('أموكسيل ٥٠٠ كبسول', 'مش بيتباع من ١٤٠ يوم · ١٨ علبة',
                   'رجّع', whyColor: pf.muted, icon: Icons.undo),
             ],
           ),
         ),
-        const Spacer(),
         _nav(2),
       ],
     );
@@ -347,7 +370,7 @@ Widget frameF1() => Column(
 /// F2 — the page leads with the list: dense, scannable, the state on the row.
 Widget frameF2() => Column(
       children: [
-        _top('المخزون', '$kItems صنف · ٣٤١ في الفلتر'),
+        _top('المخزون', '$kItems صنف · الظاهر ١٠'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
           child: _search('اسم الصنف أو الباركود',
@@ -379,7 +402,7 @@ Widget frameF2() => Column(
                       fontWeight: FontWeight.w700,
                       color: pf.muted)),
               const Spacer(),
-              Text('الرصيد · الحالة',
+              Text('الرصيد · الحالة · سعر العلبة',
                   style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
@@ -391,26 +414,16 @@ Widget frameF2() => Column(
           child: ListView(
             padding: EdgeInsets.zero,
             children: [
-              _dense('أوجمنتين ١ جم ١٤ قرص', 'أموكسيسيلين · كلافولانيك',
-                  '٠ علبة', 'خلص', pf.danger),
-              _dense('كونجستال ٢٠ قرص', 'باراسيتامول مركّب', '٢ علبة',
-                  'قرب يخلص', kAmber),
-              _dense('فولتارين جيل ٥٠ جم', 'ديكلوفيناك', '١١ علبة',
-                  'بينتهي ٠٣/٢٦', pf.accent),
-              _dense('بانادول إكسترا ٢٤', 'باراسيتامول ٥٠٠', '٤٠ علبة',
-                  'راكد ٩٤ يوم', pf.muted),
-              _dense('أموكسيل ٥٠٠ كبسول', 'أموكسيسيلين', '١٨ علبة', 'تمام',
-                  pf.muted),
-              _dense('زيرتك ١٠ مجم ١٠ قرص', 'سيتريزين', '٦ علب', 'قرب يخلص',
-                  kAmber),
-              _dense('بيتادين غرغرة ١٢٠ مل', 'بوفيدون أيودين', '٢٤ عبوة',
-                  'تمام', pf.muted),
-              _dense('كلاريتين ١٠ مجم', 'لوراتادين', '٣ علب', 'قرب يخلص',
-                  kAmber),
-              _dense('سيبروفلوكساسين ٥٠٠', 'سيبروفلوكساسين', '٩ علب', 'تمام',
-                  pf.muted),
-              _dense('فيتامين د ٥٠٠٠٠', 'كوليكالسيفيرول', '٧ علب', 'بينتهي ٠٥/٢٦',
-                  pf.accent),
+              _dense('أوجمنتين ١ جم ١٤ قرص', 'أموكسيسيلين · كلافولانيك', '٠ علبة', 'خلص', pf.danger, '120.00'),
+              _dense('كونجستال ٢٠ قرص', 'باراسيتامول مركّب', '٢ علبة', 'قرب يخلص', kAmber, '34.00'),
+              _dense('فولتارين جيل ٥٠ جم', 'ديكلوفيناك', '١١ علبة', 'بينتهي ٠٣/٢٦', pf.accent, '95.00'),
+              _dense('بانادول إكسترا ٢٤', 'باراسيتامول ٥٠٠', '٤٠ علبة', 'راكد ٩٤ يوم', pf.muted, '45.00'),
+              _dense('أموكسيل ٥٠٠ كبسول', 'أموكسيسيلين', '١٨ علبة', 'تمام', pf.muted, '60.00'),
+              _dense('زيرتك ١٠ مجم ١٠ قرص', 'سيتريزين', '٦ علب', 'قرب يخلص', kAmber, '55.00'),
+              _dense('بيتادين غرغرة ١٢٠ مل', 'بوفيدون أيودين', '٢٤ عبوة', 'تمام', pf.muted, '40.00'),
+              _dense('كلاريتين ١٠ مجم', 'لوراتادين', '٣ علب', 'قرب يخلص', kAmber, '48.00'),
+              _dense('سيبروفلوكساسين ٥٠٠', 'سيبروفلوكساسين', '٩ علب', 'تمام', pf.muted, '70.00'),
+              _dense('فيتامين د ٥٠٠٠٠', 'كوليكالسيفيرول', '٧ علب', 'بينتهي ٠٥/٢٦', pf.accent, '150.00'),
             ],
           ),
         ),
@@ -419,10 +432,10 @@ Widget frameF2() => Column(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           child: Row(
             children: [
-              Text('٣٤١ صنف في الفلتر ده',
+              Text('الظاهر ١٠ من ١٤,١٨٣',
                   style: TextStyle(fontSize: 11.5, color: pf.muted)),
               const Spacer(),
-              Text('جملة الفلتر: ٢١,٤٧٠.٠٠ ج',
+              Text('جملتهم ٧,١٠٧.٠٠ ج',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -434,7 +447,8 @@ Widget frameF2() => Column(
       ],
     );
 
-Widget _dense(String name, String sub, String qty, String state, Color stateFg) =>
+Widget _dense(String name, String sub, String qty, String state, Color stateFg,
+    String price) =>
     Container(
       padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
       decoration: BoxDecoration(
@@ -480,7 +494,17 @@ Widget _dense(String name, String sub, String qty, String state, Color stateFg) 
                       color: stateFg)),
             ],
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 58,
+            child: Text(price,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: pf.ink)),
+          ),
+          const SizedBox(width: 2),
           Icon(Icons.more_vert, size: 16, color: pf.muted),
         ],
       ),
