@@ -35,6 +35,12 @@ class SyncEngine {
   static const String deviceIdKey = 'sync.deviceId';
   static const String tokenKey = 'sync.token';
   static const String catalogVersionKey = 'sync.catalogVersion';
+  static const String shopIdKey = 'sync.shopId';
+  static const String phoneKey = 'sync.phone';
+
+  /// Set when the shop is signed in for the first time on a phone that already
+  /// has data: everything on this phone is that shop's, so it all goes up.
+  static const String fullPushKey = 'sync.fullPush';
   static const int batchSize = 200;
 
   final PharmacyStore store;
@@ -62,6 +68,63 @@ class SyncEngine {
 
   /// Pushes everything waiting. A row stays in the queue when the push fails,
   /// so nothing is lost when the network drops mid-drain.
+  /// Creates the shop and takes this phone's data with it. A phone that has
+  /// been selling for months signs up once and its own shelf, tickets and
+  /// purchases become the shop's — nothing is asked, nothing is thrown away.
+  Future<({String shopId, String phone})> signUp(
+      String phone, String password) async {
+    final id = await deviceId();
+    final result = await client.signUp(
+      phone: phone,
+      password: password,
+      deviceId: id,
+      name: 'نور فارما',
+    );
+    await store.setSyncValue(tokenKey, result.token);
+    await store.setSyncValue(shopIdKey, result.shopId);
+    await store.setSyncValue(phoneKey, result.phone);
+    await store.setSyncValue(fullPushKey, '1');
+    return (shopId: result.shopId, phone: result.phone);
+  }
+
+  /// Opens the same shop on another phone. The pull brings it down; nothing
+  /// local is overwritten with an empty answer.
+  Future<({String shopId, String phone})> signIn(
+      String phone, String password) async {
+    final id = await deviceId();
+    final result = await client.signIn(
+      phone: phone,
+      password: password,
+      deviceId: id,
+      name: 'نور فارما',
+    );
+    await store.setSyncValue(tokenKey, result.token);
+    await store.setSyncValue(shopIdKey, result.shopId);
+    await store.setSyncValue(phoneKey, result.phone);
+    return (shopId: result.shopId, phone: result.phone);
+  }
+
+  /// Cuts this phone off. The other phone keeps its token.
+  Future<void> signOut() async {
+    final auth = await token();
+    if (auth != null && auth.isNotEmpty) {
+      try {
+        await client.signOut(auth);
+      } on SyncException {
+        // A phone that cannot reach the server still gets signed out here.
+      }
+    }
+    await store.setSyncValue(tokenKey, '');
+    await store.setSyncValue(shopIdKey, '');
+  }
+
+  Future<bool> hasShop() async {
+    final id = await store.syncValue(shopIdKey);
+    return id != null && id.isNotEmpty;
+  }
+
+  Future<String> shopPhone() async => await store.syncValue(phoneKey) ?? '';
+
   Future<SyncReport> drain({int max = 1000}) async {
     final auth = await token();
     if (auth == null || auth.isEmpty) {

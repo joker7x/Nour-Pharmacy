@@ -14,6 +14,7 @@ import 'data/sync/sync_client.dart';
 import 'data/sync/sync_engine.dart';
 import 'data/providers.dart';
 import 'data/store_factory.dart';
+import 'features/boot/login_screen.dart';
 import 'features/boot/restore_screen.dart';
 import 'theme/tokens.dart';
 
@@ -50,6 +51,11 @@ class _BootState extends State<Boot> {
   /// A phone with a shop on the server and nothing on it opens on the
   /// download instead of an empty counter.
   bool _showRestore = false;
+
+  /// A phone with nothing on it asks for the number and the password once.
+  /// A phone that has been selling opens on the counter and links the shop
+  /// from المزيد later — the till is never put behind a login.
+  bool _showLogin = false;
 
   /// How long it took before he could sell, in milliseconds.
   int _opened = 0;
@@ -119,8 +125,12 @@ class _BootState extends State<Boot> {
     // when the data is back. A shop that was never enrolled has nothing to
     // pull, so it opens on its own empty counter and records from now on.
     var restore = false;
+    var login = false;
     try {
       final token = await store.syncValue(SyncEngine.tokenKey);
+      final shelf = (await store.allItems()).length;
+      final tickets = await store.ticketCount();
+      login = (token == null || token.isEmpty) && shelf == 0 && tickets == 0;
       if (token != null && token.isNotEmpty) {
         // A phone that has pulled before remembers the catalogue version it
         // holds, so a shop whose shelf happens to be empty is not mistaken for
@@ -139,6 +149,7 @@ class _BootState extends State<Boot> {
     setState(() {
       _ready = true;
       _showRestore = restore;
+      _showLogin = login;
       _opened = _clock.elapsedMilliseconds;
     });
     unawaited(_maintain(store));
@@ -258,6 +269,17 @@ class _BootState extends State<Boot> {
   Widget build(BuildContext context) {
     final overrides = _overrides;
     if (_ready && overrides != null) {
+      if (_showLogin) {
+        return ProviderScope(
+          overrides: overrides,
+          child: LoginScreen(
+            onDone: () => setState(() {
+              _showLogin = false;
+              _showRestore = true;
+            }),
+          ),
+        );
+      }
       if (_showRestore) {
         return ProviderScope(
           overrides: overrides,

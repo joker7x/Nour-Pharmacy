@@ -66,6 +66,76 @@ class SyncClient {
     );
   }
 
+  /// A shop is created once, by the number and the password he chooses.
+  Future<({String shopId, String phone, String deviceId, String token})>
+      signUp({
+    required String phone,
+    required String password,
+    required String deviceId,
+    required String name,
+  }) async {
+    final result = await _send('POST', '/v1/signup', body: {
+      'phone': phone,
+      'password': password,
+      'deviceId': deviceId,
+      'deviceName': name,
+    });
+    return (
+      shopId: result['shopId'] as String,
+      phone: result['phone'] as String,
+      deviceId: result['deviceId'] as String,
+      token: result['token'] as String,
+    );
+  }
+
+  /// The same two things open the same shop on any phone, and every phone gets
+  /// its own token.
+  Future<({String shopId, String phone, String deviceId, String token})> signIn({
+    required String phone,
+    required String password,
+    required String deviceId,
+    required String name,
+  }) async {
+    final result = await _send('POST', '/v1/login', body: {
+      'phone': phone,
+      'password': password,
+      'deviceId': deviceId,
+      'deviceName': name,
+    });
+    return (
+      shopId: result['shopId'] as String,
+      phone: result['phone'] as String,
+      deviceId: result['deviceId'] as String,
+      token: result['token'] as String,
+    );
+  }
+
+  /// One phone is cut off, deliberately, and the other stays signed in.
+  Future<void> signOut(String token) =>
+      _send('POST', '/v1/logout', body: const {}, token: token);
+
+  Future<Map<String, dynamic>> me(String token) =>
+      _send('GET', '/v1/me', token: token);
+
+  /// The request code he sends in the Instinct chat, so the shop's own Instinct
+  /// can mint the one-time code he types.
+  Future<({String requestCode, int minutes})> resetRequest(String phone) async {
+    final result =
+        await _send('POST', '/v1/reset/request', body: {'phone': phone});
+    return (
+      requestCode: result['requestCode'] as String,
+      minutes: (result['minutes'] as num?)?.toInt() ?? 15,
+    );
+  }
+
+  Future<void> resetComplete({
+    required String phone,
+    required String code,
+    required String password,
+  }) =>
+      _send('POST', '/v1/reset/complete',
+          body: {'phone': phone, 'code': code, 'password': password});
+
   /// Pushes a batch. An op the server already has comes back in `duplicates`
   /// instead of being counted again.
   Future<({List<String> accepted, List<String> duplicates})> push(
