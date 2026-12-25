@@ -53,3 +53,32 @@ CREATE TABLE IF NOT EXISTS attempts (
   at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS attempts_key ON attempts(key, at);
+
+-- One row per shop. The phone number is the shop's name on the server: the
+-- same two things open the shop on a new phone, so the number is the one thing
+-- that cannot be duplicated.
+CREATE TABLE IF NOT EXISTS shops (
+  id            TEXT PRIMARY KEY,
+  phone         TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  salt          TEXT NOT NULL,
+  iterations    INTEGER NOT NULL DEFAULT 120000,
+  name          TEXT NOT NULL DEFAULT '',
+  created_at    TEXT NOT NULL,
+  last_login    TEXT
+);
+
+-- Which shop a device belongs to. A token per phone, so one phone can be cut
+-- off without touching the other.
+ALTER TABLE devices ADD COLUMN shop_id TEXT;
+
+-- A reset that proves the number: the code is minted by the shop's own Instinct
+-- through the app chat and dies once it is used.
+CREATE TABLE IF NOT EXISTS resets (
+  id         TEXT PRIMARY KEY,
+  shop_id    TEXT NOT NULL,
+  code_hash  TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  used_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS resets_shop ON resets(shop_id, created_at);
