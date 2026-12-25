@@ -13,6 +13,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
 import 'free_discount_sheet.dart';
+import 'cash_sheet.dart';
 import 'sale_controller.dart';
 
 class SaleScreen extends ConsumerStatefulWidget {
@@ -520,7 +521,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     const SizedBox(height: 10),
                     FilledButton(
                       onPressed:
-                          state.saving ? null : () => context.push('/cash'),
+                          state.saving ? null : () => showCashSheet(context),
                       child: state.saving
                           ? const SizedBox(
                               width: 20,
