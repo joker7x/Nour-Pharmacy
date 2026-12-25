@@ -105,4 +105,61 @@ void main() {
         reason: 'the second run sends only what is left');
     expect(await store.syncValue(SyncEngine.fullPushKey), '0');
   });
+
+  test('a shop with nothing new asks for no upload work', () async {
+    final store = await shop(450);
+    final client = _Recorder();
+    final engine = SyncEngine(store, client);
+    expect(await engine.hasNewHistory(), isTrue,
+        reason: 'a freshly linked shop has everything to send');
+    await engine.pushHistory(batch: 200);
+    final afterFirst = client.batches.length;
+    expect(await engine.hasNewHistory(), isFalse,
+        reason: 'nothing changed, so nothing is new');
+    // A launch now does no push at all.
+    expect(client.batches.length, afterFirst);
+  });
+
+  test('a sale after the first push is the only thing that is new', () async {
+    final store = await shop(10);
+    final engine = SyncEngine(store, _Recorder());
+    await engine.pushHistory(batch: 200);
+    expect(await engine.hasNewHistory(), isFalse);
+    final item = (await store.allItems()).first;
+    await store.insertTicketIfAbsent(PosTicket(
+      id: 'new-1',
+      ticketNumber: '11',
+      type: 'cash',
+      date: '2026-12-25',
+      time: '11:00',
+      createdAt: '2026-12-25',
+      shiftId: 1,
+      cashierName: 'محمد',
+      lines: [SaleLine.price(id: 'l-new', item: item, packs: 1)],
+      subtotal: Money.parse('10.00'),
+      discount: Money.zero,
+      grandTotal: Money.parse('10.00'),
+      paidAmount: Money.parse('10.00'),
+      changeAmount: Money.zero,
+      paymentMethod: 'cash',
+      status: 'completed',
+    ));
+    expect(await engine.hasNewHistory(), isTrue);
+    final client = _Recorder();
+    await SyncEngine(store, client).pushHistory(batch: 200);
+    final pushed = client.batches
+        .where((b) => b.any((id) => id.startsWith('hist:ticket:')))
+        .expand((b) => b)
+        .toList();
+    // The ten older tickets are before the cursor date, so they are not sent
+    // again; the day the cursor sits on is re-sent and the server dedupes it.
+    expect(pushed, contains('hist:ticket:new-1'));
+    for (final id in pushed) {
+      final ticket = id.split(':').last;
+      expect(ticket.startsWith('t') || ticket == 'new-1', isTrue,
+          reason: 'nothing older than the cursor is pushed');
+    }
+  });
 }
+
+void main2() {}

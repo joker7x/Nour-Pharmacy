@@ -208,8 +208,11 @@ class SyncEngine {
     // at a time and never as one list: a shop with 14,000 items would otherwise
     // hold 14,000 encoded payloads in memory before the first one is sent.
     final items = await store.allItems();
-    onProgress?.call('الأصناف', 0, items.length);
-    for (var i = 0; i < items.length; i += batch) {
+    final savedItems =
+        int.tryParse(await store.syncValue('sync.hist.item') ?? '') ?? 0;
+    final start = savedItems > 0 && savedItems < items.length ? savedItems : 0;
+    onProgress?.call('الأصناف', start, items.length);
+    for (var i = start; i < items.length; i += batch) {
       final slice = items.sublist(i, math.min(i + batch, items.length));
       await send([
         for (final item in slice)
@@ -223,6 +226,8 @@ class SyncEngine {
             'at': item.updatedAt,
           }
       ]);
+      await store.setSyncValue(
+          'sync.hist.item', '${math.min(i + batch, items.length)}');
       onProgress?.call('الأصناف', math.min(i + batch, items.length), items.length);
       // Let the screen paint and the bar answer while this runs.
       await Future<void>.delayed(Duration.zero);
@@ -268,9 +273,18 @@ class SyncEngine {
     }
 
     final totals = await store.importTotals();
+    // What is already up to the server, by date. A later launch asks only for
+    // that day and newer, so a shop with years of tickets never walks them
+    // again, and nothing newer than the cursor can be skipped.
+    final ticketFrom = await store.syncValue('sync.hist.ticketDate') ?? '';
+    // With a date cursor the window is small and starts again at its own
+    // first row; an offset from an older, longer window would step over the
+    // very rows the cursor was meant to find.
+    if (ticketFrom.isNotEmpty) await store.setSyncValue('sync.hist.ticket', '0');
     await pages('ticket', 'الفواتير', totals.tickets,
         (offset, limit) async {
-      final rows = await store.ticketsMatching(limit: limit, offset: offset);
+      final rows = await store.ticketsMatching(
+          from: ticketFrom, limit: limit, offset: offset);
       return [
         for (final ticket in rows)
           {
@@ -284,6 +298,10 @@ class SyncEngine {
           }
       ];
     });
+    final newest = await store.ticketsMatching(limit: 1);
+    if (newest.isNotEmpty) {
+      await store.setSyncValue('sync.hist.ticketDate', newest.first.createdAt);
+    }
     await pages('purchase', 'فواتير الموردين', totals.purchases,
         (offset, limit) async {
       // Read the page from the database, not the whole archive and then a
@@ -305,6 +323,22 @@ class SyncEngine {
 
     await store.setSyncValue(fullPushKey, '0');
     return SyncReport(pushed: pushed, duplicates: duplicates, left: 0);
+  }
+
+  /// Is there anything the server has not been told about? Three counts
+  /// against three stored offsets, and nothing else: a launch with nothing new
+  /// does no upload work and does not read a single row.
+  Future<bool> hasNewHistory() async {
+    if (await store.syncValue(fullPushKey) == '1') return true;
+    final totals = await store.importTotals();
+    final tickets =
+        int.tryParse(await store.syncValue('sync.hist.ticket') ?? '') ?? 0;
+    final purchases =
+        int.tryParse(await store.syncValue('sync.hist.purchase') ?? '') ?? 0;
+    if (totals.tickets > tickets || totals.purchases > purchases) return true;
+    final items = int.tryParse(await store.syncValue('sync.hist.item') ?? '') ?? 0;
+    if (items == 0) return true;
+    return false;
   }
 
   /// The catalogue, once, and then only what changed: the phone remembers the

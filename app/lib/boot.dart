@@ -224,7 +224,10 @@ class _BootState extends State<Boot> {
           // A shop signed in on a phone that has been selling sends what it
           // has up, once, behind the counter: items first, then the history a
           // page at a time, resuming where it stopped if this is cut short.
-          if (await store.syncValue(SyncEngine.fullPushKey) == '1') {
+          // The first launch after linking sends everything once. Every later
+          // launch asks one cheap question — is there anything new — and does
+          // nothing at all when the answer is no.
+          if (await engine.hasNewHistory()) {
             await engine.pushHistory(onProgress: (what, done, total) {
               if (!mounted) return;
               setState(() => _stepLabel =
