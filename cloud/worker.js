@@ -145,8 +145,11 @@ async function applyOp(env, op, deviceId, shopId) {
     `INSERT OR IGNORE INTO ops (id, entity, entity_id, action, rev, payload, at, device_id, received_at, shop_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(op.id, op.entity, op.entityId, op.action || 'upsert', rev,
-      JSON.stringify(op.payload ?? null), op.at || now(), deviceId, now(), shopId)
+    // The id the phone chose is unique on the phone; the row here is unique
+    // per shop, so two shops can carry the same ticket id without colliding.
+    .bind(`${shopId}:${op.id}`, op.entity, op.entityId, op.action || 'upsert',
+      rev, JSON.stringify(op.payload ?? null), op.at || now(), deviceId, now(),
+      shopId)
     .run();
   if (!inserted.meta || inserted.meta.changes === 0) return 'duplicate';
 
@@ -396,6 +399,37 @@ async function handle(request, env) {
     ).bind(device.shop_id || 'legacy', since).all();
     const items = (rows.results || []).map((r) => ({ id: r.entity_id, rev: r.rev, version: r.version, item: JSON.parse(r.payload) }));
     return json({ ok: true, version, since, count: items.length, items });
+  }
+
+  // One page of a shop's own history, by entity. The phone asks for a page at
+  // a time so a wiped phone can rebuild 49,000 tickets without holding them
+  // all in memory.
+  if (path === '/v1/history') {
+    const shopId = device.shop_id || 'legacy';
+    const entity = String(url.searchParams.get('entity') || '');
+    const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
+    const limit =
+      Math.min(500, Math.max(1, Number(url.searchParams.get('limit') || 200)));
+    if (!entity) return json({ ok: false, error: 'entity_required' }, 400);
+    const total = (await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM records WHERE shop_id = ? AND entity = ?')
+      .bind(shopId, entity).first())?.n ?? 0;
+    const rows = await env.DB.prepare(
+      `SELECT entity_id, rev, payload FROM records
+       WHERE shop_id = ? AND entity = ? ORDER BY entity_id LIMIT ? OFFSET ?`)
+      .bind(shopId, entity, limit, offset).all();
+    return json({
+      ok: true,
+      entity,
+      total,
+      offset,
+      count: (rows.results || []).length,
+      rows: (rows.results || []).map((r) => ({
+        id: r.entity_id,
+        rev: r.rev,
+        payload: JSON.parse(r.payload),
+      })),
+    });
   }
 
   if (path === '/v1/summary') {
