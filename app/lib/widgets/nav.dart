@@ -46,7 +46,12 @@ class AppNavBar extends StatelessWidget {
                 // different line from its neighbours.
                 child: SizedBox(
                   height: 56,
-                  child: Column(
+                  // The item is one height everywhere; where the bar is a
+                  // little shorter than the item, it shrinks by the pixel
+                  // instead of clipping the label.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -77,6 +82,7 @@ class AppNavBar extends StatelessWidget {
                       ),
                     ),
                     ],
+                    ),
                   ),
                 ),
               ),
