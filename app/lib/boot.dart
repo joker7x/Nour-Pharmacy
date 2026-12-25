@@ -14,6 +14,7 @@ import 'data/sync/sync_client.dart';
 import 'data/sync/sync_engine.dart';
 import 'data/providers.dart';
 import 'data/store_factory.dart';
+import 'features/boot/restore_screen.dart';
 import 'theme/tokens.dart';
 
 /// The one thing that happens before the counter opens: his old invoices are
@@ -45,6 +46,10 @@ class _BootState extends State<Boot> {
   String _stepLabel = '';
   int _stepDone = 0;
   int _stepTotal = 4;
+
+  /// A phone with a shop on the server and nothing on it opens on the
+  /// download instead of an empty counter.
+  bool _showRestore = false;
 
   /// How long it took before he could sell, in milliseconds.
   int _opened = 0;
@@ -109,9 +114,24 @@ class _BootState extends State<Boot> {
   Future<void> _import(List<Override> overrides) async {
     final store = ProviderContainer(overrides: overrides).read(storeProvider);
     _watchdog?.cancel();
+    // A shop that exists on the server and nothing on this phone is a phone
+    // that was wiped: it goes straight to the download, and the counter opens
+    // when the data is back. A shop that was never enrolled has nothing to
+    // pull, so it opens on its own empty counter and records from now on.
+    var restore = false;
+    try {
+      final token = await store.syncValue(SyncEngine.tokenKey);
+      if (token != null && token.isNotEmpty) {
+        restore = await store.itemsInStockCount() == 0 &&
+            await store.ticketCount() == 0;
+      }
+    } catch (_) {
+      restore = false;
+    }
     if (!mounted) return;
     setState(() {
       _ready = true;
+      _showRestore = restore;
       _opened = _clock.elapsedMilliseconds;
     });
     unawaited(_maintain(store));
@@ -231,6 +251,15 @@ class _BootState extends State<Boot> {
   Widget build(BuildContext context) {
     final overrides = _overrides;
     if (_ready && overrides != null) {
+      if (_showRestore) {
+        return ProviderScope(
+          overrides: overrides,
+          child: RestoreScreen(
+            onDone: () => setState(() => _showRestore = false),
+            onStartFresh: () => setState(() => _showRestore = false),
+          ),
+        );
+      }
       return ProviderScope(
         overrides: overrides,
         child: Stack(
