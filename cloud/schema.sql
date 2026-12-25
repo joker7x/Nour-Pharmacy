@@ -12,22 +12,24 @@ CREATE TABLE IF NOT EXISTS ops (
   payload     TEXT NOT NULL,
   at          TEXT NOT NULL,
   device_id   TEXT NOT NULL,
-  received_at TEXT NOT NULL
+  received_at TEXT NOT NULL,
+  shop_id     TEXT
 );
 CREATE INDEX IF NOT EXISTS ops_entity ON ops(entity, entity_id);
 CREATE INDEX IF NOT EXISTS ops_at ON ops(at);
 
 -- The newest state of each record, folded from ops. A lower rev never wins.
 CREATE TABLE IF NOT EXISTS records (
+  shop_id    TEXT NOT NULL DEFAULT 'legacy',
   entity     TEXT NOT NULL,
   entity_id  TEXT NOT NULL,
   action     TEXT NOT NULL,
   rev        INTEGER NOT NULL DEFAULT 1,
   payload    TEXT NOT NULL,
   updated_at TEXT NOT NULL,
-  PRIMARY KEY (entity, entity_id)
+  PRIMARY KEY (shop_id, entity, entity_id)
 );
-CREATE INDEX IF NOT EXISTS records_entity ON records(entity);
+CREATE INDEX IF NOT EXISTS records_entity ON records(shop_id, entity);
 
 -- One row per phone. The token is a hash; the phone keeps the only copy.
 CREATE TABLE IF NOT EXISTS devices (

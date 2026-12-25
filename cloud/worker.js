@@ -139,33 +139,34 @@ async function deviceFrom(request, env) {
 }
 
 // Applies one op inside the same statement batch as the record fold.
-async function applyOp(env, op, deviceId) {
+async function applyOp(env, op, deviceId, shopId) {
   const rev = Number(op.rev || 1);
   const inserted = await env.DB.prepare(
-    `INSERT OR IGNORE INTO ops (id, entity, entity_id, action, rev, payload, at, device_id, received_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT OR IGNORE INTO ops (id, entity, entity_id, action, rev, payload, at, device_id, received_at, shop_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(op.id, op.entity, op.entityId, op.action || 'upsert', rev,
-      JSON.stringify(op.payload ?? null), op.at || now(), deviceId, now())
+      JSON.stringify(op.payload ?? null), op.at || now(), deviceId, now(), shopId)
     .run();
   if (!inserted.meta || inserted.meta.changes === 0) return 'duplicate';
 
   if ((op.action || 'upsert') === 'delete') {
-    await env.DB.prepare('DELETE FROM records WHERE entity = ? AND entity_id = ?')
-      .bind(op.entity, op.entityId).run();
+    await env.DB.prepare(
+      'DELETE FROM records WHERE shop_id = ? AND entity = ? AND entity_id = ?')
+      .bind(shopId, op.entity, op.entityId).run();
   } else {
     const version = Number((await env.DB.prepare("SELECT value FROM meta WHERE key = 'catalog_version'").first())?.value ?? 0) + 1;
     await env.DB.prepare(
-      `INSERT INTO records (entity, entity_id, action, rev, payload, updated_at, version)
-       VALUES (?, ?, 'upsert', ?, ?, ?, ?)
-       ON CONFLICT(entity, entity_id) DO UPDATE SET
+      `INSERT INTO records (shop_id, entity, entity_id, action, rev, payload, updated_at, version)
+       VALUES (?, ?, ?, 'upsert', ?, ?, ?, ?)
+       ON CONFLICT(shop_id, entity, entity_id) DO UPDATE SET
          action = 'upsert',
          rev = excluded.rev,
          payload = CASE WHEN excluded.rev >= records.rev THEN excluded.payload ELSE records.payload END,
          updated_at = excluded.updated_at,
          version = excluded.version`
     )
-      .bind(op.entity, op.entityId, rev, JSON.stringify(op.payload ?? null), now(), version).run();
+      .bind(shopId, op.entity, op.entityId, rev, JSON.stringify(op.payload ?? null), now(), version).run();
   }
   if (op.entity === 'item') {
     await env.DB.prepare(
@@ -380,7 +381,7 @@ async function handle(request, env) {
         duplicates.push({ id: op && op.id ? op.id : null, reason: 'malformed' });
         continue;
       }
-      const result = await applyOp(env, op, device.id);
+      const result = await applyOp(env, op, device.id, device.shop_id || 'legacy');
       (result === 'accepted' ? accepted : duplicates).push(op.id);
     }
     return json({ ok: true, accepted, duplicates });
@@ -391,21 +392,22 @@ async function handle(request, env) {
     const version = Number((await env.DB.prepare("SELECT value FROM meta WHERE key = 'catalog_version'").first())?.value ?? 0);
     const rows = await env.DB.prepare(
       `SELECT entity_id, rev, version, payload FROM records
-       WHERE entity = 'item' AND version > ? ORDER BY version`
-    ).bind(since).all();
+       WHERE shop_id = ? AND entity = 'item' AND version > ? ORDER BY version`
+    ).bind(device.shop_id || 'legacy', since).all();
     const items = (rows.results || []).map((r) => ({ id: r.entity_id, rev: r.rev, version: r.version, item: JSON.parse(r.payload) }));
     return json({ ok: true, version, since, count: items.length, items });
   }
 
   if (path === '/v1/summary') {
-    const tickets = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(json_extract(payload, '$.grandTotal')), 0) AS total FROM records WHERE entity = 'ticket' AND json_extract(payload, '$.type') = 'cash'").first();
-    const byEntity = await env.DB.prepare('SELECT entity, COUNT(*) AS n FROM records GROUP BY entity ORDER BY entity').all();
+    const shopId = device.shop_id || 'legacy';
+    const tickets = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(json_extract(payload, '$.grandTotal')), 0) AS total FROM records WHERE shop_id = ? AND entity = 'ticket' AND json_extract(payload, '$.type') = 'cash'").bind(shopId).first();
+    const byEntity = await env.DB.prepare('SELECT entity, COUNT(*) AS n FROM records WHERE shop_id = ? GROUP BY entity ORDER BY entity').bind(shopId).all();
     return json({ ok: true, tickets: tickets?.n ?? 0, cashTotal: tickets?.total ?? 0, entities: byEntity.results || [] });
   }
 
   if (path.startsWith('/v1/record/')) {
     const [, , , entity, id] = path.split('/');
-    const row = await env.DB.prepare('SELECT * FROM records WHERE entity = ? AND entity_id = ?').bind(entity, id).first();
+    const row = await env.DB.prepare('SELECT * FROM records WHERE shop_id = ? AND entity = ? AND entity_id = ?').bind(device.shop_id || 'legacy', entity, id).first();
     if (!row) return json({ ok: false, error: 'not_found' }, 404);
     return json({ ok: true, record: { ...row, payload: JSON.parse(row.payload) } });
   }
