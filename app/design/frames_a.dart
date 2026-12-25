@@ -83,10 +83,6 @@ Widget keypad({double h = 42}) => Column(
           ),
         Row(
           children: [
-            Expanded(child: key(0)),
-            const SizedBox(width: 6),
-            Expanded(child: key(0)),
-            const SizedBox(width: 6),
             Expanded(
               child: Container(
                 height: h,
@@ -95,7 +91,37 @@ Widget keypad({double h = 42}) => Column(
                   color: p.tint,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(Icons.backspace_outlined, size: 18, color: p.accent),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.backspace_outlined, size: 15, color: p.accent),
+                    const SizedBox(width: 4),
+                    Text('مسح',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: p.accent)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(child: key(0)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Container(
+                height: h,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.line.withValues(alpha: 0.7)),
+                ),
+                child: Text('00',
+                    style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        color: p.ink)),
               ),
             ),
           ],
@@ -171,7 +197,7 @@ Widget saleBehind({bool dim = false}) {
                         fontSize: 19,
                         fontWeight: FontWeight.w700,
                         color: p.ink)),
-                Text('٣ أصناف',
+                Text('3 أصناف',
                     style: TextStyle(fontSize: 11, color: p.muted)),
               ],
             ),
@@ -318,7 +344,7 @@ Widget frameA1() => Stack(
                             fontWeight: FontWeight.w700,
                             color: p.ink)),
                     const Spacer(),
-                    Text('٣ أصناف',
+                    Text('3 أصناف',
                         style: TextStyle(fontSize: 11.5, color: p.muted)),
                   ],
                 ),

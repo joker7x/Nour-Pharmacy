@@ -133,7 +133,7 @@ Widget frameC1() => _page([
         ),
       ),
       const Spacer(flex: 3),
-      _primary('حمّل الداتا من السيرفر'),
+      _primary('حمّل 49,250 فاتورة و14,183 صنف'),
       const SizedBox(height: 10),
       _ghost('ابدأ من غير داتا'),
       const SizedBox(height: 12),
@@ -157,7 +157,7 @@ Widget frameC2() => _page([
       const Spacer(flex: 3),
       Row(
         children: [
-          Text('الوقت الباقي حوالي ٤ دقايق',
+          Text('الوقت الباقي حوالي 4 دقايق',
               style: TextStyle(fontSize: 12, color: pc.muted)),
           const Spacer(),
           Text('30%',

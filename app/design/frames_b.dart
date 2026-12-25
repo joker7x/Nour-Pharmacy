@@ -70,7 +70,7 @@ Widget moveRow(String time, String name, String amount,
 /// B1 — a drawer card at the top, the movement under it, one sticky bar.
 Widget frameB1() => Column(
       children: [
-        head('الخزنة والوردية', 'وردية ٣ · ٢٥/١٢/٢٠٢٦'),
+        head('الخزنة والوردية', 'وردية 3 · 25/12/2026'),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -143,19 +143,19 @@ Widget frameB1() => Column(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                 child: Column(
                   children: [
-                    moveRow('٠٩:٠٠', 'بداية الوردية', '500.00', balance: '500.00'),
+                    moveRow('09:00', 'بداية الوردية', '500.00', balance: '500.00'),
                     Divider(height: 1, color: pb.line),
-                    moveRow('١٠:١٢', 'فاتورة بيع 49248', '173.00',
+                    moveRow('10:12', 'فاتورة بيع 49248', '173.00',
                         balance: '673.00'),
-                    moveRow('١١:٤٠', 'فاتورة بيع 49249', '2,480.00',
+                    moveRow('11:40', 'فاتورة بيع 49249', '2,480.00',
                         balance: '3,153.00'),
-                    moveRow('١٣:٠٥', 'فاتورة بيع 49250', '2,467.00',
+                    moveRow('13:05', 'فاتورة بيع 49250', '2,467.00',
                         balance: '5,620.00'),
-                    moveRow('١٤:٢٠', 'مصروف · كهربا', '−1,200.00',
+                    moveRow('14:20', 'مصروف · كهربا', '−1,200.00',
                         out: true, balance: '4,420.00'),
-                    moveRow('١٨:٥٥', 'فاتورة بيع 49251', '123.50',
+                    moveRow('18:55', 'فاتورة بيع 49251', '123.50',
                         balance: '4,543.50'),
-                    moveRow('١٩:٣٠', 'مرتجع فاتورة 49244', '−485.51',
+                    moveRow('19:30', 'مرتجع فاتورة 49244', '−485.51',
                         out: true, balance: '4,057.99', strong: true),
                   ],
                 ),
@@ -238,7 +238,7 @@ Widget _mini(String label, String value) => Column(
 /// B2 — two columns: what came in, what went out, side by side.
 Widget frameB2() => Column(
       children: [
-        head('الخزنة', 'وردية ٣ · ٢٥/١٢/٢٠٢٦'),
+        head('الخزنة', 'وردية 3 · 25/12/2026'),
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 16),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -274,9 +274,9 @@ Widget frameB2() => Column(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 2),
                         child: Column(children: [
-                          moveRow('١٠:١٢', 'فاتورة 49248', '173.00'),
-                          moveRow('١١:٤٠', 'فاتورة 49249', '2,480.00'),
-                          moveRow('١٣:٠٥', 'فاتورة 49250', '2,467.00'),
+                          moveRow('10:12', '#49248', '173.00'),
+                          moveRow('11:40', '#49249', '2,480.00'),
+                          moveRow('13:05', '#49250', '2,467.00'),
                         ]),
                       ),
                     ],
@@ -292,8 +292,8 @@ Widget frameB2() => Column(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 2),
                         child: Column(children: [
-                          moveRow('١٤:٢٠', 'كهربا', '−1,200.00', out: true),
-                          moveRow('١٩:٣٠', 'مرتجع 49244', '−485.51', out: true),
+                          moveRow('14:20', 'كهربا', '−1,200.00', out: true),
+                          moveRow('19:30', 'مرتجع 49244', '−485.51', out: true),
                         ]),
                       ),
                       const SizedBox(height: 8),
@@ -412,7 +412,7 @@ Widget _columnHead(String text, Color color) => Container(
 /// B3 — a statement: one column, the balance running in the margin.
 Widget frameB3() => Column(
       children: [
-        head('كشف الخزنة', '٢٥ ديسمبر · وردية ٣'),
+        head('كشف الخزنة', '25 ديسمبر · وردية 3'),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -442,19 +442,19 @@ Widget frameB3() => Column(
                     Divider(height: 1, color: pb.line),
                     const SizedBox(height: 4),
                     _group('الصبح'),
-                    moveRow('١٠:١٢', 'فاتورة بيع 49248', '+173.00',
+                    moveRow('10:12', 'فاتورة بيع 49248', '+173.00',
                         balance: '673.00'),
-                    moveRow('١١:٤٠', 'فاتورة بيع 49249', '+2,480.00',
+                    moveRow('11:40', 'فاتورة بيع 49249', '+2,480.00',
                         balance: '3,153.00'),
                     _group('بعد الضهر'),
-                    moveRow('١٣:٠٥', 'فاتورة بيع 49250', '+2,467.00',
+                    moveRow('13:05', 'فاتورة بيع 49250', '+2,467.00',
                         balance: '5,620.00'),
-                    moveRow('١٤:٢٠', 'كهربا · مصروف', '−1,200.00',
+                    moveRow('14:20', 'كهربا · مصروف', '−1,200.00',
                         out: true, balance: '4,420.00'),
                     _group('بالليل'),
-                    moveRow('١٨:٥٥', 'فاتورة بيع 49251', '+123.50',
+                    moveRow('18:55', 'فاتورة بيع 49251', '+123.50',
                         balance: '4,543.50'),
-                    moveRow('١٩:٣٠', 'مرتجع فاتورة 49244', '−485.51',
+                    moveRow('19:30', 'مرتجع فاتورة 49244', '−485.51',
                         out: true, balance: '4,057.99'),
                     const SizedBox(height: 6),
                     Divider(height: 1, color: pb.line),
