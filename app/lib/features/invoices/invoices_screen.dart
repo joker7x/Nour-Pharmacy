@@ -3,6 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
+import 'package:printing/printing.dart';
+
+import '../../data/doc_barcode.dart';
+import '../../features/receipt/receipt_pdf.dart';
+import '../../features/receipt/receipt_png.dart';
 import '../../data/invoice_filter.dart';
 import '../../data/providers.dart';
 import 'filter_sheet.dart';
@@ -65,12 +70,21 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     );
     if (!mounted) return;
     final shown = rows.where((t) => t.status != 'voided').toList();
+    final landed = shown.isEmpty ? 0 : _where.clamp(0, shown.length - 1);
     setState(() {
       _summary = summary;
       _rows = shown;
+      _index = landed;
       _hasMore = rows.length == _page;
       _loading = false;
     });
+    // He comes back to the ticket he was reading, not to the top of the reel.
+    if (landed > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_pager.hasClients) return;
+        _pager.jumpToPage(landed);
+      });
+    }
   }
 
   Future<void> _loadMore() async {
@@ -105,261 +119,395 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     await _reload();
   }
 
+  /// Where he stopped in the reel. It survives leaving the archive and coming
+  /// back, so a ticket he was reading is the ticket he lands on.
+  static int _where = 0;
+
+  int _index = 0;
+  // Built where he left it, so the first frame is already his ticket.
+  late final PageController _pager = PageController(initialPage: _where);
+
+  /// The card of the page he is on, so صورة sends this ticket and not another.
+  final GlobalKey _cardKey = GlobalKey();
+
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
+    final tickets = _rows;
+    final total = _summary.count;
+    final current =
+        tickets.isEmpty ? null : tickets[_index.clamp(0, tickets.length - 1)];
     return Scaffold(
       bottomNavigationBar: const AppNavBar(active: 1),
       body: SafeArea(
-        child: Builder(
-          builder: (context) {
-            final tickets = _rows;
-            final total = _summary.total;
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                  child: Row(
+        child: _loading
+            ? Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: palette.accent),
+                ),
+              )
+            : tickets.isEmpty
+                ? Center(
+                    child: Text('مفيش فواتير في الفترة دي',
+                        style:
+                            TextStyle(fontSize: 13, color: palette.muted)),
+                  )
+                : Stack(
                     children: [
-                      InkWell(
-                        onTap: _openFilter,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Row(
-                            children: [
-                              Icon(Icons.filter_list,
-                                  size: 22,
-                                  color: _filter.narrowed > 0
-                                      ? palette.accent
-                                      : palette.ink),
-                              const SizedBox(width: 4),
-                              Text(
-                                  _filter.narrowed > 0
-                                      ? 'فلتر ${_filter.narrowed}'
-                                      : 'فلتر',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: _filter.narrowed > 0
-                                          ? palette.accent
-                                          : palette.ink)),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
                       Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(
-                              '${groupDigits(_summary.count)} ${invoicesWord(_summary.count)} · ${total.grouped}',
-                              style: TextStyle(
-                                  fontSize: 12, color: palette.muted)),
-                          Text('الفواتير والأرشيف',
-                              style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                  color: palette.ink,
-                                  letterSpacing: -0.6)),
+                          Expanded(
+                            child: PageView.builder(
+                              controller: _pager,
+                              scrollDirection: Axis.vertical,
+                              itemCount: tickets.length,
+                              onPageChanged: (i) {
+                                _where = i;
+                                if (mounted) setState(() => _index = i);
+                                if (i >= tickets.length - 5) _loadMore();
+                              },
+                              itemBuilder: (context, i) =>
+                                  _reelPage(tickets[i], i, total),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                            child: _actionsRow(current),
+                          ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    border: Border.symmetric(
-                        horizontal: BorderSide(color: palette.line)),
-                  ),
-                  child: Row(
-                    children: [
-                      Text(_filter.periodLabel,
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: palette.ink)),
-                      if (_filter.status != null) ...[
-                        const SizedBox(width: 8),
-                        Text(_filter.status == 'returned' ? 'مرتجعة' : 'مكتملة',
-                            style:
-                                TextStyle(fontSize: 12, color: palette.muted)),
-                      ],
-                      if (_filter.narrowed > 0) ...[
-                        const SizedBox(width: 8),
-                        InkWell(
-                          onTap: _clearFilter,
-                          borderRadius: BorderRadius.circular(Radii.pill),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            child: Row(
-                              children: [
-                                Icon(Icons.close,
-                                    size: 13, color: palette.onHot),
-                                const SizedBox(width: 2),
-                                Text('مسح',
-                                    style: TextStyle(
-                                        fontSize: 11, color: palette.onHot)),
-                              ],
-                            ),
-                          ),
+                      Positioned(
+                        left: 10,
+                        top: 60,
+                        child: Column(
+                          children: [
+                            _wherePill('${groupDigits(_index + 1)} / '
+                                '${groupDigits(total)}'),
+                            const SizedBox(height: 12),
+                            Icon(Icons.keyboard_arrow_up,
+                                size: 18, color: palette.line),
+                            const SizedBox(height: 4),
+                            Container(
+                                width: 3, height: 26, color: palette.accent),
+                            const SizedBox(height: 4),
+                            Icon(Icons.keyboard_arrow_down,
+                                size: 18, color: palette.line),
+                          ],
                         ),
-                      ],
-                      const Spacer(),
-                      Text(
-                          _filter.narrowed == 0
-                              ? 'كل الفواتير من غير فلتر'
-                              : 'الفلتر شغّال على الفواتير اللي تحت',
-                          style:
-                              TextStyle(fontSize: 10.5, color: palette.muted)),
+                      ),
                     ],
                   ),
-                ),
-                Expanded(
-                  child: _loading
-                      ? Center(
-                          child: SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: palette.accent),
-                          ),
-                        )
-                      : tickets.isEmpty
-                          ? Center(
-                              child: Text('مفيش فواتير في الفترة دي',
-                                  style: TextStyle(
-                                      fontSize: 13, color: palette.muted)),
-                            )
-                          : NotificationListener<ScrollNotification>(
-                              onNotification: (note) {
-                                if (note.metrics.pixels >
-                                    note.metrics.maxScrollExtent - 400) {
-                                  _loadMore();
-                                }
-                                return false;
-                              },
-                              child: ListView.separated(
-                                padding: EdgeInsets.zero,
-                                itemCount: tickets.length + (_hasMore ? 1 : 0),
-                                separatorBuilder: (_, __) =>
-                                    Divider(height: 1, color: palette.line),
-                                itemBuilder: (context, i) {
-                                  if (i >= tickets.length) {
-                                    return Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 14),
-                                      child: Center(
-                                        child: Text(
-                                            _more
-                                                ? 'بيجيب الباقي…'
-                                                : 'لسه فيه ${_summary.count - tickets.length} فاتورة — اسحب لتحت',
-                                            style: TextStyle(
-                                                fontSize: 11.5,
-                                                color: palette.muted)),
-                                      ),
-                                    );
-                                  }
-                                  final ticket = tickets[i];
-                                  return InkWell(
-                                    onTap: () =>
-                                        context.push('/receipt', extra: ticket),
-                                    onLongPress: () => _actions(ticket),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 20, vertical: 12),
-                                      child: Row(
-                                        children: [
-                                          MoneyText(ticket.grandTotal,
-                                              size: 15),
-                                          const Spacer(),
-                                          Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.end,
-                                            children: [
-                                              Text(
-                                                  'فاتورة رقم ${ticket.ticketNumber}',
-                                                  style: TextStyle(
-                                                      fontSize: 13.5,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      color: palette.ink)),
-                                              Text(
-                                                _subtitle(ticket),
-                                                style: TextStyle(
-                                                    fontSize: 10.5,
-                                                    color: palette.muted),
-                                              ),
-                                              // Why this row is here, when he searched:
-                                              // the number, the name on it, or an
-                                              // item inside it.
-                                              if (_matchedLabel(ticket) != null)
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.only(
-                                                          top: 2),
-                                                  child: Container(
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                        horizontal: 6,
-                                                        vertical: 1),
-                                                    decoration: BoxDecoration(
-                                                      color: palette.tint,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              Radii.pill),
-                                                    ),
-                                                    child: Text(
-                                                      _matchedLabel(ticket)!,
-                                                      style: TextStyle(
-                                                          fontSize: 9.5,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                          color:
-                                                              palette.accent),
-                                                    ),
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                          const SizedBox(width: 4),
-                                          // The dot is the same dot, the
-                                          // target is a fingertip: 44 square,
-                                          // and held in from the screen edge.
-                                          // A control a thumb cannot land on
-                                          // is a control that is not there.
-                                          SizedBox(
-                                            width: 44,
-                                            height: 44,
-                                            child: InkWell(
-                                              onTap: () => _actions(ticket),
-                                              borderRadius:
-                                                  BorderRadius.circular(22),
-                                              child: Center(
-                                                child: Icon(Icons.more_vert,
-                                                    size: 18,
-                                                    color: palette.muted),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                ),
-              ],
-            );
-          },
-        ),
       ),
     );
+  }
+
+  Widget _wherePill(String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: kPalette.ink.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(Radii.pill),
+        ),
+        child: Text(text,
+            textDirection: TextDirection.ltr,
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: kPalette.muted)),
+      );
+
+  /// One ticket, the whole of it, as a page of the reel.
+  Widget _reelPage(PosTicket ticket, int index, int total) {
+    final palette = kPalette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: InkWell(
+                  onTap: () => Navigator.of(context).maybePop(),
+                  borderRadius: BorderRadius.circular(22),
+                  child: Center(
+                    child: Icon(Icons.arrow_back_ios_new,
+                        size: 17, color: palette.ink),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('فاتورة ${ticket.ticketNumber}',
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: palette.ink)),
+                  Text('${_day(ticket)} · ${ticket.time}',
+                      textDirection: TextDirection.ltr,
+                      style:
+                          TextStyle(fontSize: 11.5, color: palette.muted)),
+                ],
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: InkWell(
+                  onTap: () => _actions(ticket),
+                  borderRadius: BorderRadius.circular(22),
+                  child: Center(
+                    child:
+                        Icon(Icons.more_vert, size: 20, color: palette.ink),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: Center(
+                    child: RepaintBoundary(
+                      key: index == _index ? _cardKey : null,
+                      child: _card(ticket),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(PosTicket ticket) {
+    final palette = kPalette;
+    final change = ticket.changeAmount;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(color: palette.line.withValues(alpha: 0.6)),
+      ),
+      child: Column(
+        children: [
+          Text(ticket.grandTotal.grouped,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1,
+                  color: palette.ink)),
+          const SizedBox(height: 2),
+          Text(
+              ticket.type == 'return'
+                  ? 'مرتجع نقدي'
+                  : (change.isZero
+                      ? 'مدفوع نقداً'
+                      : 'مدفوع نقداً · الباقي ${change.grouped}'),
+              textDirection: TextDirection.ltr,
+              style: TextStyle(fontSize: 11.5, color: palette.muted)),
+          if (ticket.status == 'voided' || ticket.status == 'returned')
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(ticket.status == 'voided' ? 'ملغاة' : 'مرتجعة',
+                  style: TextStyle(fontSize: 11.5, color: palette.danger)),
+            ),
+          if (_matchedLabel(ticket) != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: palette.tint,
+                  borderRadius: BorderRadius.circular(Radii.pill),
+                ),
+                child: Text(_matchedLabel(ticket)!,
+                    style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
+                        color: palette.accent)),
+              ),
+            ),
+          const SizedBox(height: 14),
+          Divider(height: 1, color: palette.line),
+          const SizedBox(height: 10),
+          for (final line in ticket.lines)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(line.name,
+                            style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: palette.ink)),
+                        Text(_lineQty(line),
+                            style: TextStyle(
+                                fontSize: 11, color: palette.muted)),
+                      ],
+                    ),
+                  ),
+                  Text(line.lineTotal.grouped,
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink)),
+                ],
+              ),
+            ),
+          const SizedBox(height: 6),
+          Divider(height: 1, color: palette.line),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Text('الإجمالي',
+                  style: TextStyle(fontSize: 13, color: palette.muted)),
+              const Spacer(),
+              Text(ticket.grandTotal.grouped,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: palette.ink)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 25/12/2026, the way it is written on paper here.
+  String _day(PosTicket ticket) {
+    final at = DateTime.tryParse(ticket.createdAt);
+    if (at == null) return ticket.date;
+    final two = (int value) => value.toString().padLeft(2, '0');
+    return '${two(at.day)}/${two(at.month)}/${at.year}';
+  }
+
+  /// `2 شريط · 8.75` — how it was sold, and what one of it costs.
+  String _lineQty(SaleLine line) {
+    final parts = <String>[];
+    if (line.packs > 0) parts.add(kBoxes.of(line.packs));
+    if (line.units > 0) parts.add('${line.units} شريط');
+    final how = parts.join(' + ');
+    if (how.isEmpty) return '';
+    final each = line.packs > 0 ? line.salesPrice : line.unitPrice;
+    return '${how} · ${each.grouped}';
+  }
+
+  Widget _actionsRow(PosTicket? ticket) {
+    final palette = kPalette;
+    Widget button(String label, IconData icon, VoidCallback? onPressed) =>
+        Expanded(
+          child: Container(
+            height: 46,
+            decoration: BoxDecoration(
+              color: palette.surface,
+              borderRadius: BorderRadius.circular(Radii.button),
+              border: Border.all(color: palette.line),
+            ),
+            child: InkWell(
+              onTap: onPressed,
+              borderRadius: BorderRadius.circular(Radii.button),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 17, color: palette.ink),
+                  const SizedBox(width: 6),
+                  Text(label,
+                      style: TextStyle(fontSize: 12.5, color: palette.ink)),
+                ],
+              ),
+            ),
+          ),
+        );
+    return Row(
+      children: [
+        button('طباعة', Icons.print_outlined,
+            ticket == null ? null : () => _printTicket(ticket)),
+        const SizedBox(width: 8),
+        button('مشاركة', Icons.ios_share,
+            ticket == null ? null : () => _shareTicket(ticket)),
+        const SizedBox(width: 8),
+        button('صورة', Icons.image_outlined,
+            ticket == null ? null : () => _shareTicketImage(ticket)),
+      ],
+    );
+  }
+
+  /// The shop's own name and number, the ones he typed in الإعدادات.
+  Future<Map<String, String>> _shopValues() async {
+    final values = await ref.read(storeProvider).appSettings();
+    return {
+      'name': values['shop_name'] ?? 'صيدلية النور',
+      'phone': values['shop_phone'] ?? '',
+    };
+  }
+
+  Future<void> _printTicket(PosTicket ticket) async {
+    final values = await _shopValues();
+    final barcode = DocBarcode.decode(values['barcode.receipt']);
+    final bytes = await receiptPdf(
+      ticket,
+      pharmacy: values['name']!,
+      phone: values['phone']!,
+      barcode: barcode,
+      oversold: const <int>{},
+    );
+    await Printing.layoutPdf(
+      onLayout: (_) async => bytes,
+      name: 'receipt-${ticket.ticketNumber}',
+    );
+  }
+
+  Future<void> _shareTicket(PosTicket ticket) async {
+    final values = await _shopValues();
+    final barcode = DocBarcode.decode(values['barcode.receipt']);
+    final bytes = await receiptPdf(
+      ticket,
+      pharmacy: values['name']!,
+      phone: values['phone']!,
+      barcode: barcode,
+      oversold: const <int>{},
+    );
+    await Printing.sharePdf(
+      bytes: bytes,
+      filename: 'receipt-${ticket.ticketNumber}.pdf',
+    );
+  }
+
+  Future<void> _shareTicketImage(PosTicket ticket) async {
+    try {
+      final file = await captureReceiptPng(_cardKey);
+      await ReceiptSharer().shareImage(
+        file.path,
+        text:
+            'فاتورة رقم ${ticket.ticketNumber} · ${ticket.grandTotal.grouped}',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ماحصلش المشاركة: $error')),
+      );
+    }
   }
 
   /// What the search matched on this row, or null when he is not searching.
@@ -374,17 +522,6 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       case InvoiceMatch.none:
         return null;
     }
-  }
-
-  /// `11:20 · كاش · 3 أصناف`, with the state spelled out when the ticket is
-  /// not a plain sale.
-  String _subtitle(PosTicket ticket) {
-    final state = switch (ticket.status) {
-      'voided' => ' · ملغاة',
-      'returned' => ' · مرتجعة',
-      _ => ticket.type == 'return' ? ' · مرتجع' : '',
-    };
-    return '${ticket.time} · كاش · ${kItems.of(ticket.lines.length)}$state';
   }
 
   Future<void> _actions(PosTicket ticket) async {
@@ -421,6 +558,9 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                 ],
               ),
             ),
+            _sheetRow(sheetContext, 'فلتر الأرشيف', 'filter'),
+            if (_filter.narrowed > 0)
+              _sheetRow(sheetContext, 'مسح الفلتر', 'clear_filter'),
             if (!isReturn) _sheetRow(sheetContext, 'تعديل الفاتورة', 'edit'),
             if (!isReturn)
               _sheetRow(
@@ -446,6 +586,10 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     );
     if (!mounted || choice == null || choice == 'cancel') return;
     switch (choice) {
+      case 'filter':
+        await _openFilter();
+      case 'clear_filter':
+        await _clearFilter();
       case 'edit':
         await context.push('/sale', extra: ticket);
         if (!mounted) return;
