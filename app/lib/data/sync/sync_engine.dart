@@ -204,21 +204,29 @@ class SyncEngine {
       }
     }
 
-    // The shelf first: it is what the till needs to sell a box.
+    // The shelf first: it is what the till needs to sell a box. Built a batch
+    // at a time and never as one list: a shop with 14,000 items would otherwise
+    // hold 14,000 encoded payloads in memory before the first one is sent.
     final items = await store.allItems();
     onProgress?.call('الأصناف', 0, items.length);
-    await send([
-      for (final item in items)
-        {
-          'id': 'hist:item:${item.id}',
-          'entity': 'item',
-          'entityId': '${item.id}',
-          'action': 'upsert',
-          'rev': item.rev,
-          'payload': item.toJson(),
-          'at': item.updatedAt,
-        }
-    ]);
+    for (var i = 0; i < items.length; i += batch) {
+      final slice = items.sublist(i, math.min(i + batch, items.length));
+      await send([
+        for (final item in slice)
+          {
+            'id': 'hist:item:${item.id}',
+            'entity': 'item',
+            'entityId': '${item.id}',
+            'action': 'upsert',
+            'rev': item.rev,
+            'payload': item.toJson(),
+            'at': item.updatedAt,
+          }
+      ]);
+      onProgress?.call('الأصناف', math.min(i + batch, items.length), items.length);
+      // Let the screen paint and the bar answer while this runs.
+      await Future<void>.delayed(Duration.zero);
+    }
     onProgress?.call('الأصناف', items.length, items.length);
 
     final vendors = await store.vendors();
@@ -253,6 +261,9 @@ class SyncEngine {
         offset += ops.length;
         await store.setSyncValue('sync.hist.$entity', '$offset');
         onProgress?.call(label, offset, total);
+        // One batch in hand at a time, and a frame between batches so the
+        // counter stays alive while the history goes up.
+        await Future<void>.delayed(Duration.zero);
       }
     }
 
@@ -275,9 +286,11 @@ class SyncEngine {
     });
     await pages('purchase', 'فواتير الموردين', totals.purchases,
         (offset, limit) async {
-      final rows = await store.purchasesBetween('0000-01-01', '9999-12-31');
+      // Read the page from the database, not the whole archive and then a
+      // slice of it: the old way loaded every supplier invoice on every page.
+      final rows = await store.purchasesMatching(limit: limit, offset: offset);
       return [
-        for (final purchase in rows.skip(offset).take(limit))
+        for (final purchase in rows)
           {
             'id': 'hist:purchase:${purchase.id}',
             'entity': 'purchase',

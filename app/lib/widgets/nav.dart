@@ -69,8 +69,11 @@ class AppNavBar extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       kNavDests[i].label,
+                      // The label owns its own line height, so the item adds up
+                      // to less than its 56 and never overflows the bar.
                       style: TextStyle(
                         fontSize: 10,
+                        height: 1.0,
                         fontWeight:
                             i == active ? FontWeight.w600 : FontWeight.w400,
                         color: i == active ? palette.accent : palette.muted,
