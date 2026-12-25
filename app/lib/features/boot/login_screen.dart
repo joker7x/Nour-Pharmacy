@@ -12,8 +12,16 @@ import '../../theme/tokens.dart';
 /// the same shop on another phone, and a phone that already has data keeps it:
 /// signing up makes what is on this phone the shop's data.
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen(
-      {super.key, required this.onDone, this.hasLocalData = false});
+  const LoginScreen({
+    super.key,
+    required this.onDone,
+    this.hasLocalData = false,
+    this.reason,
+  });
+
+  /// Why he is being asked, in his words, when the token was cut off rather
+  /// than this being a first open.
+  final String? reason;
 
   final VoidCallback onDone;
 
@@ -136,6 +144,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           fontWeight: FontWeight.w800,
                           color: palette.ink)),
                   const SizedBox(height: 6),
+                  if (widget.reason != null) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: palette.warm,
+                        borderRadius: BorderRadius.circular(Radii.field),
+                      ),
+                      child: Text(widget.reason!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 12.5, color: palette.onWarm)),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   Text(
                       widget.hasLocalData
                           ? 'ادخل برقم الموبايل وكلمة السر، وداتا الصيدلية اللي على الموبايل ده تبقى بتاعتك.'
