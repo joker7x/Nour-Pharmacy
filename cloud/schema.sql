@@ -45,3 +45,11 @@ CREATE TABLE IF NOT EXISTS meta (
 
 -- What the phone asks for when it wants only what changed: one number.
 INSERT OR IGNORE INTO meta(key, value) VALUES ('catalog_version', '0');
+
+-- One row per attempt at the shop code, so a stranger cannot sit there
+-- guessing it. Read as "how many tries from this address in the last hour".
+CREATE TABLE IF NOT EXISTS attempts (
+  key TEXT NOT NULL,
+  at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS attempts_key ON attempts(key, at);

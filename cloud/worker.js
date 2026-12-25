@@ -14,6 +14,28 @@ const json = (body, status = 200) =>
 
 const now = () => new Date().toISOString();
 
+// The shop code is the one thing a stranger could use to claim his data, so it
+// has to be long enough not to be guessed and it is refused if it is weak.
+function codeProblem(code) {
+  if (code.length < 12) return 'code_too_short';
+  if (!/[a-z]/i.test(code)) return 'code_needs_a_letter';
+  if (!/[0-9]/.test(code)) return 'code_needs_a_digit';
+  if (new Set(code.toLowerCase()).size < 5) return 'code_too_repetitive';
+  return null;
+}
+
+// Ten tries an hour from one address. The counter lives in the database so it
+// survives the worker being restarted.
+async function tooManyAttempts(env, request, bucket) {
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  const key = `${bucket}:${ip}`;
+  const hourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
+  const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM attempts WHERE key = ? AND at > ?').bind(key, hourAgo).first();
+  if ((row?.n ?? 0) >= 10) return true;
+  await env.DB.prepare('INSERT INTO attempts (key, at) VALUES (?, ?)').bind(key, now()).run();
+  return false;
+}
+
 async function sha256(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -77,15 +99,20 @@ async function handle(request, env) {
   if (path === '/health') {
     const row = await env.DB.prepare("SELECT value FROM meta WHERE key = 'catalog_version'").first();
     const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM ops').first();
-    return json({ ok: true, service: 'nour-pharmacy', catalogVersion: Number(row?.value ?? 0), ops: count?.n ?? 0, at: now() });
+    // `claimed` lets the settings screen know whether to offer «أنشئ كود
+    // للمزامنة» or «ادخل الكود», without trying and reading the error.
+    const claimed = await env.DB.prepare("SELECT value FROM meta WHERE key = 'shop_code_hash'").first();
+    return json({ ok: true, service: 'nour-pharmacy', claimed: Boolean(claimed), catalogVersion: Number(row?.value ?? 0), ops: count?.n ?? 0, at: now() });
   }
 
   // The first phone to run the app sets the code for the shop. Nothing secret
   // has to travel to him: he picks it, on his own phone, once.
   if (path === '/v1/claim' && request.method === 'POST') {
+    if (await tooManyAttempts(env, request, 'claim')) return json({ ok: false, error: 'too_many_attempts' }, 429);
     const body = await request.json().catch(() => ({}));
     const code = String(body.code || '').trim();
-    if (code.length < 4) return json({ ok: false, error: 'code_too_short' }, 400);
+    const problem = codeProblem(code);
+    if (problem) return json({ ok: false, error: problem }, 400);
     const claimed = await env.DB.prepare("SELECT value FROM meta WHERE key = 'shop_code_hash'").first();
     if (claimed) return json({ ok: false, error: 'already_claimed' }, 409);
     await env.DB.prepare("INSERT INTO meta(key, value) VALUES ('shop_code_hash', ?)").bind(await sha256(code)).run();
@@ -93,6 +120,7 @@ async function handle(request, env) {
   }
 
   if (path === '/v1/enroll' && request.method === 'POST') {
+    if (await tooManyAttempts(env, request, 'enroll')) return json({ ok: false, error: 'too_many_attempts' }, 429);
     const body = await request.json().catch(() => ({}));
     const code = String(body.code || '').trim();
     const stored = await env.DB.prepare("SELECT value FROM meta WHERE key = 'shop_code_hash'").first();
