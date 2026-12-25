@@ -2,6 +2,14 @@ import '../money.dart';
 import '../pricing.dart';
 import 'item.dart';
 
+
+/// A money value as it comes back over the wire: a JSON number in pounds.
+Money moneyFromJson(Object? value) {
+  if (value is num) return Money((value * 100).round());
+  if (value is String) return Money.tryParse(value) ?? Money.zero;
+  return Money.zero;
+}
+
 /// One line of a sale, priced and settled. Immutable: a line is recomputed
 /// from its inputs, never patched in place.
 class SaleLine {
@@ -97,6 +105,28 @@ class SaleLine {
 
   /// Strips taken off the shelf by this line.
   int get stripsSold => packs * parts + units;
+
+
+  /// The line as it comes back from the server, in the same shape it went up.
+  factory SaleLine.fromJson(Map<String, dynamic> json) => SaleLine(
+        id: json['id'] as String? ?? '',
+        itemId: (json['itemId'] as num?)?.toInt() ?? 0,
+        name: json['name'] as String? ?? '',
+        itemCode: json['itemCode'] as String? ?? '',
+        parts: (json['parts'] as num?)?.toInt() ?? 1,
+        packs: (json['packs'] as num?)?.toInt() ?? 0,
+        units: (json['units'] as num?)?.toInt() ?? 0,
+        salesPrice: moneyFromJson(json['salesPrice']),
+        unitPrice: moneyFromJson(json['unitPrice']),
+        discountBasisPoints: json['discountPercent'] is num
+            ? ((json['discountPercent'] as num) * 100).round()
+            : (json['discountBasisPoints'] as num?)?.toInt() ?? 0,
+        subtotal: moneyFromJson(json['subtotal']),
+        discount: moneyFromJson(json['discountAmount']),
+        lineTotal: moneyFromJson(json['lineTotal']),
+        expiryDate: json['expiryDate'] as String? ?? '',
+        costPrice: moneyFromJson(json['costPrice']),
+      );
 
   /// Profit on the line, cost at the price it was bought for.
   Money get margin =>
@@ -233,6 +263,37 @@ class PosTicket {
           stripsTotal(line.costPrice, line.parts, line.units));
 
   Money get profit => grandTotal - cost;
+
+
+  /// The ticket as it comes back from the server.
+  factory PosTicket.fromJson(Map<String, dynamic> json) => PosTicket(
+        id: json['id'] as String? ?? '',
+        ticketNumber: '${json['ticketNumber'] ?? ''}',
+        type: json['type'] as String? ?? 'cash',
+        date: json['date'] as String? ?? '',
+        time: json['time'] as String? ?? '',
+        createdAt: json['createdAt'] as String? ?? '',
+        shiftId: (json['shiftId'] as num?)?.toInt() ?? 0,
+        cashierName:
+            (json['cashier'] ?? json['cashierName'] ?? '') as String,
+        lines: [
+          for (final line in (json['lines'] as List? ?? const []))
+            if (line is Map<String, dynamic>) SaleLine.fromJson(line),
+        ],
+        subtotal: moneyFromJson(json['subtotal']),
+        discount: moneyFromJson(json['discount']),
+        grandTotal: moneyFromJson(json['grandTotal']),
+        paidAmount: moneyFromJson(json['paidAmount']),
+        changeAmount: moneyFromJson(json['changeAmount']),
+        paymentMethod: json['paymentMethod'] as String? ?? 'cash',
+        status: json['status'] as String? ?? 'completed',
+        customerName: json['customerName'] as String?,
+        customerPhone: json['customerPhone'] as String?,
+        deliveryAddress: json['deliveryAddress'] as String?,
+        deliveryFee: moneyFromJson(json['deliveryFee']),
+        originalTicketId: json['originalTicketId'] as String?,
+        rev: (json['rev'] as num?)?.toInt() ?? 1,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,

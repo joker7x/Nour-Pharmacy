@@ -64,7 +64,15 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         setState(() => _phase = _Phase.empty);
         return;
       }
-      final pulled = await engine.pullCatalog();
+      final pulled = (await engine.pullHistory(
+        onProgress: (what, done, total) {
+          if (mounted) {
+            setState(() => _step =
+                'بننزّل $what${total > 0 ? ' $done من $total' : ''}');
+          }
+        },
+      ))
+          .items;
       final items = (await store.allItems()).length;
       if (!mounted) return;
       setState(() {

@@ -1,4 +1,5 @@
 import '../money.dart';
+import 'sale.dart' show moneyFromJson;
 import '../pricing.dart';
 import 'item.dart';
 
@@ -191,6 +192,33 @@ class PurchaseLine {
   /// The line before any discount, the number the invoice adds up from.
   final Money grossValue;
 
+
+  /// The line as it comes back from the server.
+  factory PurchaseLine.fromJson(Map<String, dynamic> json) => PurchaseLine(
+        id: json['id'] as String? ?? '',
+        itemId: (json['itemId'] as num?)?.toInt() ?? 0,
+        name: json['name'] as String? ?? '',
+        itemCode: json['itemCode'] as String? ?? '',
+        parts: (json['parts'] as num?)?.toInt() ?? 1,
+        packs: (json['packs'] as num?)?.toInt() ?? 0,
+        units: (json['units'] as num?)?.toInt() ?? 0,
+        bonus: (json['bonus'] as num?)?.toInt() ?? 0,
+        salesPrice: moneyFromJson(json['salesPrice']),
+        costPrice: moneyFromJson(json['costPrice']),
+        tradeDiscountBasisPoints: json['tradeDiscount'] is num
+            ? ((json['tradeDiscount'] as num) * 100).round()
+            : 0,
+        extraDiscountBasisPoints: json['extraDiscount'] is num
+            ? ((json['extraDiscount'] as num) * 100).round()
+            : 0,
+        tax: moneyFromJson(json['tax']),
+        lineTotal: moneyFromJson(json['lineTotal']),
+        expiryDate: json['expiryDate'] as String? ?? '',
+        discount: LineDiscount.fromJson(json['discount']),
+        discountAmount: moneyFromJson(json['discountAmount']),
+        grossValue: moneyFromJson(json['gross']),
+      );
+
   /// Packs that physically arrive, bonus included.
   int get packsReceived => packs + bonus;
 
@@ -303,6 +331,31 @@ class PurchaseInvoice {
 
   Money get publicTotal =>
       lines.fold(Money.zero, (sum, line) => sum + line.publicValue);
+
+
+  /// The invoice as it comes back from the server.
+  factory PurchaseInvoice.fromJson(Map<String, dynamic> json) =>
+      PurchaseInvoice(
+        id: json['id'] as String? ?? '',
+        invoiceCode: '${json['invoiceCode'] ?? ''}',
+        vendorId: (json['vendorId'] as num?)?.toInt() ?? 0,
+        vendorName: json['vendorName'] as String? ?? '',
+        invoiceDate: json['invoiceDate'] as String? ?? '',
+        time: json['time'] as String? ?? '',
+        lines: [
+          for (final line in (json['lines'] as List? ?? const []))
+            if (line is Map<String, dynamic>) PurchaseLine.fromJson(line),
+        ],
+        subtotal: moneyFromJson(json['subtotal']),
+        taxTotal: moneyFromJson(json['taxTotal']),
+        discountTotal: moneyFromJson(json['discountAmount']),
+        grandTotal: moneyFromJson(json['grandTotal']),
+        status: json['status'] as String? ?? 'received',
+        extraDiscount: moneyFromJson(json['extraDiscount']),
+        extraCosts: moneyFromJson(json['extraCosts']),
+        notes: json['notes'] as String?,
+        rev: (json['rev'] as num?)?.toInt() ?? 1,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,

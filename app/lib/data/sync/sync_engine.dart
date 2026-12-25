@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'dart:convert';
 
 import 'package:pharma_core/pharma_core.dart';
@@ -179,6 +181,119 @@ class SyncEngine {
     return SyncReport(pushed: pushed, duplicates: duplicates, left: left);
   }
 
+  /// Everything this phone has, up to the shop. Items first, because the till
+  /// needs the shelf; then the history, in batches, resuming where it stopped
+  /// if the phone is closed or the line drops. Every op id is derived from the
+  /// row, so pushing the same row twice is a duplicate the server ignores and
+  /// never a second sale.
+  Future<SyncReport> pushHistory({
+    int batch = 200,
+    void Function(String what, int done, int total)? onProgress,
+  }) async {
+    final auth = await token();
+    if (auth == null || auth.isEmpty) throw StateError('not signed in');
+    var pushed = 0;
+    var duplicates = 0;
+
+    Future<void> send(List<Map<String, dynamic>> ops) async {
+      for (var i = 0; i < ops.length; i += batch) {
+        final slice = ops.sublist(i, math.min(i + batch, ops.length));
+        final result = await client.push(auth, slice);
+        pushed += result.accepted.length;
+        duplicates += result.duplicates.length;
+      }
+    }
+
+    // The shelf first: it is what the till needs to sell a box.
+    final items = await store.allItems();
+    onProgress?.call('الأصناف', 0, items.length);
+    await send([
+      for (final item in items)
+        {
+          'id': 'hist:item:${item.id}',
+          'entity': 'item',
+          'entityId': '${item.id}',
+          'action': 'upsert',
+          'rev': item.rev,
+          'payload': item.toJson(),
+          'at': item.updatedAt,
+        }
+    ]);
+    onProgress?.call('الأصناف', items.length, items.length);
+
+    final vendors = await store.vendors();
+    onProgress?.call('الموردين', 0, vendors.length);
+    await send([
+      for (final vendor in vendors)
+        {
+          'id': 'hist:vendor:${vendor.id}',
+          'entity': 'vendor',
+          'entityId': '${vendor.id}',
+          'action': 'upsert',
+          'rev': 1,
+          'payload': vendor.toJson(),
+          'at': DateTime.now().toIso8601String(),
+        }
+    ]);
+
+    Future<void> pages(
+        String entity,
+        String label,
+        int total,
+        Future<List<Map<String, dynamic>>> Function(int offset, int limit)
+            read) async {
+      var offset = 0;
+      final saved =
+          int.tryParse(await store.syncValue('sync.hist.$entity') ?? '');
+      if (saved != null && saved > 0 && saved < total) offset = saved;
+      while (offset < total) {
+        final ops = await read(offset, batch);
+        if (ops.isEmpty) break;
+        await send(ops);
+        offset += ops.length;
+        await store.setSyncValue('sync.hist.$entity', '$offset');
+        onProgress?.call(label, offset, total);
+      }
+    }
+
+    final totals = await store.importTotals();
+    await pages('ticket', 'الفواتير', totals.tickets,
+        (offset, limit) async {
+      final rows = await store.ticketsMatching(limit: limit, offset: offset);
+      return [
+        for (final ticket in rows)
+          {
+            'id': 'hist:ticket:${ticket.id}',
+            'entity': 'ticket',
+            'entityId': ticket.id,
+            'action': 'upsert',
+            'rev': 1,
+            'payload': ticket.toJson(),
+            'at': ticket.createdAt,
+          }
+      ];
+    });
+    await pages('purchase', 'فواتير الموردين', totals.purchases,
+        (offset, limit) async {
+      final rows = await store.purchasesBetween('0000-01-01', '9999-12-31');
+      return [
+        for (final purchase in rows.skip(offset).take(limit))
+          {
+            'id': 'hist:purchase:${purchase.id}',
+            'entity': 'purchase',
+            'entityId': purchase.id,
+            'action': 'upsert',
+            'rev': 1,
+            'payload': purchase.toJson(),
+            'at': purchase.invoiceDate,
+          }
+      ];
+    });
+
+    await store.setSyncValue(fullPushKey, '0');
+    return SyncReport(pushed: pushed, duplicates: duplicates, left: 0);
+  }
+
   /// The catalogue, once, and then only what changed: the phone remembers the
   /// version it holds and asks for what came after it.
   Future<int> pullCatalog() async {
@@ -193,6 +308,52 @@ class SyncEngine {
     }
     await store.setSyncValue(catalogVersionKey, '${result.version}');
     return result.count;
+  }
+
+  /// The other direction: a phone with nothing on it asks the shop for what it
+  /// has, items first, then the history a page at a time. A row this phone
+  /// already has is never overwritten by an older one.
+  Future<({int items, int tickets, int purchases})> pullHistory({
+    int batch = 200,
+    void Function(String what, int done, int total)? onProgress,
+  }) async {
+    final auth = await token();
+    if (auth == null || auth.isEmpty) throw StateError('not signed in');
+    final items = await pullCatalog();
+    onProgress?.call('الأصناف', items, items);
+
+    var tickets = 0;
+    var offset = 0;
+    while (true) {
+      final page =
+          await client.history(auth, 'ticket', offset: offset, limit: batch);
+      onProgress?.call('الفواتير', offset, page.total);
+      for (final row in page.rows) {
+        final json = row['payload'];
+        if (json is! Map<String, dynamic>) continue;
+        await store.insertTicketIfAbsent(PosTicket.fromJson(json));
+        tickets++;
+      }
+      offset += page.rows.length;
+      if (page.rows.isEmpty || offset >= page.total) break;
+    }
+
+    var purchases = 0;
+    offset = 0;
+    while (true) {
+      final page =
+          await client.history(auth, 'purchase', offset: offset, limit: batch);
+      onProgress?.call('فواتير الموردين', offset, page.total);
+      for (final row in page.rows) {
+        final json = row['payload'];
+        if (json is! Map<String, dynamic>) continue;
+        await store.insertPurchaseIfAbsent(PurchaseInvoice.fromJson(json));
+        purchases++;
+      }
+      offset += page.rows.length;
+      if (page.rows.isEmpty || offset >= page.total) break;
+    }
+    return (items: items, tickets: tickets, purchases: purchases);
   }
 
   Future<Map<String, dynamic>> summary() async {

@@ -18,6 +18,17 @@ class _FakeClient extends SyncClient {
   final bool fail;
 
   @override
+  Future<({int total, List<Map<String, dynamic>> rows})> history(
+    String token,
+    String entity, {
+    int offset = 0,
+    int limit = 200,
+  }) async {
+    if (fail) throw SyncException('مفيش نت', 0);
+    return (total: 0, rows: const <Map<String, dynamic>>[]);
+  }
+
+  @override
   Future<({int version, int count, List<Map<String, dynamic>> items})> catalog(
     String token, {
     int since = 0,

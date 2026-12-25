@@ -160,7 +160,7 @@ class _BootState extends State<Boot> {
   /// again - and this time he can see which one it is instead of watching a
   /// bar that does not move.
   Future<void> _maintain(PharmacyStore store) async {
-    const total = 5;
+    const total = 6;
     var done = 0;
     final marks = <String, int>{};
     Future<void> step(String label, Future<void> Function() work) async {
@@ -218,9 +218,21 @@ class _BootState extends State<Boot> {
       await step('بنزامن مع السيرفر', () async {
         final engine = SyncEngine(store, SyncClient());
         try {
-          if (await engine.token() == null) return;
+          final token = await engine.token();
+          if (token == null || token.isEmpty) return;
           await engine.drain();
-          await engine.pullCatalog();
+          // A shop signed in on a phone that has been selling sends what it
+          // has up, once, behind the counter: items first, then the history a
+          // page at a time, resuming where it stopped if this is cut short.
+          if (await store.syncValue(SyncEngine.fullPushKey) == '1') {
+            await engine.pushHistory(onProgress: (what, done, total) {
+              if (!mounted) return;
+              setState(() => _stepLabel =
+                  'بنرفع $what${total > 0 ? ' $done من $total' : ''}');
+            });
+          } else {
+            await engine.pullCatalog();
+          }
         } catch (_) {
           // No network, or the server is down: the queue keeps its rows and
           // the next launch tries again.

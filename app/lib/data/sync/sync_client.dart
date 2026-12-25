@@ -162,6 +162,24 @@ class SyncClient {
     );
   }
 
+  /// One page of the shop's own history, by entity, so a wiped phone can
+  /// rebuild it a page at a time.
+  Future<({int total, List<Map<String, dynamic>> rows})> history(
+    String token,
+    String entity, {
+    int offset = 0,
+    int limit = 200,
+  }) async {
+    final result = await _send(
+        'GET', '/v1/history?entity=$entity&offset=$offset&limit=$limit',
+        token: token);
+    return (
+      total: (result['total'] as num?)?.toInt() ?? 0,
+      rows:
+          (result['rows'] as List? ?? const []).cast<Map<String, dynamic>>(),
+    );
+  }
+
   Future<Map<String, dynamic>> summary(String token) =>
       _send('GET', '/v1/summary', token: token);
 }
