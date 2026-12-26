@@ -55,6 +55,9 @@ class _ShiftData {
 class _ShiftScreenState extends ConsumerState<ShiftScreen> {
   late Future<_ShiftData> _totals;
   final TextEditingController _counted = TextEditingController();
+
+  /// What the screen has to say about the count, said above the buttons.
+  String? _hint;
   final TextEditingController _cashier = TextEditingController();
 
   @override
@@ -213,11 +216,12 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
       DayTotals totals, Money expected, Money opening, Money expenses) async {
     final counted = Money.tryParse(_counted.text.trim());
     if (counted == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('اكتب المعدود في الدرج الأول')),
-      );
+      // Said above the buttons, never on top of them: a toast that covers
+      // «اقفل الوردية» hides the very thing he pressed.
+      setState(() => _hint = 'اكتب المعدود في الدرج الأول');
       return;
     }
+    if (_hint != null) setState(() => _hint = null);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -373,9 +377,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
         if (_cashier.text.isEmpty && lastCashier.isNotEmpty) {
           _cashier.text = lastCashier;
         }
-        if (closed != null && _counted.text.isEmpty) {
-          _counted.text = closed.counted.grouped;
-        }
+
         final drawer = _drawer(expenses);
         final openingShown = closed?.opening ?? data?.opening ?? Money.zero;
         final expected = closed?.expected ??
@@ -495,12 +497,25 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                     Expanded(
                       child: SizedBox(
                         height: 44,
-                        child: TextField(
+                        child: closed != null
+                            ? Align(
+                                alignment: Alignment.centerRight,
+                                child: Text(closed.counted.grouped,
+                                    textDirection: TextDirection.ltr,
+                                    style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: palette.ink)),
+                              )
+                            : TextField(
                           controller: _counted,
                           textAlign: TextAlign.end,
                           enabled: closed == null,
                           keyboardType: TextInputType.number,
-                          onChanged: (_) => setState(_groupCounted),
+                          onChanged: (_) => setState(() {
+                            _hint = null;
+                            _groupCounted();
+                          }),
                           style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
@@ -515,31 +530,46 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Container(
+                    // Nothing beside the field until there is a number to
+                    // compare: an empty dash there reads as a minus button
+                    // that does nothing when he presses it.
+                    if (counted != null)
+                      Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
-                        color: counted == null
-                            ? palette.tint
-                            : (difference.isZero ? palette.tint : palette.hot),
+                        color: difference.isZero ? palette.tint : palette.hot,
                         borderRadius: BorderRadius.circular(Radii.field),
                       ),
                       child: Text(
-                          counted == null
-                              ? '—'
-                              : _balanceText(difference),
+                          _balanceText(difference),
                           textDirection: TextDirection.ltr,
                           style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w800,
-                              color: counted == null
-                                  ? palette.accent
-                                  : (difference.isZero
-                                      ? palette.accent
-                                      : palette.onHot))),
+                              color: difference.isZero
+                              ? palette.accent
+                              : palette.onHot)),
                     ),
                   ],
                 ),
+                if (_hint != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: palette.warm,
+                      borderRadius: BorderRadius.circular(Radii.field),
+                    ),
+                    child: Text(_hint!,
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: palette.onWarm)),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Row(
                   children: [
