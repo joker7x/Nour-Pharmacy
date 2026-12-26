@@ -1,3 +1,4 @@
+import '../../data/error_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -92,7 +93,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   String _message(Object error) {
-    final text = error is SyncException ? error.message : '$error';
+    final text = plainError(error);
     return switch (text) {
       'phone_taken' => 'الرقم ده متسجل قبل كده — ادخل بكلمة السر',
       'bad_login' => 'الرقم أو كلمة السر مش مظبوطين',

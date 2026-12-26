@@ -1,3 +1,4 @@
+import '../../data/error_text.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -207,7 +208,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('مقدرتش أصدّر: $error')));
+          SnackBar(content: Text('مقدرتش أصدّر — ${plainError(error)}')));
     }
   }
 

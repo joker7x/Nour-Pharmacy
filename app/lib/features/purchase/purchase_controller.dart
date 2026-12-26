@@ -1,3 +1,4 @@
+import '../../data/error_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
@@ -250,7 +251,7 @@ class PurchaseController extends Notifier<PurchaseState> {
       );
       return result.invoice;
     } catch (error) {
-      state = state.copyWith(saving: false, error: 'ماحصلش الحفظ: $error');
+      state = state.copyWith(saving: false, error: 'ماحصلش الحفظ — ${plainError(error)}');
       return null;
     }
   }

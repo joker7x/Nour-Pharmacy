@@ -1,3 +1,4 @@
+import '../../data/error_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -514,7 +515,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('ماحصلش المشاركة: $error')),
+        SnackBar(content: Text('ماحصلش المشاركة — ${plainError(error)}')),
       );
     }
   }

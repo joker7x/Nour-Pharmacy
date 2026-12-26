@@ -1,3 +1,4 @@
+import 'data/error_text.dart';
 import 'dart:async';
 
 import 'package:file_selector/file_selector.dart';
@@ -193,7 +194,7 @@ class _BootState extends State<Boot> {
           setState(() {
             _maintaining = false;
             _ready = false;
-            _error = '$error';
+            _error = plainError(error);
           });
         }
         return;
@@ -248,7 +249,7 @@ class _BootState extends State<Boot> {
           // reason is written down, so the mirror can say it instead of the
           // upload simply stopping.
           try {
-            final text = error is SyncException ? error.message : '$error';
+            final text = plainError(error);
             await store.setSyncValue(
                 'sync.push.error', '${DateTime.now().toIso8601String()} $text');
           } catch (_) {}

@@ -1,3 +1,4 @@
+import '../../data/error_text.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -379,7 +380,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await BackupFiles.share(file);
       _say('اختار فين تبعته: واتساب، درايف، أو الكمبيوتر.');
     } catch (error) {
-      _say('مقدرتش أبعته: $error');
+      _say('مقدرتش أبعته — ${plainError(error)}');
     }
   }
 
@@ -434,7 +435,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       await _tell(
         title: 'الاسترجاع وقف',
-        body: 'رجّعت الدفاتر اللي كانت على الموبايل زي ما هي. الخطأ: $error',
+        body: 'رجّعت الدفاتر اللي كانت على الموبايل زي ما هي. ${plainError(error)}',
         accept: 'تمام',
       );
     }
@@ -504,7 +505,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         await _load();
       }
     } catch (error) {
-      message = 'مقدرتش أعمل نسخة: $error';
+      message = 'مقدرتش أعمل نسخة — ${plainError(error)}';
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context)

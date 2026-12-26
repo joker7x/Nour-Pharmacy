@@ -1,3 +1,4 @@
+import '../../data/error_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
@@ -378,7 +379,7 @@ class SaleController extends Notifier<SaleState> {
       await _noteShortages(result.ticket);
       return result.ticket;
     } catch (error) {
-      state = state.copyWith(saving: false, error: 'ماحصلش الحفظ: $error');
+      state = state.copyWith(saving: false, error: 'ماحصلش الحفظ — ${plainError(error)}');
       return null;
     }
   }

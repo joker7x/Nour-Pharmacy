@@ -1,3 +1,4 @@
+import '../../data/error_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
@@ -71,7 +72,10 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
       }
       final server = _Counts(
         serverItems,
-        (summary['tickets'] as num?)?.toInt() ?? 0,
+        // Every ticket, not only the cash ones: the phone counts every row
+        // it holds, and a mirror that compares 49,257 against 48,174 tells
+        // him a thousand invoices are missing when nothing is.
+        ((summary['ticketsAll'] ?? summary['tickets']) as num?)?.toInt() ?? 0,
         serverPurchases,
         Money((((summary['cashTotal'] as num?)?.toDouble() ?? 0) * 100).round()),
       );
@@ -79,7 +83,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     } on SyncException catch (error) {
       return (local: local, server: null, error: error.message, linked: true);
     } catch (error) {
-      return (local: local, server: null, error: '$error', linked: true);
+      return (local: local, server: null, error: plainError(error), linked: true);
     }
   }
 

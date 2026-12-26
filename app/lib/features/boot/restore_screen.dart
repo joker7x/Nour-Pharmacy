@@ -1,3 +1,4 @@
+import '../../data/error_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
@@ -115,7 +116,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       if (!mounted) return;
       setState(() {
         _phase = _Phase.failed;
-        _error = '$error';
+        _error = plainError(error);
       });
     }
   }

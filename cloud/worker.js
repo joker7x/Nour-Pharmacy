@@ -567,7 +567,14 @@ async function handle(request, env) {
     const shopId = device.shop_id || 'legacy';
     const tickets = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(json_extract(payload, '$.grandTotal')), 0) AS total FROM records WHERE shop_id = ? AND entity = 'ticket' AND json_extract(payload, '$.type') = 'cash'").bind(shopId).first();
     const byEntity = await env.DB.prepare('SELECT entity, COUNT(*) AS n FROM records WHERE shop_id = ? GROUP BY entity ORDER BY entity').bind(shopId).all();
-    return json({ ok: true, tickets: tickets?.n ?? 0, cashTotal: tickets?.total ?? 0, entities: byEntity.results || [] });
+    // tickets is the cash ones, which is what the takings mean; ticketsAll is
+    // every ticket, which is what the phone holds and what the mirror has to
+    // compare against. Without it the two panels never agree and a shop that
+    // is fully uploaded is told it is not.
+    const allTickets = (await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM records WHERE shop_id = ? AND entity = 'ticket'"
+    ).bind(shopId).first())?.n ?? 0;
+    return json({ ok: true, tickets: tickets?.n ?? 0, ticketsAll: allTickets, cashTotal: tickets?.total ?? 0, entities: byEntity.results || [] });
   }
 
   if (path.startsWith('/v1/record/')) {
