@@ -42,6 +42,12 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   int _copies = 1;
   Item? _item;
   int _picked = -1;
+
+  /// Where each field of his own template was drawn, in the label's dots, and
+  /// which one he has picked. The handles sit on these boxes, so the field he
+  /// taps is the field that moves.
+  List<Rect> _boxes = const <Rect>[];
+  int _pickedField = -1;
   List<String> _importWarnings = const [];
   List<UsbDeviceInfo> _devices = const [];
   List<PrintEntry> _log = const [];
@@ -134,7 +140,10 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     final label = await renderPage(_template, [_values], drawBars: true);
     final png = await dotsToPng(label);
     if (!mounted || ticket != _draws) return;
-    setState(() => _picture = png);
+    setState(() {
+      _picture = png;
+      _boxes = label.boxes;
+    });
   }
 
   void _change(LabelTemplate next) {
@@ -142,6 +151,117 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     _draw();
     _save(quiet: true);
   }
+
+  /// The field under his finger: the smallest box that contains the point, so
+  /// a line inside a bigger one can still be grabbed.
+  void _pickFieldAt(Offset position, double scale) {
+    var best = -1;
+    var bestArea = double.infinity;
+    for (var i = 0; i < _boxes.length; i++) {
+      final box = _boxes[i];
+      if (box.isEmpty) continue;
+      final rect = Rect.fromLTWH(box.left * scale, box.top * scale,
+          box.width * scale, box.height * scale);
+      if (!rect.contains(position)) continue;
+      final area = rect.width * rect.height;
+      if (area < bestArea) {
+        bestArea = area;
+        best = i;
+      }
+    }
+    if (best != _pickedField) setState(() => _pickedField = best);
+  }
+
+  /// Moves the picked field by a delta in screen dots. It is stored in printer
+  /// dots, and the renderer is what finally keeps it inside the sticker, so
+  /// the handle and the paper cannot disagree.
+  void _moveField(int index, Offset delta, double scale) {
+    if (index < 0 || index >= _template.fields.length) return;
+    final field = _template.fields[index];
+    final box = index < _boxes.length ? _boxes[index] : Rect.zero;
+    final dotsWide = (_template.widthMm * 8).round();
+    final dotsHigh = (_template.heightMm * 8).round();
+    final x = (field.x?.toDouble() ?? box.left) + delta.dx / scale;
+    final y = (field.y?.toDouble() ?? box.top) + delta.dy / scale;
+    final fields = [..._template.fields];
+    fields[index] = field.copyWith(
+      x: x.clamp(0.0, (dotsWide - 1).toDouble()).round(),
+      y: y.clamp(0.0, (dotsHigh - 1).toDouble()).round(),
+    );
+    _change(_template.copyWith(fields: fields));
+  }
+
+  Widget _fieldHandle(int index, double scale, Palette palette) {
+    final box = _boxes[index];
+    if (box.isEmpty) return const SizedBox.shrink();
+    final picked = index == _pickedField;
+    return Positioned(
+      left: box.left * scale,
+      top: box.top * scale,
+      width: box.width * scale,
+      height: box.height * scale,
+      child: IgnorePointer(
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(
+                color: picked ? palette.accent : Colors.transparent,
+                width: picked ? 2 : 0),
+            color: picked ? palette.accent.withValues(alpha: 0.12) : null,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The fields as a list, so a sticker with overlapping lines can still be
+  /// edited without hitting the one underneath.
+  Widget _fieldChooser(Palette palette) {
+    final fields = _template.fields;
+    if (_template.design != null) return const SizedBox.shrink();
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        itemCount: fields.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        itemBuilder: (context, index) {
+          final field = fields[index];
+          if (!field.visible) return const SizedBox.shrink();
+          final picked = index == _pickedField;
+          return GestureDetector(
+            onTap: () => setState(() => _pickedField = picked ? -1 : index),
+            child: Container(
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: picked ? palette.accent : palette.surface,
+                borderRadius: BorderRadius.circular(Radii.field),
+                border:
+                    Border.all(color: picked ? palette.accent : palette.line),
+              ),
+              child: Text(_fieldName(field.kind),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: picked ? FontWeight.w700 : FontWeight.w600,
+                      color: picked ? palette.onHot : palette.ink)),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  String _fieldName(LabelFieldKind kind) => switch (kind) {
+        LabelFieldKind.pharmacy => 'اسم الصيدلية',
+        LabelFieldKind.itemName => 'اسم الصنف',
+        LabelFieldKind.price => 'السعر',
+        LabelFieldKind.expiry => 'الصلاحية',
+        LabelFieldKind.barcode => 'الباركود',
+        LabelFieldKind.code => 'كود الصنف',
+        LabelFieldKind.batch => 'التشغيلة',
+        LabelFieldKind.freeText => 'سطر',
+      };
 
   /// One element moved or resized: its own numbers change and the sticker is
   /// drawn again from them. Dragging and typing are two views of one value.
@@ -363,6 +483,12 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                             // nothing is pushed off the bottom unseen.
                             _heading(palette, 'الليبل'),
                             const SizedBox(height: 6),
+                            // Pick a field from the list, or touch it on the
+                            // sticker: a small label with five lines on it has
+                            // overlaps, and the one under his finger is not
+                            // always the one he wants.
+                            _fieldChooser(palette),
+                            const SizedBox(height: 6),
                             _canvas(palette),
                             const SizedBox(height: 8),
                             _pickedBar(palette),
@@ -458,15 +584,25 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                 // vertically, and a pan recogniser would lose the drag to the
                 // scroll view before the element ever moved.
                 return Listener(
-                  onPointerDown: (event) =>
-                      _pickAt(event.localPosition, scale, design),
+                  onPointerDown: (event) {
+                    if (design != null) {
+                      _pickAt(event.localPosition, scale, design);
+                    } else {
+                      _pickFieldAt(event.localPosition, scale);
+                    }
+                  },
                   onPointerMove: (event) {
-                    if (_picked < 0) return;
-                    _editElement(
-                      _picked,
-                      dxCm: event.delta.dx / scale / kDotsPerCm,
-                      dyCm: event.delta.dy / scale / kDotsPerCm,
-                    );
+                    if (design != null) {
+                      if (_picked < 0) return;
+                      _editElement(
+                        _picked,
+                        dxCm: event.delta.dx / scale / kDotsPerCm,
+                        dyCm: event.delta.dy / scale / kDotsPerCm,
+                      );
+                      return;
+                    }
+                    if (_pickedField < 0) return;
+                    _moveField(_pickedField, event.delta, scale);
                   },
                   child: Container(
                     decoration: BoxDecoration(
@@ -485,7 +621,10 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                           const Center(child: CircularProgressIndicator()),
                         if (design != null)
                           for (var i = 0; i < design.elements.length; i++)
-                            _handle(design, i, scale, palette),
+                            _handle(design, i, scale, palette)
+                        else
+                          for (var i = 0; i < _boxes.length; i++)
+                            _fieldHandle(i, scale, palette),
                       ],
                     ),
                   ),

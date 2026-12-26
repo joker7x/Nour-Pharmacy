@@ -238,6 +238,7 @@ Future<LabelBitmap> renderPage(
     barcodeWidth: first.barcodeWidth,
     barcodeHeight: first.barcodeHeight,
     barcodeRotation: first.barcodeRotation,
+    boxes: first.boxes,
   );
 }
 
