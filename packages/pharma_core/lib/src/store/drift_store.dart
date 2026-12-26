@@ -208,6 +208,26 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<Map<int, String>> lastSaleDays() async {
+    final rows = await db.customSelect(
+      'SELECT CAST(json_extract(j.value, \'\$.itemId\') AS INTEGER) AS item, '
+      'MAX(substr(t.date_iso, 1, 10)) AS day '
+      'FROM pos_tickets t, json_each(t.lines) j '
+      "WHERE t.status = 'completed' AND t.date_iso IS NOT NULL "
+      'AND length(t.date_iso) >= 10 '
+      'GROUP BY 1',
+    ).get();
+    final days = <int, String>{};
+    for (final row in rows) {
+      final id = row.read<int?>('item');
+      final day = row.read<String?>('day');
+      if (id == null || day == null || day.isEmpty) continue;
+      days[id] = day;
+    }
+    return days;
+  }
+
+  @override
   Future<List<Item>> allItems() async =>
       (await db.select(db.items).get()).map(_item).toList();
 

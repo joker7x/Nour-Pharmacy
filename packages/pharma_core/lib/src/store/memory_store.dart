@@ -124,6 +124,21 @@ class MemoryPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<Map<int, String>> lastSaleDays() async {
+    final days = <int, String>{};
+    for (final ticket in _tickets.values) {
+      if (ticket.status != 'completed') continue;
+      final day = _isoOf(ticket.date);
+      if (day.isEmpty) continue;
+      for (final line in ticket.lines) {
+        final seen = days[line.itemId];
+        if (seen == null || day.compareTo(seen) > 0) days[line.itemId] = day;
+      }
+    }
+    return days;
+  }
+
+  @override
   Future<List<Item>> allItems() async => _items.values.toList();
 
   @override

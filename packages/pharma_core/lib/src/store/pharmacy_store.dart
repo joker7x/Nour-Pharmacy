@@ -49,6 +49,12 @@ abstract class PharmacyStore {
   /// subquery runs once per item and took 56 seconds on his database for the
   /// same answer.
   Future<int> deadStockCount({int days = 90});
+
+  /// The last day each item was a line on a completed ticket, as `yyyy-mm-dd`,
+  /// for every item that has ever sold. One pass over the ticket lines: the
+  /// screens that ask "when did this last move" need the real day, and an item
+  /// that sold two hundred days ago is not an item that never sold.
+  Future<Map<int, String>> lastSaleDays();
   Future<void> upsertItem(Item item);
 
   /// Writes a whole shelf in one go: the shop's own list is 2,243 rows, and

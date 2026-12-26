@@ -31,6 +31,7 @@ class ShopStats {
     required this.shortages,
     required this.expiring,
     required this.dead,
+    required this.lastSale,
     required this.customers,
     required this.savedCustomers,
     required this.drawer,
@@ -48,6 +49,11 @@ class ShopStats {
   final int shortages;
   final int expiring;
   final int dead;
+
+  /// The last day each item sold, for every item that ever sold. The ticket
+  /// window this screen loads is 120 days; this is the whole history, so an
+  /// item that moved two hundred days ago is not reported as never sold.
+  final Map<int, DateTime> lastSale;
   final int customers;
   final List<Customer> savedCustomers;
   final Money drawer;
@@ -92,6 +98,14 @@ class ShopStats {
     // ticket lines - the same 1,318 the loop below used to produce, without
     // walking 14,183 items through the tickets.
     final dead = await store.deadStockCount();
+    // Every sale ever recorded, in one pass over the ticket lines, rather than
+    // only the tickets this screen happened to load.
+    final saleDays = await store.lastSaleDays();
+    final lastSale = <int, DateTime>{};
+    for (final entry in saleDays.entries) {
+      final day = DateTime.tryParse(entry.value);
+      if (day != null) lastSale[entry.key] = day;
+    }
 
     final people = mergeCustomers(tickets, saved);
 
@@ -105,6 +119,7 @@ class ShopStats {
       shortages: short,
       expiring: expiring,
       dead: dead,
+      lastSale: lastSale,
       customers: people.length,
       savedCustomers: saved,
       drawer: totals.net - expenses,
@@ -120,16 +135,6 @@ class ShopStats {
   /// The item list with the last time each one was sold, newest first, for the
   /// واقفة screen.
   List<({Item item, DateTime? lastSale, int days})> deadItems(DateTime now) {
-    final lastSale = <int, DateTime>{};
-    for (final ticket in tickets) {
-      if (ticket.status != 'completed') continue;
-      final when = saleDay(ticket);
-      if (when == null) continue;
-      for (final line in ticket.lines) {
-        final seen = lastSale[line.itemId];
-        if (seen == null || when.isAfter(seen)) lastSale[line.itemId] = when;
-      }
-    }
     final rows = <({Item item, DateTime? lastSale, int days})>[];
     for (final item in items) {
       if (item.stockPacks <= 0) continue;
