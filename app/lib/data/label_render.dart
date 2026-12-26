@@ -149,6 +149,42 @@ Future<LabelBitmap> renderLabel(LabelTemplate template, LabelValues values,
     painter.paint(canvas, Offset(dx, top));
     top += height + 1;
   }
+  // Anything he placed that the layout above did not draw: a field he added
+  // himself, or a second copy of one that is already there. It goes at his
+  // dot, inside the sticker, in its own size.
+  if (template.design == null) {
+    for (var i = 0; i < template.fields.length; i++) {
+      final field = template.fields[i];
+      if (!field.placed || !field.visible) continue;
+      if (i < boxes.length && !boxes[i].isEmpty) continue;
+      final text = values.forField(field);
+      if (text.isEmpty) continue;
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontFamily: 'IBM Plex Sans Arabic',
+            fontSize: field.fontSize,
+            height: 1.15,
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF000000),
+          ),
+        ),
+        textDirection: TextDirection.rtl,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: dotsWide - field.x!.toDouble());
+      var dx = field.x!.toDouble();
+      var dy = field.y!.toDouble();
+      if (dx + painter.width > dotsWide) dx = dotsWide - painter.width;
+      if (dy + painter.height > dotsHigh) dy = dotsHigh - painter.height;
+      if (dx < 0) dx = 0;
+      if (dy < 0) dy = 0;
+      painter.paint(canvas, Offset(dx, dy));
+      boxes[i] = Rect.fromLTWH(dx, dy, painter.width, painter.height);
+    }
+  }
+
   canvas.restore();
 
   final picture = recorder.endRecording();

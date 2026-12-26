@@ -337,9 +337,11 @@ class LabelTemplate {
       return copyWith(fields: [
         for (final field in fields)
           switch (field.kind) {
+            // A field he added and placed himself is never hidden by the
+            // short roll: he put it there on purpose.
             LabelFieldKind.batch ||
             LabelFieldKind.freeText =>
-              field.copyWith(visible: false),
+              field.placed ? field : field.copyWith(visible: false),
             _ => field,
           },
       ]);

@@ -21,6 +21,7 @@ import '../../data/providers.dart';
 import '../../data/revision.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/swipe_back.dart';
+import 'add_field_sheet.dart';
 import 'sticker_drag_layer.dart';
 
 /// One page for the sticker: his design, its elements under his finger, the
@@ -199,6 +200,81 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
         },
       ),
     );
+  }
+
+  /// «أضف حقل»: pick what to put on the sticker, then it lands on the paper
+  /// and he drags it where he wants it.
+  Future<void> _addField() async {
+    final choice = await showModalBottomSheet<AddFieldChoice>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kPalette.surface,
+      builder: (_) => AddFieldSheet(itemExpiry: _item?.expiryDate ?? ''),
+    );
+    if (choice == null || !mounted) return;
+    var text = '';
+    if (choice == AddFieldChoice.date || choice == AddFieldChoice.freeText) {
+      final typed = await _askFieldText(
+        choice == AddFieldChoice.date ? 'التاريخ' : 'اكتب السطر',
+        choice == AddFieldChoice.date ? (_item?.expiryDate ?? '') : '',
+      );
+      if (typed == null || typed.isEmpty) return;
+      text = typed;
+    }
+    if (!mounted) return;
+    // Placed a little lower for each field he adds, so two never land on top
+    // of each other and each one can be grabbed straight away.
+    // A place on the sticker that is not already taken: the bottom edge
+    // first, stepping up, using the boxes the last render reported. He drags
+    // it from there, but it should not land on top of his own name first.
+    final dotsHigh = (_template.heightMm * 8).round();
+    final dotsWide = (_template.widthMm * 8).round();
+    final taken = [
+      for (final box in _boxes)
+        if (!box.isEmpty) box,
+    ];
+    var y = dotsHigh - 20;
+    while (y > 2 && taken.any((box) => box.top < y + 16 && box.bottom > y)) {
+      y -= 8;
+    }
+    final free = y > 2;
+    final placeY = (free ? y : 4 + (_template.fields.length % 4) * 10)
+        .clamp(0, dotsHigh - 12);
+    final placeX = free ? 8 : (dotsWide * 0.45).round();
+    final field =
+        fieldForChoice(choice, text: text, x: placeX, y: placeY.toInt());
+    _change(_template.copyWith(fields: [..._template.fields, field]));
+    setState(() => _pickedField = _template.fields.length - 1);
+  }
+
+  Future<String?> _askFieldText(String title, String current) async {
+    final field = TextEditingController(text: current);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kPalette.surface,
+        title: Text(title,
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        content: TextField(
+          controller: field,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'اكتب هنا'),
+          onSubmitted: (v) => Navigator.of(dialogContext).pop(v.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('رجوع'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(field.text.trim()),
+            child: const Text('تمام'),
+          ),
+        ],
+      ),
+    );
+    field.dispose();
+    return value;
   }
 
   String _fieldName(LabelFieldKind kind) => switch (kind) {
@@ -438,6 +514,20 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                             // always the one he wants.
                             _fieldChooser(palette),
                             const SizedBox(height: 6),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(
+                                onPressed: _addField,
+                                icon: Icon(Icons.add,
+                                    size: 18, color: palette.accent),
+                                label: Text('أضف حقل',
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: palette.accent)),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
                             _canvas(palette),
                             const SizedBox(height: 8),
                             _pickedBar(palette),
