@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/revision.dart';
 import '../../data/arabic_counts.dart';
 import '../../data/item_search.dart';
 import '../../data/scan_lookup.dart';
@@ -92,6 +93,30 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   void initState() {
     super.initState();
     _loadProgressive();
+    // A sale, a return or a purchase moves stock while this screen sits behind
+    // them. Only the rows already on the shelf are read again - one query for
+    // the same range - so his place in the list does not move.
+    ref.listenManual(booksRevisionProvider, (_, __) {
+      if (!mounted) return;
+      _refreshLoaded();
+    });
+  }
+
+  /// Reads the rows already loaded, in one page, and swaps them in place.
+  Future<void> _refreshLoaded() async {
+    final loaded = _items.length;
+    if (loaded == 0) return;
+    final ticket = _loadTicket;
+    final fresh = await ref.read(storeProvider).itemsPage(
+          offset: 0,
+          limit: loaded,
+          inStockOnly: _inStock,
+        );
+    if (!mounted || ticket != _loadTicket || fresh.isEmpty) return;
+    final byId = {for (final item in fresh) item.id: item};
+    setState(() {
+      _items = [for (final item in _items) byId[item.id] ?? item];
+    });
   }
 
   @override
@@ -104,7 +129,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   void _patch(int id, Item fresh) {
     setState(() {
       _items = [
-        for (final item in _items) if (item.id == id) fresh else item
+        for (final item in _items)
+          if (item.id == id) fresh else item
       ];
     });
   }
@@ -236,8 +262,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             // what he is looking at.
             final value = _loading ? null : stockValue(rows);
             final cost = _loading ? null : stockValue(rows, atCost: true);
-            final hasShelf =
-                rows.any((item) => (item.shelfLocation ?? '').trim().isNotEmpty);
+            final hasShelf = rows
+                .any((item) => (item.shelfLocation ?? '').trim().isNotEmpty);
             final sections = <String>[];
             for (final name in kSectionOrder) {
               if (all.any((item) => item.category == name)) sections.add(name);
@@ -267,8 +293,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             // The same line the row draws: the balance it prints is boxes, so
             // «اللي عندي» is what has a box, and «خلص» is what has none. One
             // number, one meaning, on the chip and on the row.
-            final inStock =
-                all.where((item) => !item.hidden && item.stockPacks > 0).toList();
+            final inStock = all
+                .where((item) => !item.hidden && item.stockPacks > 0)
+                .toList();
             final ending = all
                 .where((item) =>
                     !item.hidden &&
@@ -453,8 +480,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           aboutToRunOut.length,
                           const Color(0xFF9A6200),
                           _card == 1,
-                          onTap: () => setState(
-                              () => _card = _card == 1 ? null : 1),
+                          onTap: () =>
+                              setState(() => _card = _card == 1 ? null : 1),
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -464,8 +491,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           ending.length,
                           palette.accent,
                           _card == 2,
-                          onTap: () => setState(
-                              () => _card = _card == 2 ? null : 2),
+                          onTap: () =>
+                              setState(() => _card = _card == 2 ? null : 2),
                         ),
                       ),
                     ],
@@ -497,15 +524,14 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           // it looked for. «مفيش أصناف هنا» under a typed name
                           // reads as if the shelf were empty.
                           child: Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 24),
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
                             child: Text(
                               _query.trim().isEmpty
                                   ? 'مفيش أصناف هنا'
                                   : 'مفيش نتايج عن «${_query.trim()}»',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  fontSize: 13, color: palette.muted),
+                              style:
+                                  TextStyle(fontSize: 13, color: palette.muted),
                             ),
                           ),
                         )
@@ -525,8 +551,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                             return RepaintBoundary(
                                 child: InkWell(
                               onTap: () async {
-                                final saved = await context.push<Item>(
-                                    '/item',
+                                final saved = await context.push<Item>('/item',
                                     extra: item);
                                 if (saved == null) return;
                                 // One row changed, so one row is re-read: the
@@ -561,18 +586,18 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                                 // identifies it; it wraps to
                                                 // two lines and cuts the end.
                                                 child: Text(item.name,
-                                                maxLines: 2,
-                                                overflow:
-                                                    TextOverflow.ellipsis,
-                                                textDirection:
-                                                    TextDirection.ltr,
-                                                textAlign: TextAlign.start,
-                                                style: TextStyle(
-                                                    fontSize: 12.5,
-                                                    fontWeight:
-                                                        FontWeight.w500,
-                                                    color: palette.ink)),
-                                          ),
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    textDirection:
+                                                        TextDirection.ltr,
+                                                    textAlign: TextAlign.start,
+                                                    style: TextStyle(
+                                                        fontSize: 12.5,
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                        color: palette.ink)),
+                                              ),
                                               if (item.matchState != null) ...[
                                                 const SizedBox(width: 6),
                                                 _stateChip(item.matchState!),
@@ -587,8 +612,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                           if (_underName(item).isNotEmpty)
                                             Text(_underName(item),
                                                 maxLines: 1,
-                                                overflow:
-                                                    TextOverflow.ellipsis,
+                                                overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
                                                     fontSize: 10.5,
                                                     color: palette.muted)),
@@ -612,16 +636,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                                       ? palette.danger
                                                       : palette.ink)),
                                           const SizedBox(height: 1),
-                                          Text(
-                                              _stateWord(item, moved, now).$1,
+                                          Text(_stateWord(item, moved, now).$1,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w600,
-                                                  color:
-                                                      _stateWord(item, moved, now)
-                                                          .$2)),
+                                                  color: _stateWord(
+                                                          item, moved, now)
+                                                      .$2)),
                                         ],
                                       ),
                                     ),
@@ -637,8 +660,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                     if (hasShelf)
                                       Expanded(
                                         flex: 2,
-                                        child: Text(
-                                            shelf.isEmpty ? '—' : shelf,
+                                        child: Text(shelf.isEmpty ? '—' : shelf,
                                             textAlign: TextAlign.center,
                                             style: TextStyle(
                                                 fontSize: 11.5,
@@ -892,8 +914,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           ),
           Expanded(
             child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -914,8 +935,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style:
-                          TextStyle(fontSize: 11.5, color: palette.muted)),
+                      style: TextStyle(fontSize: 11.5, color: palette.muted)),
                   const SizedBox(height: 4),
                   Wrap(
                     spacing: 6,
@@ -953,8 +973,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             onTap: () async {
               final saved = await context.push<Item>('/item', extra: item);
               if (saved == null) return;
-              final fresh =
-                  await ref.read(storeProvider).itemById(saved.id);
+              final fresh = await ref.read(storeProvider).itemById(saved.id);
               if (!mounted) return;
               _patch(saved.id, fresh ?? saved);
             },
@@ -1036,9 +1055,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               Text(groupDigits(value),
                   textDirection: TextDirection.ltr,
                   style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: fg)),
+                      fontSize: 22, fontWeight: FontWeight.w800, color: fg)),
               Text(label, style: TextStyle(fontSize: 11, color: fg)),
             ],
           ),
@@ -1125,7 +1142,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// The row's state. ناقص means the item is in نواقص, and nothing else does:
   /// an item he has never touched is not a shortage however near its limit, so
   /// the badge never contradicts the count on the tab above it.
-
 }
 
 /// Everything that narrows the shelf, in one sheet: the item states, the
@@ -1163,9 +1179,12 @@ class _StateSheet extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _head(palette, 'حالة الصنف'),
-              _row(context, 'كل الحالات', 'state:',
-                  states.fold(0,
-                      (int sum, String state) => sum + (counts[state] ?? 0)),
+              _row(
+                  context,
+                  'كل الحالات',
+                  'state:',
+                  states.fold(
+                      0, (int sum, String state) => sum + (counts[state] ?? 0)),
                   selected == null),
               for (final state in states)
                 _row(context, state, 'state:$state', counts[state] ?? 0,
@@ -1178,8 +1197,12 @@ class _StateSheet extends StatelessWidget {
                 _row(context, entry.key, 'section:${entry.key}', entry.value,
                     section == entry.key),
               _head(palette, 'المحذوفة'),
-              _row(context, deleted ? 'إخفاء المحذوفة' : 'اعرض المحذوفة',
-                  deleted ? 'deleted:off' : 'deleted:on', deletedCount, deleted),
+              _row(
+                  context,
+                  deleted ? 'إخفاء المحذوفة' : 'اعرض المحذوفة',
+                  deleted ? 'deleted:off' : 'deleted:on',
+                  deletedCount,
+                  deleted),
               const SizedBox(height: 8),
             ],
           ),
@@ -1193,13 +1216,11 @@ class _StateSheet extends StatelessWidget {
         child: Text(title,
             textAlign: TextAlign.end,
             style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: palette.ink)),
+                fontSize: 16, fontWeight: FontWeight.w700, color: palette.ink)),
       );
 
-  Widget _row(BuildContext context, String label, String value, int count,
-      bool on) {
+  Widget _row(
+      BuildContext context, String label, String value, int count, bool on) {
     final palette = kPalette;
     return InkWell(
       onTap: () => Navigator.of(context).pop(value),
