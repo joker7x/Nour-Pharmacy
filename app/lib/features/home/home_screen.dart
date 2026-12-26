@@ -6,6 +6,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/arabic_counts.dart';
 import '../../data/providers.dart';
+import '../../data/revision.dart';
 import '../../data/shop_stats.dart';
 import '../../data/shift_number.dart';
 import '../../theme/tokens.dart';
@@ -56,6 +57,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     _summary = _load();
     _loadShopName();
+    // A sale, a return or a void anywhere in the app changes these cards, and
+    // this screen is usually still mounted behind them. Its own load is three
+    // SQL counts and today's tickets — about forty milliseconds — so it can
+    // afford to read again on every change.
+    ref.listenManual(booksRevisionProvider, (_, __) {
+      if (!mounted) return;
+      setState(() {
+        _summary = _load();
+      });
+    });
   }
 
   Future<void> _loadShopName() async {
