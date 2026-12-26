@@ -26,7 +26,11 @@ void main() {
       "  AND t.status = 'completed' "
       "  AND date(substr(t.date_iso, 1, 10)) >= date('now', '-90 day'))",
     ).getSingle();
-    print('SQL  dead=${row.read<int>('n')}');
+    final sql = row.read<int>('n');
+    print('SQL  dead=$sql');
+    // The screen's number and the ticket lines' own number are one number. If
+    // this drifts, one of them is lying to him about what to stop stocking.
+    expect(stats.dead, sql);
     await db.close();
   }, timeout: const Timeout(Duration(minutes: 4)));
 }

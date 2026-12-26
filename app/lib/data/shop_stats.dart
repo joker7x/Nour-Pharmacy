@@ -16,8 +16,11 @@ import 'shortages.dart';
 /// printed one, and three numbers in this file were quietly computed from that
 /// null — every sale in the last ninety days counted as no sale at all.
 DateTime? saleDay(PosTicket ticket) =>
-    DateTime.tryParse(ticket.createdAt) ??
+    // The printed day first: it is the day of the sale. `createdAt` is when
+    // the row was written, which for the history he brought in is the day of
+    // the import, not the day he sold it.
     parseDay(ticket.date) ??
+    DateTime.tryParse(ticket.createdAt) ??
     DateTime.tryParse(ticket.date);
 
 class ShopStats {
@@ -97,7 +100,10 @@ class ShopStats {
     final dead = items.where((item) {
       if (item.stockPacks <= 0) return false;
       final seen = lastSale[item.id];
-      return seen == null || at.difference(seen).inDays >= 90;
+      // Ninety days means still selling: an item sold exactly ninety days ago
+      // is not evidence that it stopped moving, and marking it dead would have
+      // him stop stocking something that sells.
+      return seen == null || at.difference(seen).inDays > 90;
     }).length;
 
     final people = mergeCustomers(tickets, saved);
