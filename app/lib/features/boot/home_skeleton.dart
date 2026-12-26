@@ -153,12 +153,17 @@ class HomeSkeleton extends StatelessWidget {
             // The ring sits at the start of the row — the right in Arabic —
             // and the percent at the other end, so the card reads the way the
             // rest of his app reads.
-            SizedBox(
+            // A ring, not a spinner: 14 dp, drawn with a border so it reads
+            // the same in a still frame as it does on his screen.
+            Container(
               width: 14,
               height: 14,
-              child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: stopped ? palette.danger : palette.accent),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                    width: 2,
+                    color: stopped ? palette.danger : palette.accent),
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -333,7 +338,14 @@ class HomeSkeleton extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Icon(Icons.chevron_left, size: 9, color: palette.muted),
+                    // Left is forward in Arabic. The chevron is pinned to the
+                    // left-to-right direction so the glyph itself is not
+                    // mirrored back to the right by the RTL layout.
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Icon(Icons.chevron_left,
+                          size: 9, color: palette.muted),
+                    ),
                   ],
                 ),
               ),
