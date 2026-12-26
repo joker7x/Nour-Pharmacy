@@ -590,11 +590,24 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
+                          // The label and the total on one line, and neither
+                          // allowed to push the other off the button: a big
+                          // cart can carry a big number, and the button is
+                          // the one thing on this screen that must never be
+                          // cut.
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Text('حفظ الفاتورة · '),
-                                Text(state.grandTotal.grouped),
+                                const Flexible(
+                                  child: Text('حفظ الفاتورة · ',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis),
+                                ),
+                                Flexible(
+                                  child: Text(state.grandTotal.grouped,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis),
+                                ),
                               ],
                             ),
                     ),
