@@ -346,6 +346,23 @@ class SyncEngine {
     return SyncReport(pushed: pushed, duplicates: duplicates, left: left);
   }
 
+  /// One page, with three tries of its own: a single dropped request must not
+  /// end a download that has already brought nine thousand tickets.
+  Future<T> _withRetry<T>(Future<T> Function() page) async {
+    const waits = [1, 3, 8];
+    Object? last;
+    for (var attempt = 0; attempt <= waits.length; attempt++) {
+      try {
+        return await page();
+      } catch (error) {
+        last = error;
+        if (attempt == waits.length) break;
+        await Future<void>.delayed(Duration(seconds: waits[attempt]));
+      }
+    }
+    throw last ?? StateError('page failed');
+  }
+
   /// Is there anything the server has not been told about? Three counts
   /// against three stored offsets, and nothing else: a launch with nothing new
   /// does no upload work and does not read a single row.
@@ -388,7 +405,7 @@ class SyncEngine {
   /// has, items first, then the history a page at a time. A row this phone
   /// already has is never overwritten by an older one.
   Future<({int items, int tickets, int purchases})> pullHistory({
-    int batch = 200,
+    int batch = 500,
     void Function(String what, int done, int total)? onProgress,
   }) async {
     final auth = await token();
@@ -397,44 +414,51 @@ class SyncEngine {
     onProgress?.call('الأصناف', items, items);
 
     var tickets = 0;
-    // Where the last attempt stopped. A download that dies on page three
-    // continues from page three, not from the first ticket again.
-    var offset =
-        int.tryParse(await store.syncValue('sync.pull.ticket') ?? '') ?? 0;
+    // Where the last attempt stopped: the id of the last row written. A
+    // download that dies on page three continues from there, and the server
+    // does not have to walk the rows behind it.
+    var cursor = await store.syncValue('sync.pull.ticket') ?? '';
     while (true) {
-      final page =
-          await client.history(auth, 'ticket', offset: offset, limit: batch);
-      await store.setSyncValue('sync.pull.ticket', '${offset + page.rows.length}');
-      onProgress?.call('الفواتير', offset, page.total);
-      for (final row in page.rows) {
-        final json = row['payload'];
-        if (json is! Map<String, dynamic>) continue;
-        await store.insertTicketIfAbsent(PosTicket.fromJson(json));
-        tickets++;
-      }
-      offset += page.rows.length;
-      if (page.rows.isEmpty || offset >= page.total) break;
+      final page = await _withRetry(
+          () => client.history(auth, 'ticket', after: cursor, limit: batch));
+      if (page.rows.isEmpty) break;
+      // One transaction for the page: the lines go in with their parent, and
+      // a page of 500 is one commit instead of 500.
+      await store.inTransaction(() async {
+        for (final row in page.rows) {
+          final json = row['payload'];
+          if (json is! Map<String, dynamic>) continue;
+          await store.insertTicketIfAbsent(PosTicket.fromJson(json));
+          tickets++;
+        }
+      });
+      cursor = '${page.rows.last['id'] ?? ''}';
+      await store.setSyncValue('sync.pull.ticket', cursor);
+      onProgress?.call('الفواتير', tickets, page.total);
+      if (tickets >= page.total) break;
     }
 
     var purchases = 0;
-    offset = int.tryParse(await store.syncValue('sync.pull.purchase') ?? '') ?? 0;
+    cursor = await store.syncValue('sync.pull.purchase') ?? '';
     while (true) {
-      final page =
-          await client.history(auth, 'purchase', offset: offset, limit: batch);
-      await store.setSyncValue(
-          'sync.pull.purchase', '${offset + page.rows.length}');
-      onProgress?.call('فواتير الموردين', offset, page.total);
-      for (final row in page.rows) {
-        final json = row['payload'];
-        if (json is! Map<String, dynamic>) continue;
-        await store.insertPurchaseIfAbsent(PurchaseInvoice.fromJson(json));
-        purchases++;
-      }
-      offset += page.rows.length;
-      if (page.rows.isEmpty || offset >= page.total) break;
+      final page = await _withRetry(
+          () => client.history(auth, 'purchase', after: cursor, limit: batch));
+      if (page.rows.isEmpty) break;
+      await store.inTransaction(() async {
+        for (final row in page.rows) {
+          final json = row['payload'];
+          if (json is! Map<String, dynamic>) continue;
+          await store.insertPurchaseIfAbsent(PurchaseInvoice.fromJson(json));
+          purchases++;
+        }
+      });
+      cursor = '${page.rows.last['id'] ?? ''}';
+      await store.setSyncValue('sync.pull.purchase', cursor);
+      onProgress?.call('فواتير الموردين', purchases, page.total);
+      if (purchases >= page.total) break;
     }
-    await store.setSyncValue('sync.pull.ticket', '0');
-    await store.setSyncValue('sync.pull.purchase', '0');
+    await store.setSyncValue('sync.pull.ticket', '');
+    await store.setSyncValue('sync.pull.purchase', '');
     return (items: items, tickets: tickets, purchases: purchases);
   }
 

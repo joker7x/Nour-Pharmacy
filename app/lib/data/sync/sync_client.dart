@@ -11,8 +11,10 @@ class SyncClient {
   SyncClient({this.baseUrl = defaultBaseUrl, http.Client? client})
       : _client = client ?? http.Client();
 
-  static const String defaultBaseUrl =
-      'https://nour-pharmacy-api.wagihm62.workers.dev';
+  // The shop's worker, reached through its own hostname. workers.dev stays as
+  // the address of the worker itself; this name is what the phones talk to,
+  // because a carrier that drops one can leave the other alone.
+  static const String defaultBaseUrl = 'https://nour-api.pages.dev';
 
   final String baseUrl;
   final http.Client _client;
@@ -179,15 +181,21 @@ class SyncClient {
 
   /// One page of the shop's own history, by entity, so a wiped phone can
   /// rebuild it a page at a time.
+  /// One page after [after] — the last id this phone already has, not an
+  /// offset. The server reads one index range instead of walking every row
+  /// before the page, so page two hundred costs what page one costs.
   Future<({int total, List<Map<String, dynamic>> rows})> history(
     String token,
     String entity, {
-    int offset = 0,
-    int limit = 200,
+    String after = '',
+    int limit = 500,
   }) async {
-    final result = await _send(
-        'GET', '/v1/history?entity=$entity&offset=$offset&limit=$limit',
-        token: token);
+    final query = Uri(queryParameters: {
+      'entity': entity,
+      'after': after,
+      'limit': '$limit',
+    }).query;
+    final result = await _send('GET', '/v1/history?$query', token: token);
     return (
       total: (result['total'] as num?)?.toInt() ?? 0,
       rows:

@@ -466,16 +466,20 @@ async function handle(request, env) {
     const shopId = device.shop_id || 'legacy';
     const entity = String(url.searchParams.get('entity') || '');
     const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
+    // Keyset, not offset: «after this id» reads one index range instead of
+    // walking every row before it, so page 200 costs what page one costs.
+    const after = String(url.searchParams.get('after') || '');
     const limit =
-      Math.min(500, Math.max(1, Number(url.searchParams.get('limit') || 200)));
+      Math.min(1000, Math.max(1, Number(url.searchParams.get('limit') || 200)));
     if (!entity) return json({ ok: false, error: 'entity_required' }, 400);
     const total = (await env.DB.prepare(
       'SELECT COUNT(*) AS n FROM records WHERE shop_id = ? AND entity = ?')
       .bind(shopId, entity).first())?.n ?? 0;
     const rows = await env.DB.prepare(
       `SELECT entity_id, rev, payload FROM records
-       WHERE shop_id = ? AND entity = ? ORDER BY entity_id LIMIT ? OFFSET ?`)
-      .bind(shopId, entity, limit, offset).all();
+       WHERE shop_id = ? AND entity = ? AND entity_id > ?
+       ORDER BY entity_id LIMIT ?`)
+      .bind(shopId, entity, after, limit).all();
     return json({
       ok: true,
       entity,
