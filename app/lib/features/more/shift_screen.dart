@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/revision.dart';
 import '../../data/shift_number.dart';
 import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
@@ -139,8 +140,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                     ChoiceChip(
                       label: Text(quick),
                       selected: name.text == quick,
-                      onSelected: (_) =>
-                          setSheetState(() => name.text = quick),
+                      onSelected: (_) => setSheetState(() => name.text = quick),
                     ),
                 ],
               ),
@@ -281,6 +281,12 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
             : 'الوردية دي متقفلة قبل كده'),
       ),
     );
+    // Closing a shift moves the number on home and المزيد, and changes what
+    // the drawer's numbers are, so both counters move.
+    if (closed) {
+      ref.read(headerRevisionProvider).bump();
+      ref.read(booksRevisionProvider).bump();
+    }
     setState(() {
       _totals = _load();
     });
@@ -345,9 +351,8 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
       ? '−${Money(-money.piasters).grouped}'
       : '+${money.grouped}';
 
-  String _balanceText(Money money) => money.piasters < 0
-      ? '−${Money(-money.piasters).grouped}'
-      : money.grouped;
+  String _balanceText(Money money) =>
+      money.piasters < 0 ? '−${Money(-money.piasters).grouped}' : money.grouped;
 
   /// The day in three parts, the way he talks about it.
   String _partOf(String time) {
@@ -446,8 +451,8 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 22),
                         child: Text('مفيش حركة على الدرج النهاردة',
-                            style: TextStyle(
-                                fontSize: 13, color: palette.muted)),
+                            style:
+                                TextStyle(fontSize: 13, color: palette.muted)),
                       )
                     else
                       ...rows,
@@ -491,8 +496,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                 Row(
                   children: [
                     Text('العدّ الفعلي',
-                        style:
-                            TextStyle(fontSize: 12.5, color: palette.muted)),
+                        style: TextStyle(fontSize: 12.5, color: palette.muted)),
                     const SizedBox(width: 10),
                     Expanded(
                       child: SizedBox(
@@ -508,25 +512,25 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                                         color: palette.ink)),
                               )
                             : TextField(
-                          controller: _counted,
-                          textAlign: TextAlign.end,
-                          enabled: closed == null,
-                          keyboardType: TextInputType.number,
-                          onChanged: (_) => setState(() {
-                            _hint = null;
-                            _groupCounted();
-                          }),
-                          style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: palette.ink),
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            hintText: '0.00',
-                            contentPadding: EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 10),
-                          ),
-                        ),
+                                controller: _counted,
+                                textAlign: TextAlign.end,
+                                enabled: closed == null,
+                                keyboardType: TextInputType.number,
+                                onChanged: (_) => setState(() {
+                                  _hint = null;
+                                  _groupCounted();
+                                }),
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.ink),
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  hintText: '0.00',
+                                  contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 10),
+                                ),
+                              ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -535,30 +539,29 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                     // that does nothing when he presses it.
                     if (counted != null)
                       Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: difference.isZero ? palette.tint : palette.hot,
-                        borderRadius: BorderRadius.circular(Radii.field),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: difference.isZero ? palette.tint : palette.hot,
+                          borderRadius: BorderRadius.circular(Radii.field),
+                        ),
+                        child: Text(_balanceText(difference),
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: difference.isZero
+                                    ? palette.accent
+                                    : palette.onHot)),
                       ),
-                      child: Text(
-                          _balanceText(difference),
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: difference.isZero
-                              ? palette.accent
-                              : palette.onHot)),
-                    ),
                   ],
                 ),
                 if (_hint != null) ...[
                   const SizedBox(height: 8),
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 9),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                     decoration: BoxDecoration(
                       color: palette.warm,
                       borderRadius: BorderRadius.circular(Radii.field),
@@ -599,8 +602,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                         height: 48,
                         child: FilledButton(
                           onPressed: closed == null
-                              ? () => _close(
-                                  totals, expected, openingShown,
+                              ? () => _close(totals, expected, openingShown,
                                   drawer.outCash)
                               : null,
                           style: FilledButton.styleFrom(

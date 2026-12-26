@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/revision.dart';
+import '../../data/shift_number.dart';
 import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/nav.dart';
@@ -20,9 +22,23 @@ class MoreScreen extends ConsumerStatefulWidget {
 
 class _MoreScreenState extends ConsumerState<MoreScreen> {
   Future<void> _loadShopName() async {
-    final values = await ref.read(storeProvider).appSettings();
+    final store = ref.read(storeProvider);
+    final values = await store.appSettings();
+    // The same number home prints, from the same place: the last closed shift
+    // plus one. Read here rather than taken from the heavy stats load, so the
+    // header can refresh on its own when a shift is closed.
+    final shift = await shiftNumberFor(store);
     if (!mounted) return;
-    setState(() => _shop = values['shop_name'] ?? 'صيدلية النور');
+    setState(() {
+      // The same order home uses, so the two headers never disagree: the
+      // shop's own name, then the one typed on the label screen.
+      final shopName = (values['shop_name'] ?? '').trim();
+      final labelName = (values['label.pharmacy'] ?? '').trim();
+      _shop = shopName.isNotEmpty
+          ? shopName
+          : (labelName.isNotEmpty ? labelName : 'صيدلية النور');
+      _shift = shift;
+    });
   }
 
   late Future<ShopStats> _stats;
@@ -30,11 +46,18 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
   /// The shop's own name, the one he typed in الإعدادات.
   String _shop = 'صيدلية النور';
 
+  /// The shift the shop is on, shown beside the name.
+  int _shift = 1;
+
   @override
   void initState() {
     super.initState();
     _loadShopName();
     _stats = ShopStats.load(ref.read(storeProvider));
+    ref.listenManual(headerRevisionProvider, (_, __) {
+      if (!mounted) return;
+      _loadShopName();
+    });
   }
 
   @override
@@ -57,7 +80,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('$_shop · وردية رقم ${stats?.shiftNumber ?? 1}',
+                          Text('$_shop · وردية رقم $_shift',
                               style: TextStyle(
                                   fontSize: 12, color: palette.muted)),
                           Text('المزيد',

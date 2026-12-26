@@ -18,6 +18,7 @@ import '../../data/label_template.dart';
 import '../../data/print_log.dart';
 import '../../data/printer_usb.dart';
 import '../../data/providers.dart';
+import '../../data/revision.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/swipe_back.dart';
 
@@ -48,6 +49,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   bool _sending = false;
   String? _outcome;
   final TextEditingController _shopName = TextEditingController();
+
   /// A date he types here goes on this sticker only: it never overwrites the
   /// item's own expiry, which the purchases set.
   final TextEditingController _expiry = TextEditingController();
@@ -202,7 +204,8 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     final design = _template.design;
     if (design == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('مفيش قالب مستورد تصدّره — استورد ملف فارما فلاي الأول')));
+          content:
+              Text('مفيش قالب مستورد تصدّره — استورد ملف فارما فلاي الأول')));
       return;
     }
     final name = '${design.name.isEmpty ? 'label' : design.name}.fld';
@@ -213,8 +216,8 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
               mimeType: 'text/plain', name: name)
           .saveTo(where.path);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('اتصدّر: ${where.path.split('/').last}')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('اتصدّر: ${where.path.split('/').last}')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -231,6 +234,9 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     // Empty stays empty: the sticker then prints the shop name from
     // الإعدادات, and nothing at all if that is empty too.
     await store.setAppSetting('label.pharmacy', _shop.trim());
+    // Home and المزيد fall back to this name when the shop has none, so a
+    // change here has to reach their headers too.
+    ref.read(headerRevisionProvider).bump();
     if (!mounted) return;
     setState(() => _saved = list);
     if (quiet) return;
@@ -506,8 +512,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
 
   /// The outline of one element on the sticker: the picked one is drawn so he
   /// can see what he is holding.
-  Widget _handle(
-      LabelDesign design, int index, double scale, Palette palette) {
+  Widget _handle(LabelDesign design, int index, double scale, Palette palette) {
     final element = design.elements[index];
     final sizeDots = element.sizePt * kDotsPerPt;
     final left = element.xCm * kDotsPerCm;
@@ -657,12 +662,12 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
           children: [
             _stepper(palette, 'عرض الليبل', '${_template.widthMm} مم',
                 onMinus: _template.widthMm > 20
-                    ? () =>
-                        _change(_template.copyWith(widthMm: _template.widthMm - 1))
+                    ? () => _change(
+                        _template.copyWith(widthMm: _template.widthMm - 1))
                     : null,
                 onPlus: _template.widthMm < 80
-                    ? () =>
-                        _change(_template.copyWith(widthMm: _template.widthMm + 1))
+                    ? () => _change(
+                        _template.copyWith(widthMm: _template.widthMm + 1))
                     : null),
             _stepper(palette, 'طول الليبل', _mm(_template.heightMm),
                 onMinus: _template.heightMm > 8
@@ -689,19 +694,21 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                     : null),
             _stepper(palette, 'السواد', '${_template.density}',
                 onMinus: _template.density > 0
-                    ? () =>
-                        _change(_template.copyWith(density: _template.density - 1))
+                    ? () => _change(
+                        _template.copyWith(density: _template.density - 1))
                     : null,
                 onPlus: _template.density < 15
-                    ? () =>
-                        _change(_template.copyWith(density: _template.density + 1))
+                    ? () => _change(
+                        _template.copyWith(density: _template.density + 1))
                     : null),
             _stepper(palette, 'السرعة', '${_template.speed}',
                 onMinus: _template.speed > 1
-                    ? () => _change(_template.copyWith(speed: _template.speed - 1))
+                    ? () =>
+                        _change(_template.copyWith(speed: _template.speed - 1))
                     : null,
                 onPlus: _template.speed < 6
-                    ? () => _change(_template.copyWith(speed: _template.speed + 1))
+                    ? () =>
+                        _change(_template.copyWith(speed: _template.speed + 1))
                     : null),
             Padding(
               padding: const EdgeInsets.only(top: 2),
@@ -816,7 +823,8 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
             (
               'CODE128',
               _doc.symbology == BarcodeSymbology.code128,
-              () => _saveDoc(_doc.copyWith(symbology: BarcodeSymbology.code128)),
+              () =>
+                  _saveDoc(_doc.copyWith(symbology: BarcodeSymbology.code128)),
             ),
             (
               'EAN13',
@@ -836,15 +844,15 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
               onPlus: _doc.heightMm < 40
                   ? () => _saveDoc(_doc.copyWith(heightMm: _doc.heightMm + 2))
                   : null),
-          _stepper(
-              palette, 'المسافة البيضا حواليه', '${_doc.quietZoneMm.round()} مم',
+          _stepper(palette, 'المسافة البيضا حواليه',
+              '${_doc.quietZoneMm.round()} مم',
               onMinus: _doc.quietZoneMm > 1
-                  ? () => _saveDoc(
-                      _doc.copyWith(quietZoneMm: _doc.quietZoneMm - 1))
+                  ? () =>
+                      _saveDoc(_doc.copyWith(quietZoneMm: _doc.quietZoneMm - 1))
                   : null,
               onPlus: _doc.quietZoneMm < 10
-                  ? () => _saveDoc(
-                      _doc.copyWith(quietZoneMm: _doc.quietZoneMm + 1))
+                  ? () =>
+                      _saveDoc(_doc.copyWith(quietZoneMm: _doc.quietZoneMm + 1))
                   : null),
           _switchRow(palette, 'الكود مكتوب تحت البار', _doc.showText,
               (on) => _saveDoc(_doc.copyWith(showText: on))),
@@ -888,8 +896,8 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
         ],
       );
 
-  Widget _chipRow(
-          Palette palette, String title, List<(String, bool, VoidCallback)> chips) =>
+  Widget _chipRow(Palette palette, String title,
+          List<(String, bool, VoidCallback)> chips) =>
       Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Column(
@@ -934,9 +942,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
         text,
         textAlign: TextAlign.end,
         style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: palette.muted),
+            fontSize: 13, fontWeight: FontWeight.w800, color: palette.muted),
       );
 
   Widget _rule(Palette palette) => Padding(
@@ -1021,9 +1027,8 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: _rotation == turn
-                            ? palette.tint
-                            : palette.surface,
+                        color:
+                            _rotation == turn ? palette.tint : palette.surface,
                         borderRadius: BorderRadius.circular(Radii.pill),
                         border: Border.all(color: palette.line),
                       ),
@@ -1062,7 +1067,8 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: _outcome!.startsWith('اتبعت') ? palette.tint : palette.hot,
+                color:
+                    _outcome!.startsWith('اتبعت') ? palette.tint : palette.hot,
                 borderRadius: BorderRadius.circular(Radii.field),
               ),
               child: Text(_outcome!,
@@ -1167,7 +1173,8 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
           textAlign: TextAlign.end,
           decoration: const InputDecoration(
             hintText: 'مثال: 12.5',
-            helperText: 'المسافة البيضا اللي بين آخر ليبل وأول الليبل اللي بعده',
+            helperText:
+                'المسافة البيضا اللي بين آخر ليبل وأول الليبل اللي بعده',
             helperMaxLines: 2,
           ),
         ),
@@ -1200,7 +1207,9 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   }
 
   Widget _stepper(Palette palette, String title, String value,
-          {VoidCallback? onMinus, VoidCallback? onPlus, VoidCallback? onValueTap}) =>
+          {VoidCallback? onMinus,
+          VoidCallback? onPlus,
+          VoidCallback? onValueTap}) =>
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
@@ -1229,7 +1238,8 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
         ),
       );
 
-  Widget _round(Palette palette, IconData icon, VoidCallback? onTap) => SizedBox(
+  Widget _round(Palette palette, IconData icon, VoidCallback? onTap) =>
+      SizedBox(
         width: 38,
         height: 38,
         child: Material(
@@ -1279,8 +1289,8 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                             '${_item!.itemCode} · '
                             '${_item!.salesPrice.grouped} جم',
                             textAlign: TextAlign.end,
-                            style: TextStyle(
-                                fontSize: 12, color: palette.muted)),
+                            style:
+                                TextStyle(fontSize: 12, color: palette.muted)),
                       if (_item != null && !_itemHasCode)
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
@@ -1481,8 +1491,7 @@ class _ItemPickerState extends ConsumerState<_ItemPicker> {
                     subtitle: Text(
                         '${item.itemCode} · ${item.salesPrice.grouped} جم',
                         textAlign: TextAlign.end,
-                        style:
-                            TextStyle(fontSize: 12, color: palette.muted)),
+                        style: TextStyle(fontSize: 12, color: palette.muted)),
                   );
                 },
               ),

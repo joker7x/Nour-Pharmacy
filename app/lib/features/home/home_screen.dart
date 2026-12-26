@@ -67,6 +67,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         _summary = _load();
       });
     });
+    // The name he saved in الإعدادات and the shift number change without a
+    // sale, so they are not on the books counter. Two cheap reads - the
+    // settings row and the last closed shift - not the day's tickets.
+    ref.listenManual(headerRevisionProvider, (_, __) {
+      if (!mounted) return;
+      _loadShopName();
+    });
   }
 
   Future<void> _loadShopName() async {
@@ -171,21 +178,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text('$_shop · وردية رقم $_shift',
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text('$_shop · وردية رقم $_shift',
+                                style: TextStyle(
+                                    fontSize: 12, color: palette.muted)),
+                            Text(
+                              arabicDate(DateTime.now()),
                               style: TextStyle(
-                                  fontSize: 12, color: palette.muted)),
-                          Text(
-                            arabicDate(DateTime.now()),
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: palette.ink,
-                              letterSpacing: -0.6,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: palette.ink,
+                                letterSpacing: -0.6,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
                         ),
                       ),
                     ],
@@ -196,7 +203,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: ListView(
                     padding: EdgeInsets.zero,
                     children: [
-                      SectionTitle('النهاردة', trailing: const SizedBox.shrink()),
+                      SectionTitle('النهاردة',
+                          trailing: const SizedBox.shrink()),
                       _TodayRow(
                         icon: Icons.error_outline,
                         title: 'نواقص محتاجة طلب',
@@ -216,7 +224,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       _TodayRow(
                         icon: Icons.payments_outlined,
                         title: 'مبيعات نقدية',
-                        note: 'كل البيع كاش · ${s?.count ?? 0} ${invoicesWord(s?.count ?? 0)}',
+                        note:
+                            'كل البيع كاش · ${s?.count ?? 0} ${invoicesWord(s?.count ?? 0)}',
                         value: (s?.total ?? Money.zero).grouped,
                         onTap: () => context.go('/invoices'),
                       ),
@@ -236,10 +245,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         Padding(
                           padding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
                           child: Text('مفيش فواتير النهاردة',
-                              style:
-                                  TextStyle(fontSize: 13, color: palette.muted)),
+                              style: TextStyle(
+                                  fontSize: 13, color: palette.muted)),
                         ),
-                      for (final ticket in (s?.tickets ?? const <PosTicket>[]).take(5))
+                      for (final ticket
+                          in (s?.tickets ?? const <PosTicket>[]).take(5))
                         _TicketRow(ticket: ticket),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
@@ -286,7 +296,10 @@ class _Tiles extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _tile(palette, 'صافي مبيعات اليوم', (summary?.total ?? Money.zero).grouped,
+          _tile(
+              palette,
+              'صافي مبيعات اليوم',
+              (summary?.total ?? Money.zero).grouped,
               '${summary?.count ?? 0} ${invoicesWord(summary?.count ?? 0)}'),
           _tile(palette, 'أصناف بالمخزن', '${summary?.items ?? 0}',
               '${summary?.lowStock ?? 0} ناقص'),

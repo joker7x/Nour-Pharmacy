@@ -10,6 +10,7 @@ import '../../data/backup.dart';
 import '../../data/backup_files.dart';
 import '../../data/label_template.dart';
 import '../../data/providers.dart';
+import '../../data/revision.dart';
 import '../../data/sync/sync_providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
@@ -101,6 +102,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _save(String key, String value) async {
     await ref.read(storeProvider).setAppSetting(key, value);
+    // The name is printed on home and on المزيد, both of which are still
+    // mounted behind this screen.
+    if (key == 'shop_name' || key == 'label.pharmacy') {
+      ref.read(headerRevisionProvider).bump();
+    }
     await _load();
   }
 
@@ -179,9 +185,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           keyboardType: TextInputType.number,
           textAlign: TextAlign.center,
           style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: kPalette.ink),
+              fontSize: 22, fontWeight: FontWeight.w700, color: kPalette.ink),
         ),
         actions: [
           TextButton(
@@ -333,7 +337,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           ListRow(
             title: 'ابعت النسخة',
-            subtitle: 'تبعت آخر نسخة لنفسك على واتساب أو درايف أو على الكمبيوتر',
+            subtitle:
+                'تبعت آخر نسخة لنفسك على واتساب أو درايف أو على الكمبيوتر',
             value: kIsWeb ? 'الموبايل بس' : 'مشاركة',
             onTap: kIsWeb ? null : _sendCopy,
           ),
@@ -435,7 +440,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       await _tell(
         title: 'الاسترجاع وقف',
-        body: 'رجّعت الدفاتر اللي كانت على الموبايل زي ما هي. ${plainError(error)}',
+        body:
+            'رجّعت الدفاتر اللي كانت على الموبايل زي ما هي. ${plainError(error)}',
         accept: 'تمام',
       );
     }
