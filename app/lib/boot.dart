@@ -11,6 +11,8 @@ import 'app.dart';
 import 'data/arabic_counts.dart';
 import 'data/backup.dart';
 import 'data/backup_files.dart';
+import 'data/build_tag.dart';
+import 'data/launch_record.dart';
 import 'data/history_import.dart';
 import 'data/seed.dart' show clearSeedOnce, loadStock;
 import 'data/sync/sync_client.dart';
@@ -115,7 +117,8 @@ class _BootState extends State<Boot> {
       await _import(overrides);
     } catch (error, stack) {
       if (!mounted) return;
-      setState(() => _error = '$error\n\n${stack.toString().split('\n').take(6).join('\n')}');
+      setState(() => _error =
+          '$error\n\n${stack.toString().split('\n').take(6).join('\n')}');
     }
   }
 
@@ -159,7 +162,46 @@ class _BootState extends State<Boot> {
       _showLogin = login;
       _opened = _clock.elapsedMilliseconds;
     });
+    // The launch says how it went the moment the counter is up, not when the
+    // work behind it finishes. A launch he closes after two seconds still
+    // reports itself, and the step timings of the launch before ride along
+    // with it, so a phone that is always shut early still tells us where the
+    // time went.
+    unawaited(_reportLaunch(store));
     unawaited(_maintain(store));
+  }
+
+  /// One launch's numbers, sent as soon as there is a counter to stand behind.
+  /// Fire and forget: it costs a request, never a frame, and a failure is
+  /// written down so the next launch can report the reason instead of the
+  /// record simply never arriving.
+  Future<void> _reportLaunch(PharmacyStore store) async {
+    try {
+      final settings = await store.appSettings();
+      final previous = settings['diag.launch'] ?? '';
+      final diag = <String, dynamic>{
+        'build': buildTag,
+        'open': _opened,
+        'at': DateTime.now().toIso8601String(),
+        'frames': FrameStats.snapshot,
+        'prev': previous.isEmpty ? null : _decoded(previous),
+        'lastSend': settings['diag.last_send'] ?? '',
+      };
+      await store.setAppSetting('diag.pending', jsonEncode(diag));
+      await sendLaunchRecord(store);
+    } catch (_) {
+      // Nothing to say and nothing to change on the counter.
+    }
+  }
+
+  /// A stored record read back, or null when it is not the JSON object it
+  /// should be.
+  static Object? _decoded(String text) {
+    try {
+      return jsonDecode(text);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Everything that is true once, run behind the counter. Each step is
@@ -241,11 +283,13 @@ class _BootState extends State<Boot> {
             // next idle moment continues from the stored offset.
             await Future<void>.delayed(const Duration(seconds: 6));
             if (!mounted) return;
-            await engine.pushHistory(maxOps: 150, onProgress: (what, done, total) {
-              if (!mounted) return;
-              setState(() => _stepLabel =
-                  'بنرفع $what${total > 0 ? ' $done من $total' : ''}');
-            });
+            await engine.pushHistory(
+                maxOps: 150,
+                onProgress: (what, done, total) {
+                  if (!mounted) return;
+                  setState(() => _stepLabel =
+                      'بنرفع $what${total > 0 ? ' $done من $total' : ''}');
+                });
           } else {
             await engine.pullCatalog();
           }
@@ -275,20 +319,13 @@ class _BootState extends State<Boot> {
       // a frame is worse than no diagnostic.
       unawaited(() async {
         try {
-          // Kept until it lands: his line drops, and a launch that could not
-          // report itself is sent by the next one that can. Only the newest
-          // is kept - one record, replaced, never a queue that grows.
-          await store.setAppSetting('diag.pending', jsonEncode(diag));
-          final engine = SyncEngine(store, SyncClient());
-          final token = await engine.token();
-          if (token == null || token.isEmpty) return;
-          final pending = await store.appSettings();
-          final text = pending['diag.pending'];
-          if (text == null || text.isEmpty) return;
-          final body = jsonDecode(text);
-          if (body is! Map<String, dynamic>) return;
-          await engine.client.sendDiag(token, body);
-          await store.setAppSetting('diag.pending', '');
+          // The same record again, this time with every step timed. Kept until
+          // it lands: his line drops, and a launch that could not report
+          // itself is sent by the next one that can. Only the newest is kept -
+          // one record, replaced, never a queue that grows.
+          final full = <String, dynamic>{...diag, 'build': buildTag};
+          await store.setAppSetting('diag.pending', jsonEncode(full));
+          await sendLaunchRecord(store);
         } catch (_) {
           // Nothing to do and nothing to say.
         }
@@ -449,8 +486,7 @@ class _BootState extends State<Boot> {
                             color: kPalette.ink)),
                     const Spacer(),
                     Text('${_stepDone + 1} من $_stepTotal',
-                        style:
-                            TextStyle(fontSize: 12, color: kPalette.muted)),
+                        style: TextStyle(fontSize: 12, color: kPalette.muted)),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -541,10 +577,12 @@ class _BootState extends State<Boot> {
                   fontWeight: FontWeight.w700,
                   color: kPalette.ink)),
           const SizedBox(height: 8),
-          Text('الملف اللي فيه الدفاتر مش راضي يتفتح. مفيش حاجة اتمسحت، '
+          Text(
+              'الملف اللي فيه الدفاتر مش راضي يتفتح. مفيش حاجة اتمسحت، '
               'ومفيش حاجة اتغيرت. ترجّع نسخة محفوظة عندك، أو تبدأ من جديد.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, height: 1.5, color: kPalette.muted)),
+              style:
+                  TextStyle(fontSize: 13, height: 1.5, color: kPalette.muted)),
           const SizedBox(height: 14),
           SizedBox(
             height: Sizes.button,
