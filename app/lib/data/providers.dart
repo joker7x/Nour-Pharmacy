@@ -44,7 +44,6 @@ final nameTicketCustomerProvider = Provider<NameTicketCustomer>((ref) {
 /// then the counter opens a shift at launch.
 final shiftIdProvider = StateProvider<int>((ref) => 1);
 
-
 /// The three writes that change what other screens show. They do exactly what
 /// the plain use case does, and then bump the counter, so no screen has to
 /// remember to tell the others.

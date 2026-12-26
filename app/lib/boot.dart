@@ -12,6 +12,7 @@ import 'data/arabic_counts.dart';
 import 'data/backup.dart';
 import 'data/backup_files.dart';
 import 'data/build_tag.dart';
+import 'data/invoice_guard.dart';
 import 'data/launch_record.dart';
 import 'data/history_import.dart';
 import 'data/seed.dart' show clearSeedOnce, loadStock;
@@ -285,6 +286,9 @@ class _BootState extends State<Boot> {
             if (!mounted) return;
             await engine.pushHistory(
                 maxOps: 150,
+                // He is selling or writing an invoice: stop between pages and
+                // let the next launch carry on from the cursor.
+                mayContinue: () => !invoiceOpen.value,
                 onProgress: (what, done, total) {
                   if (!mounted) return;
                   setState(() => _stepLabel =

@@ -201,6 +201,11 @@ class SyncEngine {
     // idle moment continues from the stored offset.
     int maxOps = 0,
     void Function(String what, int done, int total)? onProgress,
+
+    /// Asked before every page. When it answers false the push stops where it
+    /// is and keeps its cursor, so the next launch carries on from there
+    /// instead of starting over.
+    bool Function()? mayContinue,
   }) async {
     final auth = await token();
     if (auth == null || auth.isEmpty) throw StateError('not signed in');
@@ -228,6 +233,10 @@ class SyncEngine {
     onProgress?.call('الأصناف', start, items.length);
     for (var i = start; i < items.length; i += batch) {
       if (outOfBudget(batch)) break;
+      if (mayContinue != null && !mayContinue()) {
+        onProgress?.call('الأصناف', i, items.length);
+        return SyncReport(pushed: pushed, duplicates: duplicates);
+      }
       final slice = items.sublist(i, math.min(i + batch, items.length));
       spent += slice.length;
       await send([
@@ -278,6 +287,7 @@ class SyncEngine {
       if (saved != null && saved > 0 && saved < total) offset = saved;
       while (offset < total) {
         if (outOfBudget(batch)) break;
+        if (mayContinue != null && !mayContinue()) break;
         final ops = await read(offset, batch);
         if (ops.isEmpty) break;
         spent += ops.length;

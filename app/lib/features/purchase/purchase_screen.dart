@@ -9,6 +9,7 @@ import '../../data/scan_lookup.dart';
 import '../../data/invoice_codes.dart';
 import '../../data/item_search.dart' show foldForSearch, matchesLoose;
 import '../../data/vendor_order.dart';
+import '../../data/invoice_guard.dart';
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
 import '../../data/expiry_text.dart';
@@ -43,6 +44,8 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
   @override
   void initState() {
     super.initState();
+    // A supplier invoice is an invoice: the sync waits while it is open.
+    invoiceOpen.value = true;
     final existing = widget.invoice;
     if (existing != null) {
       // The lines come back first so the sheet never opens empty over a
@@ -65,6 +68,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
 
   @override
   void dispose() {
+    invoiceOpen.value = false;
     _search.dispose();
     super.dispose();
   }

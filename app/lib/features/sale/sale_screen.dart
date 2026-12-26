@@ -7,6 +7,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/scan_lookup.dart';
 
+import '../../data/invoice_guard.dart';
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
@@ -44,6 +45,9 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   @override
   void initState() {
     super.initState();
+    // The background sync stops between pages while this is open: the counter
+    // comes first, always.
+    invoiceOpen.value = true;
     final ticket = widget.ticket;
     if (ticket != null) {
       ref.read(saleControllerProvider.notifier).edit(ticket);
@@ -52,6 +56,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
 
   @override
   void dispose() {
+    invoiceOpen.value = false;
     _undoTimer?.cancel();
     _search.dispose();
     super.dispose();
@@ -532,9 +537,8 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                           onPressed: state.saving
                               ? null
                               : () async {
-                                  final typed = await showPaidDialog(
-                                      context, total: state.grandTotal,
-                                      current: _paid);
+                                  final typed = await showPaidDialog(context,
+                                      total: state.grandTotal, current: _paid);
                                   if (!context.mounted || typed == null) return;
                                   setState(() => _paid = typed);
                                 },
@@ -548,8 +552,8 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                             _paid == null
                                 ? 'المدفوع'
                                 : 'المدفوع ${_paid!.grouped}',
-                            style: TextStyle(
-                                fontSize: 12.5, color: palette.muted),
+                            style:
+                                TextStyle(fontSize: 12.5, color: palette.muted),
                           ),
                         ),
                         if (_paid != null && _paid! > state.grandTotal) ...[
