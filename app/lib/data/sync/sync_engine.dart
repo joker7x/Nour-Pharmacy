@@ -390,7 +390,12 @@ class SyncEngine {
     // A download fills gaps; it never overwrites what this phone already has.
     // An item edited on the phone after the seed is the newer truth, and a
     // button he presses to be safe must not quietly undo his own work.
-    final known = {for (final item in await store.allItems()) item.id};
+    // Nothing new: do not read the whole shelf to find out what it already
+    // holds. That read is 14,000 rows and a second of the first screen on his
+    // phone, spent to learn that there is nothing to do.
+    final known = result.items.isEmpty
+        ? const <int>{}
+        : {for (final item in await store.allItems()) item.id};
     for (final row in result.items) {
       final json = row['item'];
       if (json is! Map<String, dynamic>) continue;

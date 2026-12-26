@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -61,6 +63,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// Which of the three state cards is narrowing the shelf, if any.
   int? _card;
   String _query = '';
+  Timer? _typing;
   String? _section;
   String? _state;
 
@@ -81,6 +84,12 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   void initState() {
     super.initState();
     _shelf = _load();
+  }
+
+  @override
+  void dispose() {
+    _typing?.cancel();
+    super.dispose();
   }
 
   Future<({List<Item> items, Set<int> moved})> _load() async {
@@ -284,7 +293,17 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                   child: TextField(
-                    onChanged: (v) => setState(() => _query = v),
+                    // Typing must not cost the frame: the shelf is 14,000
+                    // items, and filtering it on every keystroke is what
+                    // makes the box feel stuck. The text shows at once; the
+                    // filter follows when he pauses.
+                    onChanged: (v) {
+                      _typing?.cancel();
+                      _typing = Timer(const Duration(milliseconds: 140), () {
+                        if (!mounted) return;
+                        setState(() => _query = v);
+                      });
+                    },
                     style: TextStyle(fontSize: 13.5, color: palette.ink),
                     decoration: InputDecoration(
                       isDense: true,
@@ -446,7 +465,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                             final shelf = (item.shelfLocation ?? '').trim();
                             final out =
                                 balance.negative || item.stockPacks <= 0;
-                            return InkWell(
+                            return RepaintBoundary(
+                                child: InkWell(
                               onTap: () async {
                                 final saved = await context.push<Item>(
                                     '/item',
@@ -596,7 +616,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                   ],
                                 ),
                               ),
-                            );
+                            ));
                           },
                         ),
                 ),

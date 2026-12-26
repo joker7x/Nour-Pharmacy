@@ -63,7 +63,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final shift = await shiftNumberFor(ref.read(storeProvider));
     if (!mounted) return;
     setState(() {
-      _shop = values['shop_name'] ?? 'صيدلية النور';
+      // The name he saved, wherever he saved it: the shop's own name, and when
+      // that is empty the one typed on the label screen — the same order the
+      // printer uses, so the header, the sticker and the paper agree.
+      final shopName = (values['shop_name'] ?? '').trim();
+      final labelName = (values['label.pharmacy'] ?? '').trim();
+      final chosen = shopName.isNotEmpty ? shopName : labelName;
+      _shop = chosen.isEmpty ? 'صيدلية النور' : chosen;
       _shift = shift;
     });
   }
