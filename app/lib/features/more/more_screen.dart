@@ -60,6 +60,14 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     });
   }
 
+  /// A count that has not been read yet is not zero. The screen used to print
+  /// 0 beside every row until the numbers arrived, which reads as "you have no
+  /// shortages and nothing is dead" for the first moment he opens it - a
+  /// number that is wrong, not a number that is late.
+  String _count(int? value) => value == null ? '—' : '$value';
+
+  String _money(Money? value) => value == null ? '—' : value.grouped;
+
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -101,37 +109,37 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                       _row(
                         icon: Icons.error_outline,
                         label: 'نواقص الأدوية',
-                        value: '${stats?.shortages ?? 0}',
+                        value: _count(stats?.shortages),
                         onTap: () => context.go('/shortages'),
                       ),
                       _row(
                         icon: Icons.schedule,
                         label: 'أصناف تنتهي خلال 90 يوم',
-                        value: '${stats?.expiring ?? 0}',
+                        value: _count(stats?.expiring),
                         onTap: () => context.go('/expiry'),
                       ),
                       _row(
                         icon: Icons.inventory_2_outlined,
                         label: 'أصناف واقفة',
-                        value: '${stats?.dead ?? 0}',
+                        value: _count(stats?.dead),
                         onTap: () => context.go('/dead'),
                       ),
                       _row(
                         icon: Icons.local_shipping_outlined,
                         label: 'الموردون',
-                        value: '${stats?.vendorCount ?? 0}',
+                        value: _count(stats?.vendorCount),
                         onTap: () => context.go('/suppliers'),
                       ),
                       _row(
                         icon: Icons.person_outline,
                         label: 'العملاء',
-                        value: '${stats?.customers ?? 0}',
+                        value: _count(stats?.customers),
                         onTap: () => context.go('/customers'),
                       ),
                       _row(
                         icon: Icons.payments_outlined,
                         label: 'الورديات والخزينة',
-                        value: (stats?.drawer ?? Money.zero).grouped,
+                        value: _money(stats?.drawer),
                         onTap: () => context.go('/shift'),
                       ),
                       _row(
@@ -143,7 +151,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                       _row(
                         icon: Icons.insights,
                         label: 'التقارير والأرباح',
-                        value: (stats?.profit ?? Money.zero).grouped,
+                        value: _money(stats?.profit),
                         onTap: () => context.go('/reports'),
                       ),
                       _row(
