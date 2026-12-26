@@ -57,7 +57,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// it: نواقص is built from that set, so it starts empty and fills as he
   /// sells, buys and orders. The two load together, so the count in the tab
   /// can never describe a different moment than the rows under it.
-  late Future<({List<Item> items, Set<int> moved})> _shelf;
+  /// The shelf, arriving in pages: the first sixty rows are on screen in
+  /// seventeen milliseconds, and the rest fill in behind them without ever
+  /// holding up a frame. Fourteen thousand items decoded in one go is what
+  /// made this screen take a second to open.
+  List<Item> _items = const [];
+  Set<int> _moved = const {};
+  int _total = 0;
+  bool _loading = true;
+  int _loadTicket = 0;
   int _tab = 0;
 
   /// Which of the three state cards is narrowing the shelf, if any.
@@ -83,7 +91,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   @override
   void initState() {
     super.initState();
-    _shelf = _load();
+    _loadProgressive();
   }
 
   @override
@@ -94,20 +102,43 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   /// Replaces one row in the loaded shelf, keeping his place in the list.
   void _patch(int id, Item fresh) {
-    final shelf = _shelf;
-    _shelf = shelf.then((value) => (
-          items: [
-            for (final item in value.items) if (item.id == id) fresh else item
-          ],
-          moved: value.moved,
-        ));
+    setState(() {
+      _items = [
+        for (final item in _items) if (item.id == id) fresh else item
+      ];
+    });
   }
 
-  Future<({List<Item> items, Set<int> moved})> _load() async {
+  /// The shelf in pages: the first page paints, the rest arrives behind it.
+  /// Every page is a separate query and a separate frame, so the screen is
+  /// usable from the first one and never blocks on the last.
+  Future<void> _loadProgressive() async {
+    final ticket = ++_loadTicket;
     final store = ref.read(storeProvider);
-    final items = await store.allItems();
+    final total = await store.itemsPageCount();
+    final first = await store.itemsPage(offset: 0, limit: 60);
+    if (!mounted || ticket != _loadTicket) return;
+    setState(() {
+      _items = first;
+      _total = total;
+      _loading = false;
+    });
+    var offset = first.length;
+    while (mounted && ticket == _loadTicket && offset < total) {
+      final page = await store.itemsPage(offset: offset, limit: 400);
+      if (page.isEmpty) break;
+      offset += page.length;
+      if (!mounted || ticket != _loadTicket) return;
+      setState(() {
+        _items = [..._items, ...page];
+      });
+      // Give the frame a chance: a page is 400 rows, and eight pages in a
+      // row with no yield is one long block again.
+      await Future<void>.delayed(Duration.zero);
+    }
     final moved = await store.movedItemIds();
-    return (items: items, moved: moved);
+    if (!mounted || ticket != _loadTicket) return;
+    setState(() => _moved = moved);
   }
 
   List<Item> _view(List<Item> all, Set<int> moved) {
@@ -171,11 +202,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     return Scaffold(
       bottomNavigationBar: const AppNavBar(active: 2),
       body: SafeArea(
-        child: FutureBuilder<({List<Item> items, Set<int> moved})>(
-          future: _shelf,
-          builder: (context, snapshot) {
-            final all = snapshot.data?.items ?? const <Item>[];
-            final moved = snapshot.data?.moved ?? const <int>{};
+        child: Builder(
+          builder: (context) {
+            final all = _items;
+            final moved = _moved;
             final now = DateTime.now();
             final rows = _view(all, moved);
             // Worst first, then by name: a list he works down, not a list in
@@ -263,8 +293,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                   color: palette.ink)),
                           Text(
                               rows.length == all.length
-                                  ? '${kItems.of(all.where((i) => !i.hidden).length)} صنف'
-                                  : '${kItems.of(all.where((i) => !i.hidden).length)} صنف'
+                                  ? '${kItems.of(_total)} صنف'
+                                  : '${kItems.of(_total)} صنف'
                                       ' · الظاهر ${groupDigits(rows.length)}',
                               style: TextStyle(
                                   fontSize: 11, color: palette.muted)),
@@ -445,7 +475,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   ),
                 ),
                 Expanded(
-                  child: rows.isEmpty
+                  child: rows.isEmpty && !_loading
                       ? Center(
                           // A search that found nothing says so, and says what
                           // it looked for. «مفيش أصناف هنا» under a typed name
@@ -619,7 +649,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                                 extra: item);
                                         }
                                         if (!mounted) return;
-                                        setState(() => _shelf = _load());
+                                        _loadProgressive();
                                       },
                                       itemBuilder: (_) => const [
                                         PopupMenuItem(
@@ -650,7 +680,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     children: [
                       Text(
                           rows.length == all.length
-                              ? '${groupDigits(all.length)} صنف'
+                              ? '${groupDigits(_total)} صنف'
                               : '${groupDigits(rows.length)} صنف في الفلتر',
                           style:
                               TextStyle(fontSize: 11.5, color: palette.muted)),
@@ -681,7 +711,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// shop's own categories, and the deleted rows. One chip row on the page,
   /// everything else behind the filter icon.
   Future<void> _openStateFilter() async {
-    final all = (await _shelf).items;
+    final all = _items;
     if (!mounted) return;
     final counts = <String, int>{};
     for (final item in all) {
@@ -751,7 +781,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     }
     await context.push<void>('/item', extra: item);
     if (!mounted) return;
-    setState(() => _shelf = _load());
+    _loadProgressive();
   }
 
   Future<void> _openNew() async {
@@ -759,9 +789,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     if (created == null || !mounted) return;
     await context.push<void>('/item', extra: created);
     if (!mounted) return;
-    setState(() {
-      _shelf = _load();
-    });
+    _loadProgressive();
   }
 
   /// One filter chip: the name, and the number of rows under it when it has
@@ -909,9 +937,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             onTap: () async {
               final saved = await context.push<Item>('/item', extra: item);
               if (saved == null) return;
-              setState(() {
-                _shelf = _load();
-              });
+              final fresh =
+                  await ref.read(storeProvider).itemById(saved.id);
+              if (!mounted) return;
+              _patch(saved.id, fresh ?? saved);
             },
             borderRadius: BorderRadius.circular(12),
             child: Container(

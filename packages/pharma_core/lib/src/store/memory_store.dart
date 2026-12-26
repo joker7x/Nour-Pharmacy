@@ -107,6 +107,24 @@ class MemoryPharmacyStore implements PharmacyStore {
   Future<List<Item>> allItems() async => _items.values.toList();
 
   @override
+  Future<List<Item>> itemsPage(
+      {int offset = 0, int limit = 60, bool inStockOnly = false}) async {
+    final rows = _items.values
+        .where((item) => !item.hidden)
+        .where((item) => !inStockOnly || item.stockPacks != 0 || item.stockUnits != 0)
+        .toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return rows.skip(offset).take(limit).toList();
+  }
+
+  @override
+  Future<int> itemsPageCount({bool inStockOnly = false}) async => _items.values
+      .where((item) => !item.hidden)
+      .where((item) =>
+          !inStockOnly || item.stockPacks != 0 || item.stockUnits != 0)
+      .length;
+
+  @override
   Future<void> upsertItem(Item item) async {
     _items[item.id] = item;
   }
