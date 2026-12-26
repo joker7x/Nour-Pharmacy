@@ -42,6 +42,11 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
   ImportTotals? _counts;
   int _items = 0;
 
+  /// How far the download has got, and how fast, measured rather than guessed.
+  int _came = 0;
+  int _total = 0;
+  final List<(DateTime, int)> _ticks = [];
+
 
 
   /// Items first, then him. The till only needs the shelf: the moment the
@@ -64,10 +69,18 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       }
       final pulled = (await engine.pullHistory(
         onProgress: (what, done, total) {
-          if (mounted) {
-            setState(() => _step =
-                'بننزّل $what${total > 0 ? ' $done من $total' : ''}');
-          }
+          if (!mounted) return;
+          final now = DateTime.now();
+          _ticks.add((now, done));
+          // A rate over the last few seconds only: the average since the
+          // start lies whenever the line slows down.
+          _ticks.removeWhere((t) =>
+              now.difference(t.$1) > const Duration(seconds: 8));
+          setState(() {
+            _step = 'بننزّل $what';
+            _came = done;
+            _total = total;
+          });
         },
       ))
           .items;
@@ -302,10 +315,61 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          if (_total > 0) ...[
+            LinearProgressIndicator(
+              minHeight: 5,
+              value: (_came / _total).clamp(0.0, 1.0),
+              backgroundColor: palette.surface,
+              color: palette.accent,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Text('نزل ${groupDigits(_came)} من ${groupDigits(_total)}',
+                    style: TextStyle(fontSize: 12, color: palette.ink)),
+                const Spacer(),
+                if (_perSecond > 0)
+                  Text('${groupDigits(_perSecond)} في الثانية',
+                      style: TextStyle(fontSize: 12, color: palette.muted)),
+              ],
+            ),
+            if (_secondsLeft != null) ...[
+              const SizedBox(height: 4),
+              Text('الباقي حوالي ${_duration(_secondsLeft!)}',
+                  style: TextStyle(fontSize: 12, color: palette.muted)),
+            ],
+          ],
           const Spacer(flex: 4),
           if (_items > 0) _ghost('افتح باللي عندي', widget.onDone),
         ],
       );
+
+  /// What the last few seconds actually delivered, per second.
+  int get _perSecond {
+    if (_ticks.length < 2) return 0;
+    final first = _ticks.first;
+    final last = _ticks.last;
+    final seconds = last.$1.difference(first.$1).inMilliseconds / 1000;
+    if (seconds < 1) return 0;
+    return ((last.$2 - first.$2) / seconds).round();
+  }
+
+  /// Time left, only when the rate is steady enough to mean something. A
+  /// number that jumps around is worse than no number.
+  int? get _secondsLeft {
+    final rate = _perSecond;
+    if (rate <= 0 || _total <= _came) return null;
+    final left = (_total - _came) / rate;
+    if (left.isNaN || left.isInfinite || left > 3600) return null;
+    return left.round();
+  }
+
+  String _duration(int seconds) {
+    if (seconds < 60) return '${seconds + 1} ثانية';
+    final minutes = (seconds / 60).ceil();
+    return '$minutes دقيقة';
+  }
 
   Widget _done(Palette palette) {
     final counts = _counts;
