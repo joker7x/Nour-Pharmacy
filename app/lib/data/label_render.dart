@@ -415,6 +415,19 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
     return y.clamp(0.0, highest < 0 ? 0.0 : highest);
   }
 
+  // A turned line runs up the label from its y, so its room is the distance
+  // to the top edge. Dragging one too high would shrink it to a smudge, so it
+  // is stopped where its own length still fits - the handle shows the same
+  // place the paper will.
+  double placedTurnedY(
+      LabelField? field, String text, double size, double fallback) {
+    final y = field?.y?.toDouble();
+    if (y == null) return fallback;
+    final need = textWidth(text, size) + 2;
+    final highest = dotsHigh - need;
+    return y.clamp(need, highest < need ? need : highest);
+  }
+
   final barLeft = placedX(band, edge + leftColumn);
   final barWide = dotsWide - edge * 2 - leftColumn - rightColumn;
 
@@ -439,12 +452,15 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
   // The price and the expiry, each turned up its own edge.
   if (priceField != null && priceText.isNotEmpty) {
     turned(priceText, placedX(priceField, dotsWide - edge - priceSize * 0.55),
-        placedY(priceField, bottomY - 1, priceSize), priceSize,
+        placedTurnedY(priceField, priceText, priceSize, bottomY - 1), priceSize,
         field: priceField);
   }
   if (expiryField != null && expiryText.isNotEmpty) {
-    turned(expiryText, placedX(expiryField, edge + expirySize * 0.55),
-        placedY(expiryField, bottomY - 1, expirySize), expirySize,
+    turned(
+        expiryText,
+        placedX(expiryField, edge + expirySize * 0.55),
+        placedTurnedY(expiryField, expiryText, expirySize, bottomY - 1),
+        expirySize,
         field: expiryField);
   }
 
