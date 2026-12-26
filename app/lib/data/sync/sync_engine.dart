@@ -369,10 +369,16 @@ class SyncEngine {
     if (auth == null || auth.isEmpty) throw StateError('not enrolled');
     final since = int.tryParse(await store.syncValue(catalogVersionKey) ?? '0') ?? 0;
     final result = await client.catalog(auth, since: since);
+    // A download fills gaps; it never overwrites what this phone already has.
+    // An item edited on the phone after the seed is the newer truth, and a
+    // button he presses to be safe must not quietly undo his own work.
+    final known = {for (final item in await store.allItems()) item.id};
     for (final row in result.items) {
       final json = row['item'];
       if (json is! Map<String, dynamic>) continue;
-      await store.upsertItem(Item.fromJson(json));
+      final item = Item.fromJson(json);
+      if (known.contains(item.id)) continue;
+      await store.upsertItem(item);
     }
     await store.setSyncValue(catalogVersionKey, '${result.version}');
     return result.count;
@@ -391,10 +397,14 @@ class SyncEngine {
     onProgress?.call('الأصناف', items, items);
 
     var tickets = 0;
-    var offset = 0;
+    // Where the last attempt stopped. A download that dies on page three
+    // continues from page three, not from the first ticket again.
+    var offset =
+        int.tryParse(await store.syncValue('sync.pull.ticket') ?? '') ?? 0;
     while (true) {
       final page =
           await client.history(auth, 'ticket', offset: offset, limit: batch);
+      await store.setSyncValue('sync.pull.ticket', '${offset + page.rows.length}');
       onProgress?.call('الفواتير', offset, page.total);
       for (final row in page.rows) {
         final json = row['payload'];
@@ -407,10 +417,12 @@ class SyncEngine {
     }
 
     var purchases = 0;
-    offset = 0;
+    offset = int.tryParse(await store.syncValue('sync.pull.purchase') ?? '') ?? 0;
     while (true) {
       final page =
           await client.history(auth, 'purchase', offset: offset, limit: batch);
+      await store.setSyncValue(
+          'sync.pull.purchase', '${offset + page.rows.length}');
       onProgress?.call('فواتير الموردين', offset, page.total);
       for (final row in page.rows) {
         final json = row['payload'];
@@ -421,6 +433,8 @@ class SyncEngine {
       offset += page.rows.length;
       if (page.rows.isEmpty || offset >= page.total) break;
     }
+    await store.setSyncValue('sync.pull.ticket', '0');
+    await store.setSyncValue('sync.pull.purchase', '0');
     return (items: items, tickets: tickets, purchases: purchases);
   }
 

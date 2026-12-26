@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -28,11 +30,24 @@ class SyncClient {
       if (token != null) 'authorization': 'Bearer $token',
     };
     final encoded = body == null ? null : jsonEncode(body);
-    final response = method == 'GET'
-        ? await _client.get(uri, headers: headers).timeout(timeout)
-        : await _client
-            .post(uri, headers: headers, body: encoded)
-            .timeout(timeout);
+    // Nothing a network can throw reaches a screen as it is: a pharmacist
+    // reads a sentence, and the technical detail stays in the log.
+    http.Response response;
+    try {
+      response = method == 'GET'
+          ? await _client.get(uri, headers: headers).timeout(timeout)
+          : await _client
+              .post(uri, headers: headers, body: encoded)
+              .timeout(timeout);
+    } on TimeoutException {
+      throw SyncException(offlineMessage, 0);
+    } on SocketException {
+      throw SyncException(offlineMessage, 0);
+    } on http.ClientException {
+      throw SyncException(offlineMessage, 0);
+    } on HandshakeException {
+      throw SyncException(offlineMessage, 0);
+    }
     final text = utf8.decode(response.bodyBytes);
     final decoded = text.isEmpty
         ? <String, dynamic>{}
@@ -183,6 +198,10 @@ class SyncClient {
   Future<Map<String, dynamic>> summary(String token) =>
       _send('GET', '/v1/summary', token: token);
 }
+
+/// What a screen says when the line is down. The host name, the socket error
+/// and the URI never appear in front of a pharmacist.
+const String offlineMessage = 'مش عارفين نوصل بالسيرفر دلوقتي — اتأكد من النت وجرب تاني';
 
 class SyncException implements Exception {
   SyncException(this.message, this.status);
