@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../../data/label_template.dart';
 import '../../theme/tokens.dart';
 
+/// How far past its own box a field can still be grabbed, in printer dots:
+/// just under a millimetre, so a line on the sticker's edge can be picked up.
+const double touchSlackDots = 6;
+
 /// The finger on the sticker: which field a touch means, and where it goes.
 ///
 /// Kept apart from the settings page so the picking and the clamping can be
@@ -52,11 +56,16 @@ class _StickerDragLayerState extends State<StickerDragLayer> {
     for (var i = 0; i < widget.boxes.length; i++) {
       final box = widget.boxes[i];
       if (box.isEmpty) continue;
+      // A few dots of slack around the box: a line sitting on the sticker's
+      // bottom edge is otherwise almost impossible to take hold of without
+      // starting a scroll, and the slack costs nothing because the smallest
+      // box still wins.
       final rect = Rect.fromLTWH(
-          box.left * widget.scale,
-          box.top * widget.scale,
-          box.width * widget.scale,
-          box.height * widget.scale);
+              box.left * widget.scale,
+              box.top * widget.scale,
+              box.width * widget.scale,
+              box.height * widget.scale)
+          .inflate(touchSlackDots * widget.scale);
       if (!rect.contains(position)) continue;
       final area = rect.width * rect.height;
       if (area < bestArea) {

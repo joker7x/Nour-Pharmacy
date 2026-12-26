@@ -65,6 +65,45 @@ void main() {
     expect(movedY, 52);
   });
 
+  testWidgets('a line on the bottom edge can still be grabbed', (tester) async {
+    // The name sits hard against the bottom of the sticker.
+    final boxes = [const Rect.fromLTWH(10, 78, 100, 18)];
+    var picked = -1;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 304,
+            height: 100,
+            child: StatefulBuilder(
+              builder: (context, setState) => StickerDragLayer(
+                boxes: boxes,
+                scale: 1,
+                fields: const [LabelField(kind: LabelFieldKind.itemName)],
+                dotsWide: 304,
+                dotsHigh: 100,
+                picked: picked,
+                onPicked: (value) => setState(() => picked = value),
+                onMoved: (index, x, y) {},
+                child: const ColoredBox(
+                    key: ValueKey('sticker'), color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    final sticker = tester.getRect(find.byKey(const ValueKey('sticker')));
+    // Four dots below the last line, still inside the sticker.
+    // Three dots past the box's own bottom edge: outside the box, inside the
+    // sticker, inside the slack, so the line can still be taken hold of.
+    final gesture =
+        await tester.startGesture(sticker.topLeft + const Offset(60, 99));
+    await tester.pump();
+    await gesture.up();
+    expect(picked, 0, reason: 'the slack under the line is still the line');
+  });
+
   testWidgets('a field cannot be dragged off the sticker', (tester) async {
     final boxes = [const Rect.fromLTWH(10, 10, 60, 18)];
     int? x;
