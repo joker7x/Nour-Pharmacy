@@ -563,6 +563,22 @@ async function handle(request, env) {
     });
   }
 
+  // What the phone says about its own launch: per-step timings and the frame
+  // stats it saw. Written small and read by the shop's own agent, so nobody
+  // has to ask him for a log or a setting.
+  if (path === '/v1/diag') {
+    if (request.method !== 'POST') return json({ ok: false, error: 'post' }, 405);
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return json({ ok: false, error: 'bad_body' }, 400);
+    }
+    const text = JSON.stringify(body).slice(0, 20000);
+    await env.DB.prepare(
+      "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+    ).bind('diag.' + (device.shop_id || 'legacy'), text).run();
+    return json({ ok: true });
+  }
+
   if (path === '/v1/summary') {
     const shopId = device.shop_id || 'legacy';
     const tickets = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(json_extract(payload, '$.grandTotal')), 0) AS total FROM records WHERE shop_id = ? AND entity = 'ticket' AND json_extract(payload, '$.type') = 'cash'").bind(shopId).first();

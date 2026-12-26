@@ -1,5 +1,6 @@
 import 'data/error_text.dart';
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'data/history_import.dart';
 import 'data/seed.dart' show clearSeedOnce, loadStock;
 import 'data/sync/sync_client.dart';
 import 'data/sync/sync_engine.dart';
+import 'data/frame_stats.dart';
 import 'data/providers.dart';
 import 'data/store_factory.dart';
 import 'features/boot/login_screen.dart';
@@ -255,10 +257,28 @@ class _BootState extends State<Boot> {
           } catch (_) {}
         }
       });
-      await store.setAppSetting(
-          'diag.launch',
-          '{"open":$_opened,"total":${_clock.elapsedMilliseconds},'
-          '${marks.entries.map((e) => '"${e.key}":${e.value}').join(',')}}');
+      final diag = {
+        'open': _opened,
+        'total': _clock.elapsedMilliseconds,
+        'steps': marks,
+        'frames': FrameStats.snapshot,
+        'at': DateTime.now().toIso8601String(),
+      };
+      await store.setAppSetting('diag.launch', jsonEncode(diag));
+      // The same numbers go to the server, so the shop's own agent can read
+      // how the launch went on this phone without asking him for anything.
+      // Fire and forget, and after the counter is up: a diagnostic that costs
+      // a frame is worse than no diagnostic.
+      unawaited(() async {
+        try {
+          final engine = SyncEngine(store, SyncClient());
+          final token = await engine.token();
+          if (token == null || token.isEmpty) return;
+          await engine.client.sendDiag(token, diag);
+        } catch (_) {
+          // Nothing to do and nothing to say.
+        }
+      }());
     } catch (error) {
       // A step that fails never takes the counter with it: its mark stays
       // unset, so the next launch tries the same step again.

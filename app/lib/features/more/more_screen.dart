@@ -83,7 +83,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                       ),
                       _row(
                         icon: Icons.schedule,
-                        label: 'أصناف قاربت على الانتهاء',
+                        label: 'أصناف تنتهي خلال 90 يوم',
                         value: '${stats?.expiring ?? 0}',
                         onTap: () => context.go('/expiry'),
                       ),

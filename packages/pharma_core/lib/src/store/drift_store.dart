@@ -732,6 +732,13 @@ class DriftPharmacyStore implements PharmacyStore {
           ..where((t) => t.id.equals(id)))
         .getSingleOrNull();
     if (row == null) return null;
+    return _purchaseOf(row);
+  }
+
+  /// One invoice row, decoded. Its lines are in the row, so a range of
+  /// invoices is one query: asking for each invoice again by its id turned
+  /// 1,719 supplier invoices into 1,719 queries.
+  PurchaseInvoice _purchaseOf(PurchaseRow row) {
     final lines = (jsonDecode(row.lines) as List<dynamic>)
         .cast<Map<String, dynamic>>()
         .map(_purchaseLine)
@@ -1072,12 +1079,7 @@ class DriftPharmacyStore implements PharmacyStore {
               t.dateIso.isSmallerOrEqualValue(isoDay(toDate)))
           ..orderBy([(t) => OrderingTerm.desc(t.date)]))
         .get();
-    final invoices = <PurchaseInvoice>[];
-    for (final row in rows) {
-      final invoice = await purchaseById(row.id);
-      if (invoice != null) invoices.add(invoice);
-    }
-    return invoices;
+    return [for (final row in rows) _purchaseOf(row)];
   }
 
   @override

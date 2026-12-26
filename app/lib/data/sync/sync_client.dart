@@ -203,6 +203,12 @@ class SyncClient {
     );
   }
 
+  /// What this launch cost, sent so nobody has to ask him for a log. Fire and
+  /// forget: a failure here is nothing.
+  Future<void> sendDiag(String token, Map<String, dynamic> body) async {
+    await _send('POST', '/v1/diag', token: token, body: body);
+  }
+
   Future<Map<String, dynamic>> summary(String token) =>
       _send('GET', '/v1/summary', token: token);
 }
