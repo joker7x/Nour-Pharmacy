@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
+import '../../data/item_search.dart' show foldForSearch;
 import '../../data/providers.dart';
+import '../../data/vendor_order.dart';
 import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show todayKey;
@@ -25,6 +27,15 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
   void initState() {
     super.initState();
     _data = _load();
+  }
+
+  final TextEditingController _find = TextEditingController();
+  String _needle = '';
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
   }
 
   Future<_SupplierData> _load() async {
@@ -51,13 +62,34 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
         for (final invoice in invoices) {
           byVendor.putIfAbsent(invoice.vendorId, () => []).add(invoice);
         }
-        var rows = vendors;
+        // The order he works in: the people he bought from this month first,
+        // by what he spent, then everyone else by name — one shared function
+        // with the purchase picker, so the two never disagree.
+        final monthTotals = <int, int>{
+          for (final entry in byVendor.entries)
+            entry.key: _sum(entry.value).piasters
+        };
+        var rows = orderVendorsByActivity(vendors, monthTotals);
         if (_tab == 1) {
-          rows = vendors.where((v) => byVendor.containsKey(v.id)).toList();
+          rows = rows.where((v) => byVendor.containsKey(v.id)).toList();
         } else if (_tab == 2) {
           rows = [...vendors]..sort((a, b) =>
               _sum(byVendor[b.id]).piasters.compareTo(_sum(byVendor[a.id]).piasters));
         }
+        final needle = foldForSearch(_needle);
+        if (needle.isNotEmpty) {
+          rows = [
+            for (final v in rows)
+              if (foldForSearch(v.name).contains(needle) ||
+                  foldForSearch(v.shortname).contains(needle) ||
+                  foldForSearch(v.telephone).contains(needle))
+                v
+          ];
+        }
+        // Where the ones he deals with end and the rest begin.
+        final firstCold = _tab == 0 && needle.isEmpty
+            ? rows.indexWhere((v) => !monthTotals.containsKey(v.id))
+            : -1;
 
         return SubPage(
           title: '${kSuppliers.of(vendors.length)} · ${month.grouped} الشهر',
@@ -71,28 +103,77 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
           ],
           tab: _tab,
           onTab: (value) => setState(() => _tab = value),
-          body: rows.isEmpty
+          body: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: TextField(
+                  controller: _find,
+                  onChanged: (v) => setState(() => _needle = v.trim()),
+                  style: TextStyle(fontSize: 13.5, color: palette.ink),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'ابحث باسم المورد أو رقمه',
+                    hintStyle: TextStyle(fontSize: 13, color: palette.muted),
+                    prefixIcon:
+                        Icon(Icons.search, size: 18, color: palette.muted),
+                    filled: true,
+                    fillColor: palette.surface,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 13),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(
+                          color: palette.line.withValues(alpha: 0.7)),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: rows.isEmpty
               ? Center(
                   child: Text('مفيش ${kSuppliers.many} لسه',
                       style: TextStyle(fontSize: 14, color: palette.muted)))
               : ListView.builder(
                   padding: EdgeInsets.zero,
-                  itemCount: rows.length,
+                  itemCount: rows.length + (firstCold > 0 ? 1 : 0),
                   itemBuilder: (context, index) {
+                    if (firstCold > 0) {
+                      if (index == firstCold) {
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                          child: Text('باقي الموردين',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.muted)),
+                        );
+                      }
+                      if (index > firstCold) index -= 1;
+                    }
                     final vendor = rows[index];
                     final theirs = byVendor[vendor.id] ?? const <PurchaseInvoice>[];
                     final last = theirs.isEmpty ? null : theirs.first;
+                    // A supplier with nothing this month is not an error and
+                    // is not a zero: he reads a name and the last time he
+                    // dealt with them. Ten rows of «مفيش فواتير الشهر» and
+                    // 0.00 look like something is broken.
+                    final cold = theirs.isEmpty;
                     return ListRow(
                       title: vendor.name,
                       subtitle: last == null
-                          ? 'مفيش فواتير الشهر · كاش'
-                          : 'آخر فاتورة ${_short(last.invoiceDate)} · ${theirs.length} فواتير · كاش',
-                      value: _sum(theirs).grouped,
-                      caption: 'الشهر',
+                          ? 'لسه مفيش فواتير'
+                          : (cold
+                              ? 'آخر فاتورة ${_short(last.invoiceDate)}'
+                              : 'آخر فاتورة ${_short(last.invoiceDate)} · ${theirs.length} فواتير · كاش'),
+                      value: cold ? '' : _sum(theirs).grouped,
+                      caption: cold ? '' : 'الشهر',
                       onTap: () => _editVendor(vendor),
                     );
                   },
                 ),
+              ),
+            ],
+          ),
           footer: PageAction(
             label: 'مورد جديد',
             icon: Icons.add,
