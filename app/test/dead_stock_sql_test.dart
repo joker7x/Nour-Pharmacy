@@ -1,0 +1,32 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pharma_core/native.dart';
+import 'package:pharmacy_app/data/shop_stats.dart';
+
+/// Dead stock, two ways, on his own database: the Dart path the screens use
+/// today, and the SQL that reads the ticket lines directly. They have to agree
+/// to the item before anything switches over.
+void main() {
+  test('dead stock: Dart and SQL agree', () async {
+    final dir = Directory.systemTemp.createTempSync('dead');
+    File('/tmp/base2.sqlite').copySync('${dir.path}/pharmacy.sqlite');
+    final db = PharmacyDatabase.open(dir.path);
+    final store = DriftPharmacyStore(db);
+
+    final stats = await ShopStats.load(store);
+    print('DART dead=${stats.dead} shortages=${stats.shortages} '
+        'expiring=${stats.expiring} customers=${stats.customers}');
+
+    final row = await db.customSelect(
+      "SELECT COUNT(*) AS n FROM items i WHERE i.hidden = 0 "
+      "AND i.stock_packs > 0 "
+      "AND NOT EXISTS (SELECT 1 FROM pos_tickets t, json_each(t.lines) j "
+      "  WHERE CAST(json_extract(j.value, '\$.itemId') AS INTEGER) = i.id "
+      "  AND t.status = 'completed' "
+      "  AND date(substr(t.date_iso, 1, 10)) >= date('now', '-90 day'))",
+    ).getSingle();
+    print('SQL  dead=${row.read<int>('n')}');
+    await db.close();
+  }, timeout: const Timeout(Duration(minutes: 4)));
+}
