@@ -63,7 +63,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   /// المخزون opens on what he actually has on the shelf; the catalog holds
   /// every item he could buy, and الكل is how he reaches the rest.
-  bool _all = false;
+  // The page opens on the whole shelf: an item that ran out is exactly what
+  // he needs to see, so nothing is hidden until he asks for a filter.
+  bool _all = true;
 
   /// Show the deleted items instead of the shelf, so one can be put back.
   bool _deleted = false;
@@ -222,7 +224,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                   color: palette.ink)),
                           Text(
                               '${kItems.of(all.where((i) => !i.hidden).length)}'
-                              ' · ${groupDigits(attention.length)} محتاجة انتباه',
+                              ' صنف · الظاهر ${groupDigits(rows.length)}',
                               style: TextStyle(
                                   fontSize: 11, color: palette.muted)),
                         ],
@@ -260,6 +262,12 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       hintStyle: TextStyle(fontSize: 13, color: palette.muted),
                       prefixIcon:
                           Icon(Icons.search, size: 18, color: palette.muted),
+                      suffixIcon: IconButton(
+                        onPressed: _openStateFilter,
+                        icon: Icon(Icons.filter_list,
+                            size: 18, color: palette.accent),
+                        tooltip: 'فلتر',
+                      ),
                       filled: true,
                       fillColor: palette.surface,
                       contentPadding: const EdgeInsets.symmetric(vertical: 13),
@@ -276,128 +284,60 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     ),
                   ),
                 ),
+                // One chip row: the whole shelf and the three states that need
+                // him. The number on a chip is the number of rows behind it,
+                // and the shop's own categories live in the ⋮ sheet so there is
+                // only ever one row of chips.
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
-                      _stateCard('ناقص', empty.length, palette.danger,
-                          palette.hot, _card == 0,
-                          onTap: () => setState(
-                              () => _card = _card == 0 ? null : 0)),
-                      const SizedBox(width: 8),
-                      _stateCard('قرب يخلص', aboutToRunOut.length,
-                          palette.warn, palette.warm, _card == 1,
-                          onTap: () => setState(
-                              () => _card = _card == 1 ? null : 1)),
-                      const SizedBox(width: 8),
-                      _stateCard('قرب ينتهي', ending.length, palette.onWarm,
-                          palette.warm, _card == 2,
-                          onTap: () => setState(
-                              () => _card = _card == 2 ? null : 2)),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      for (final name in sections)
-                        _filterChip(
-                          label: name,
-                          count: all
-                              .where((item) =>
-                                  !item.hidden && item.category == name)
-                              .length,
-                          on: _section == name,
-                          onTap: () => setState(
-                              () => _section = _section == name ? null : name),
-                        ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: _filterChip(
-                          label: _all ? 'الكل' : 'فيه رصيد',
-                          count: null,
-                          on: _all,
-                          onTap: () => setState(() => _all = !_all),
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: _filterChip(
-                          label: _state ?? 'الحالة',
-                          count: null,
-                          on: _state != null,
-                          onTap: _openStateFilter,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: _filterChip(
-                          label: 'المحذوفة',
-                          count: all.where((item) => item.hidden).length,
-                          on: _deleted,
-                          onTap: () => setState(() => _deleted = !_deleted),
+                      Expanded(
+                        child: _f2Chip(
+                          'الكل',
+                          all.where((i) => !i.hidden).length,
+                          palette.accent,
+                          _card == null && _state == null && _section == null,
+                          onTap: () => setState(() {
+                            _card = null;
+                            _state = null;
+                            _section = null;
+                          }),
                         ),
                       ),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(
-                          _section == null && _state == null && _all
-                              ? kItems.of(all.length)
-                              : '${kItems.of(rows.length)} من ${groupDigits(all.length)}',
-                          textAlign: TextAlign.start,
-                          style: TextStyle(fontSize: 11, color: palette.muted),
+                        child: _f2Chip(
+                          'خلص',
+                          empty.length,
+                          palette.danger,
+                          _card == 0,
+                          onTap: () =>
+                              setState(() => _card = _card == 0 ? null : 0),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                if (_query.trim().isEmpty &&
-                    _card == null &&
-                    attention.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: Text('محتاج انتباه',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: palette.muted)),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      children: [
-                        for (final item in attention.take(3))
-                          _attentionCard(item, moved),
-                      ],
-                    ),
-                  ),
-                ],
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                  child: Row(
-                    children: [
-                      Text('كل الأصناف',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: palette.muted)),
-                      const Spacer(),
-                      Text('بيع ${value.grouped} · تكلفة ${cost.grouped}',
-                          style: TextStyle(
-                              fontSize: 10.5, color: palette.muted)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _f2Chip(
+                          'قرب يخلص',
+                          aboutToRunOut.length,
+                          const Color(0xFF9A6200),
+                          _card == 1,
+                          onTap: () =>
+                              setState(() => _card = _card == 1 ? null : 1),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _f2Chip(
+                          'بينتهي',
+                          ending.length,
+                          palette.accent,
+                          _card == 2,
+                          onTap: () =>
+                              setState(() => _card = _card == 2 ? null : 2),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -413,8 +353,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   child: Row(
                     children: [
                       Expanded(flex: 5, child: _th('الصنف')),
-                      Expanded(flex: 2, child: _th('العلبة')),
                       Expanded(flex: 2, child: _th('الرصيد')),
+                      Expanded(flex: 2, child: _th('العلبة')),
                       Expanded(flex: 2, child: _th('الرف')),
                     ],
                   ),
@@ -509,24 +449,24 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                     ),
                                     Expanded(
                                       flex: 2,
-                                      child: Text(item.salesPrice.grouped,
-                                          textAlign: TextAlign.center,
-                                          textDirection: TextDirection.ltr,
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              color: palette.muted)),
-                                    ),
-                                    Expanded(
-                                      flex: 2,
                                       child: Text(balance.main,
                                           textAlign: TextAlign.center,
                                           textDirection: TextDirection.ltr,
                                           style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w700,
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w800,
                                               color: out
                                                   ? palette.danger
                                                   : palette.ink)),
+                                    ),
+                                    Expanded(
+                                      flex: 2,
+                                      child: Text(item.salesPrice.grouped,
+                                          textAlign: TextAlign.center,
+                                          textDirection: TextDirection.ltr,
+                                          style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: palette.muted)),
                                     ),
                                     Expanded(
                                       flex: 2,
@@ -543,6 +483,33 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           },
                         ),
                 ),
+                // The footer describes the filter, not the screen: «الظاهر» is
+                // what he can see, and the money is what the whole filter
+                // comes to.
+                Container(
+                  color: palette.surface,
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  child: Row(
+                    children: [
+                      Text(
+                          'الظاهر ${groupDigits(rows.length)} من ${groupDigits(all.length)}',
+                          style:
+                              TextStyle(fontSize: 11.5, color: palette.muted)),
+                      const Spacer(),
+                      Text('جملتهم ${value.grouped} ج',
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: palette.ink)),
+                      const SizedBox(width: 10),
+                      Text('تكلفة ${cost.grouped}',
+                          textDirection: TextDirection.ltr,
+                          style:
+                              TextStyle(fontSize: 10.5, color: palette.muted)),
+                    ],
+                  ),
+                ),
               ],
             );
           },
@@ -551,6 +518,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     );
   }
 
+  /// Everything that narrows the list, in one sheet: the item states, the
+  /// shop's own categories, and the deleted rows. One chip row on the page,
+  /// everything else behind the filter icon.
   Future<void> _openStateFilter() async {
     final all = (await _shelf).items;
     if (!mounted) return;
@@ -566,6 +536,12 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       for (final state in counts.keys)
         if (!kStateOrder.contains(state)) state,
     ];
+    final sections = <String, int>{};
+    for (final item in all.where((i) => !i.hidden)) {
+      final name = item.category;
+      if (name == null || name.isEmpty) continue;
+      sections[name] = (sections[name] ?? 0) + 1;
+    }
     final picked = await showModalBottomSheet<String?>(
       context: context,
       isScrollControlled: true,
@@ -577,10 +553,26 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         states: states,
         counts: counts,
         selected: _state,
+        sections: sections,
+        section: _section,
+        deletedCount: all.where((item) => item.hidden).length,
+        deleted: _deleted,
       ),
     );
     if (!mounted || picked == null) return;
-    setState(() => _state = picked.isEmpty ? null : picked);
+    setState(() {
+      if (picked.startsWith('state:')) {
+        final value = picked.substring(6);
+        _state = value.isEmpty ? null : value;
+      } else if (picked.startsWith('section:')) {
+        final value = picked.substring(8);
+        _section = value.isEmpty ? null : value;
+      } else if (picked == 'deleted:on') {
+        _deleted = true;
+      } else if (picked == 'deleted:off') {
+        _deleted = false;
+      }
+    });
   }
 
   Future<void> _openNew() async {
@@ -733,6 +725,46 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   }
 
   /// A card that says how many items are in a state and filters to them.
+  /// One chip in the single row: the name and the number behind it, filled
+  /// when it is the filter in force.
+  Widget _f2Chip(String label, int count, Color color, bool on,
+      {required VoidCallback onTap}) {
+    final palette = kPalette;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Radii.pill),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: BoxDecoration(
+          color: on ? palette.accent : palette.surface,
+          borderRadius: BorderRadius.circular(Radii.pill),
+          border: on ? null : Border.all(color: palette.line),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: on ? palette.onAccent : color)),
+            ),
+            const SizedBox(width: 4),
+            Text(groupDigits(count),
+                textDirection: TextDirection.ltr,
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: on ? palette.onAccent : palette.muted)),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _stateCard(String label, int value, Color fg, Color bg, bool on,
       {required VoidCallback onTap}) {
     return Expanded(
@@ -844,26 +876,33 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
 }
 
-/// The list of match states, each with the number of rows under it. The empty
-/// string clears the filter.
+/// Everything that narrows the shelf, in one sheet: the item states, the
+/// shop's own categories, and the deleted rows. A tap comes back as a prefixed
+/// string so one sheet can carry all three.
 class _StateSheet extends StatelessWidget {
   const _StateSheet({
     required this.states,
     required this.counts,
     required this.selected,
+    required this.sections,
+    required this.section,
+    required this.deletedCount,
+    required this.deleted,
   });
 
   final List<String> states;
   final Map<String, int> counts;
   final String? selected;
+  final Map<String, int> sections;
+  final String? section;
+  final int deletedCount;
+  final bool deleted;
 
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
     return SafeArea(
       child: ConstrainedBox(
-        // Eight rows plus the header: on a 392-wide phone the whole list has
-        // to fit, and scroll if it ever does not.
         constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.82),
         child: SingleChildScrollView(
@@ -871,23 +910,24 @@ class _StateSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
-                child: Text('حالة الصنف',
-                    textAlign: TextAlign.end,
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: palette.ink)),
-              ),
-              _row(
-                  context,
-                  'كل الحالات',
-                  null,
+              _head(palette, 'حالة الصنف'),
+              _row(context, 'كل الحالات', 'state:',
                   states.fold(0,
-                      (int sum, String state) => sum + (counts[state] ?? 0))),
+                      (int sum, String state) => sum + (counts[state] ?? 0)),
+                  selected == null),
               for (final state in states)
-                _row(context, state, state, counts[state] ?? 0),
+                _row(context, state, 'state:$state', counts[state] ?? 0,
+                    selected == state),
+              if (sections.isNotEmpty) _head(palette, 'الأقسام'),
+              if (sections.isNotEmpty)
+                _row(context, 'كل الأقسام', 'section:',
+                    sections.values.fold(0, (a, b) => a + b), section == null),
+              for (final entry in sections.entries)
+                _row(context, entry.key, 'section:${entry.key}', entry.value,
+                    section == entry.key),
+              _head(palette, 'المحذوفة'),
+              _row(context, deleted ? 'إخفاء المحذوفة' : 'اعرض المحذوفة',
+                  deleted ? 'deleted:off' : 'deleted:on', deletedCount, deleted),
               const SizedBox(height: 8),
             ],
           ),
@@ -896,11 +936,21 @@ class _StateSheet extends StatelessWidget {
     );
   }
 
-  Widget _row(BuildContext context, String label, String? value, int count) {
+  Widget _head(Palette palette, String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+        child: Text(title,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: palette.ink)),
+      );
+
+  Widget _row(BuildContext context, String label, String value, int count,
+      bool on) {
     final palette = kPalette;
-    final on = selected == value;
     return InkWell(
-      onTap: () => Navigator.of(context).pop(value ?? ''),
+      onTap: () => Navigator.of(context).pop(value),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: BoxDecoration(

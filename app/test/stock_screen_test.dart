@@ -95,8 +95,10 @@ void main() {
     await shot(tester, 'stock-real');
   });
 
-  testWidgets('filtered to a section', (tester) async {
+  testWidgets('filtered to a section, from the filter sheet', (tester) async {
     await mount(tester);
+    await tester.tap(find.byIcon(Icons.filter_list));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('مستحضرات وعناية'));
     await tester.pumpAndSettle();
     await shot(tester, 'stock-section');
@@ -114,14 +116,17 @@ void main() {
 
   testWidgets('the whole catalog, behind الكل', (tester) async {
     await mount(tester);
-    await tester.tap(find.text('فيه رصيد'));
+    await tester.tap(find.text('خلص'));
+    await tester.pumpAndSettle();
+    await shot(tester, 'stock-empty');
+    await tester.tap(find.text('الكل'));
     await tester.pumpAndSettle();
     await shot(tester, 'stock-all');
   });
 
-  testWidgets('filtered to a state', (tester) async {
+  testWidgets('filtered to a state, from the filter sheet', (tester) async {
     await mount(tester);
-    await tester.tap(find.text('الحالة'));
+    await tester.tap(find.byIcon(Icons.filter_list));
     await tester.pumpAndSettle();
     await shot(tester, 'stock-state-sheet');
     await tester.tap(find.text('راجع عدد العلبة').last);
