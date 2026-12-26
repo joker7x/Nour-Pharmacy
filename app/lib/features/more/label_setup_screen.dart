@@ -21,6 +21,7 @@ import '../../data/providers.dart';
 import '../../data/revision.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/swipe_back.dart';
+import 'sticker_drag_layer.dart';
 
 /// One page for the sticker: his design, its elements under his finger, the
 /// paper the printer feeds, and a real item out of the catalog to print.
@@ -152,65 +153,13 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     _save(quiet: true);
   }
 
-  /// The field under his finger: the smallest box that contains the point, so
-  /// a line inside a bigger one can still be grabbed.
-  void _pickFieldAt(Offset position, double scale) {
-    var best = -1;
-    var bestArea = double.infinity;
-    for (var i = 0; i < _boxes.length; i++) {
-      final box = _boxes[i];
-      if (box.isEmpty) continue;
-      final rect = Rect.fromLTWH(box.left * scale, box.top * scale,
-          box.width * scale, box.height * scale);
-      if (!rect.contains(position)) continue;
-      final area = rect.width * rect.height;
-      if (area < bestArea) {
-        bestArea = area;
-        best = i;
-      }
-    }
-    if (best != _pickedField) setState(() => _pickedField = best);
-  }
-
-  /// Moves the picked field by a delta in screen dots. It is stored in printer
-  /// dots, and the renderer is what finally keeps it inside the sticker, so
-  /// the handle and the paper cannot disagree.
-  void _moveField(int index, Offset delta, double scale) {
+  /// The layer hands back the dot he dragged to; the field keeps it and the
+  /// sticker is drawn again from the same numbers the printer gets.
+  void _applyFieldMove(int index, int x, int y) {
     if (index < 0 || index >= _template.fields.length) return;
-    final field = _template.fields[index];
-    final box = index < _boxes.length ? _boxes[index] : Rect.zero;
-    final dotsWide = (_template.widthMm * 8).round();
-    final dotsHigh = (_template.heightMm * 8).round();
-    final x = (field.x?.toDouble() ?? box.left) + delta.dx / scale;
-    final y = (field.y?.toDouble() ?? box.top) + delta.dy / scale;
     final fields = [..._template.fields];
-    fields[index] = field.copyWith(
-      x: x.clamp(0.0, (dotsWide - 1).toDouble()).round(),
-      y: y.clamp(0.0, (dotsHigh - 1).toDouble()).round(),
-    );
+    fields[index] = fields[index].copyWith(x: x, y: y);
     _change(_template.copyWith(fields: fields));
-  }
-
-  Widget _fieldHandle(int index, double scale, Palette palette) {
-    final box = _boxes[index];
-    if (box.isEmpty) return const SizedBox.shrink();
-    final picked = index == _pickedField;
-    return Positioned(
-      left: box.left * scale,
-      top: box.top * scale,
-      width: box.width * scale,
-      height: box.height * scale,
-      child: IgnorePointer(
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border.all(
-                color: picked ? palette.accent : Colors.transparent,
-                width: picked ? 2 : 0),
-            color: picked ? palette.accent.withValues(alpha: 0.12) : null,
-          ),
-        ),
-      ),
-    );
   }
 
   /// The fields as a list, so a sticker with overlapping lines can still be
@@ -580,54 +529,57 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                   (_template.heightMm <= 0 ? 1 : _template.heightMm),
               child: LayoutBuilder(builder: (context, box) {
                 final scale = box.maxWidth / (_template.widthMm * 8);
-                // Raw pointer events, not a gesture: the page scrolls
-                // vertically, and a pan recogniser would lose the drag to the
-                // scroll view before the element ever moved.
-                return Listener(
-                  onPointerDown: (event) {
-                    if (design != null) {
-                      _pickAt(event.localPosition, scale, design);
-                    } else {
-                      _pickFieldAt(event.localPosition, scale);
-                    }
-                  },
-                  onPointerMove: (event) {
-                    if (design != null) {
+                // The picture, with the handles laid on top of it.
+                final sticker = Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: palette.line),
+                  ),
+                  padding: const EdgeInsets.all(2),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (_picture != null)
+                        Image.memory(_picture!,
+                            fit: BoxFit.fill, filterQuality: FilterQuality.none)
+                      else
+                        const Center(child: CircularProgressIndicator()),
+                      if (design != null)
+                        for (var i = 0; i < design.elements.length; i++)
+                          _handle(design, i, scale, palette),
+                    ],
+                  ),
+                );
+                if (design != null) {
+                  // Raw pointer events, not a gesture: the page scrolls
+                  // vertically, and a pan recogniser would lose the drag to the
+                  // scroll view before the element ever moved.
+                  return Listener(
+                    onPointerDown: (event) =>
+                        _pickAt(event.localPosition, scale, design),
+                    onPointerMove: (event) {
                       if (_picked < 0) return;
                       _editElement(
                         _picked,
                         dxCm: event.delta.dx / scale / kDotsPerCm,
                         dyCm: event.delta.dy / scale / kDotsPerCm,
                       );
-                      return;
-                    }
-                    if (_pickedField < 0) return;
-                    _moveField(_pickedField, event.delta, scale);
-                  },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      border: Border.all(color: palette.line),
-                    ),
-                    padding: const EdgeInsets.all(2),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (_picture != null)
-                          Image.memory(_picture!,
-                              fit: BoxFit.fill,
-                              filterQuality: FilterQuality.none)
-                        else
-                          const Center(child: CircularProgressIndicator()),
-                        if (design != null)
-                          for (var i = 0; i < design.elements.length; i++)
-                            _handle(design, i, scale, palette)
-                        else
-                          for (var i = 0; i < _boxes.length; i++)
-                            _fieldHandle(i, scale, palette),
-                      ],
-                    ),
-                  ),
+                    },
+                    child: sticker,
+                  );
+                }
+                // His own template: the layer decides which field a touch
+                // means and where it lands, and it is tested on its own.
+                return StickerDragLayer(
+                  boxes: _boxes,
+                  scale: scale,
+                  fields: _template.fields,
+                  dotsWide: (_template.widthMm * 8).round(),
+                  dotsHigh: (_template.heightMm * 8).round(),
+                  picked: _pickedField,
+                  onPicked: (index) => setState(() => _pickedField = index),
+                  onMoved: _applyFieldMove,
+                  child: sticker,
                 );
               }),
             ),
