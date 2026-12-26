@@ -176,6 +176,9 @@ abstract class PharmacyStore {
   Future<int> purchaseCount();
 
   /// Supplier invoices dated from [fromDate] to [toDate] inclusive.
+  /// Supplier id to what they took in the window, in piasters.
+  Future<Map<int, int>> vendorTotals(String fromDate, String toDate);
+
   Future<List<PurchaseInvoice>> purchasesBetween(String fromDate, String toDate);
 
   /// One page of supplier invoices, filtered and searched where the rows live:

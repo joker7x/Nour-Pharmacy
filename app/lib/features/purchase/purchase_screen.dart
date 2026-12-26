@@ -7,6 +7,8 @@ import 'package:pharma_core/pharma_core.dart';
 import '../../data/scan_lookup.dart';
 
 import '../../data/invoice_codes.dart';
+import '../../data/item_search.dart' show foldForSearch;
+import '../../data/vendor_order.dart';
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
 import '../../data/expiry_text.dart';
@@ -754,17 +756,36 @@ class _InvoiceOptionsSheet extends ConsumerStatefulWidget {
 
 class _InvoiceOptionsSheetState extends ConsumerState<_InvoiceOptionsSheet> {
   late final TextEditingController _code;
+  late final TextEditingController _find;
+  String _needle = '';
+
+  /// How many suppliers are drawn before he types: a sheet of 584 pills is not
+  /// a choice, it is a wall.
+  static const int _shown = 12;
 
   @override
   void initState() {
     super.initState();
     _code = TextEditingController(
         text: ref.read(purchaseControllerProvider).invoiceCode);
+    _find = TextEditingController();
+  }
+
+  /// The suppliers in the order he deals with them: the ones with an invoice
+  /// this month first, by what he spent, then the rest by name. Built once per
+  /// sheet from one GROUP BY.
+  Future<List<Vendor>> _ordered() async {
+    final store = ref.read(storeProvider);
+    final now = DateTime.now();
+    final totals = await store.vendorTotals(
+        todayKey(DateTime(now.year, now.month)), todayKey(now));
+    return orderVendorsByActivity(widget.vendors, totals);
   }
 
   @override
   void dispose() {
     _code.dispose();
+    _find.dispose();
     super.dispose();
   }
 
@@ -782,39 +803,81 @@ class _InvoiceOptionsSheetState extends ConsumerState<_InvoiceOptionsSheet> {
         children: [
           Text('المورد', style: TextStyle(fontSize: 12, color: palette.muted)),
           const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final vendor in widget.vendors)
-                ChoiceChip(
-                  label: Text(vendor.name),
-                  selected: vendor.id == state.vendor?.id,
-                  onSelected: (_) => controller.setVendor(vendor),
-                ),
-              ActionChip(
-                avatar: Icon(Icons.add, size: 16, color: palette.accent),
-                label: Text('مورد جديد',
-                    style: TextStyle(
-                        color: palette.accent, fontWeight: FontWeight.w600)),
-                onPressed: () async {
-                  final vendor = await showModalBottomSheet<Vendor>(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: palette.surface,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.vertical(top: Radius.circular(18)),
+          TextField(
+            controller: _find,
+            onChanged: (v) => setState(() => _needle = v.trim()),
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: 'اكتب اسم المورد أو رقمه',
+              prefixIcon: Icon(Icons.search, size: 18),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FutureBuilder<List<Vendor>>(
+            future: _ordered(),
+            builder: (context, snapshot) {
+              final all = snapshot.data ?? widget.vendors;
+              final needle = foldForSearch(_needle);
+              final matching = needle.isEmpty
+                  ? all
+                  : [
+                      for (final v in all)
+                        if (foldForSearch(v.name).contains(needle) ||
+                            foldForSearch(v.shortname).contains(needle) ||
+                            foldForSearch(v.telephone).contains(needle))
+                          v
+                    ];
+              final shown = matching.take(needle.isEmpty ? _shown : 40).toList();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final vendor in shown)
+                        ChoiceChip(
+                          label: Text(vendor.name),
+                          selected: vendor.id == state.vendor?.id,
+                          onSelected: (_) => controller.setVendor(vendor),
+                        ),
+                      ActionChip(
+                        avatar:
+                            Icon(Icons.add, size: 16, color: palette.accent),
+                        label: Text('مورد جديد',
+                            style: TextStyle(
+                                color: palette.accent,
+                                fontWeight: FontWeight.w600)),
+                        onPressed: () async {
+                          final vendor = await showModalBottomSheet<Vendor>(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: palette.surface,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(
+                                  top: Radius.circular(18)),
+                            ),
+                            builder: (_) => const _NewVendorSheet(),
+                          );
+                          if (vendor == null) return;
+                          controller.setVendor(vendor);
+                          if (!context.mounted) return;
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                    ],
+                  ),
+                  if (needle.isEmpty && matching.length > shown.length)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                          'و${groupDigits(matching.length - shown.length)} مورد تاني — اكتب للبحث',
+                          style:
+                              TextStyle(fontSize: 11, color: palette.muted)),
                     ),
-                    builder: (_) => const _NewVendorSheet(),
-                  );
-                  if (vendor == null) return;
-                  controller.setVendor(vendor);
-                  if (!context.mounted) return;
-                  Navigator.of(context).pop();
-                },
-              ),
-            ],
+                ],
+              );
+            },
           ),
           const SizedBox(height: 16),
           Text('رقم فاتورة المورد',

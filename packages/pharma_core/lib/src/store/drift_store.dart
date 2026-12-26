@@ -1093,6 +1093,25 @@ class DriftPharmacyStore implements PharmacyStore {
     );
   }
 
+  /// How much each supplier took in a window, in piasters. One GROUP BY, so
+  /// the screens that order suppliers by "who do I actually buy from" do not
+  /// have to walk 1,700 invoices in Dart to find out.
+  @override
+  Future<Map<int, int>> vendorTotals(String fromDate, String toDate) async {
+    final rows = await db.customSelect(
+      'SELECT vendor_id AS v, COALESCE(SUM(grand_total), 0) AS total '
+      'FROM purchase_invoices '
+      'WHERE date_iso >= ? AND date_iso <= ? AND vendor_id IS NOT NULL '
+      'GROUP BY vendor_id',
+      variables: [Variable.withString(isoDay(fromDate)),
+                  Variable.withString(isoDay(toDate))],
+    ).get();
+    return {
+      for (final row in rows)
+        row.read<int>('v'): row.read<int>('total'),
+    };
+  }
+
   @override
   Future<List<PurchaseInvoice>> purchasesBetween(
       String fromDate, String toDate) async {

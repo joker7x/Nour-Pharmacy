@@ -467,6 +467,18 @@ class MemoryPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<Map<int, int>> vendorTotals(String fromDate, String toDate) async {
+    final totals = <int, int>{};
+    for (final invoice in _purchases.values) {
+      final day = invoice.invoiceDate;
+      if (day.compareTo(fromDate) < 0 || day.compareTo(toDate) > 0) continue;
+      totals[invoice.vendorId] =
+          (totals[invoice.vendorId] ?? 0) + invoice.grandTotal.piasters;
+    }
+    return totals;
+  }
+
+  @override
   Future<void> upsertVendor(Vendor vendor) async {
     _vendors[vendor.id] = vendor;
   }
