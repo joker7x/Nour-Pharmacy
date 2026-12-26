@@ -63,8 +63,7 @@ class SyncEngine {
   Future<({String deviceId, String token})> enroll(String code,
       {String name = ''}) async {
     final id = await deviceId();
-    final result =
-        await client.enroll(code: code, deviceId: id, name: name);
+    final result = await client.enroll(code: code, deviceId: id, name: name);
     await store.setSyncValue(tokenKey, result.token);
     return result;
   }
@@ -140,7 +139,9 @@ class SyncEngine {
     var pushed = 0;
     var duplicates = 0;
     var left = pending.length;
-    for (var start = 0; start < pending.length && start < max; start += batchSize) {
+    for (var start = 0;
+        start < pending.length && start < max;
+        start += batchSize) {
       final slice = pending.skip(start).take(batchSize).toList();
       final ops = <Map<String, dynamic>>[];
       final byId = <String, SyncOutboxEntry>{};
@@ -188,11 +189,13 @@ class SyncEngine {
   /// row, so pushing the same row twice is a duplicate the server ignores and
   /// never a second sale.
   Future<SyncReport> pushHistory({
-    // Small on purpose. The server writes each operation to its database one
-    // at a time, so a page of 200 is a request that runs past the client's
-    // timeout and looks like a push that simply stopped. Twenty-five lands in
-    // a few seconds and the next page follows.
-    int batch = 25,
+    // The server now writes a whole page in two database round trips, so the
+    // old reason for a tiny page - one write per operation, 200 of them
+    // running past the client's timeout - no longer holds. On his own phone the
+    // first sync spent 36.7 seconds making 2,606 requests of 25; at 100 the
+    // same history is 652 requests, and every page still yields to the frame
+    // loop before the next one.
+    int batch = 100,
     // How much this call may send in total. The upload runs in short bursts so
     // the counter never waits on it: a burst ends, the next launch or the next
     // idle moment continues from the stored offset.
@@ -241,7 +244,8 @@ class SyncEngine {
       ]);
       await store.setSyncValue(
           'sync.hist.item', '${math.min(i + batch, items.length)}');
-      onProgress?.call('الأصناف', math.min(i + batch, items.length), items.length);
+      onProgress?.call(
+          'الأصناف', math.min(i + batch, items.length), items.length);
       // Let the screen paint and the bar answer while this runs.
       await Future<void>.delayed(Duration.zero);
     }
@@ -295,9 +299,9 @@ class SyncEngine {
     // With a date cursor the window is small and starts again at its own
     // first row; an offset from an older, longer window would step over the
     // very rows the cursor was meant to find.
-    if (ticketFrom.isNotEmpty) await store.setSyncValue('sync.hist.ticket', '0');
-    await pages('ticket', 'الفواتير', totals.tickets,
-        (offset, limit) async {
+    if (ticketFrom.isNotEmpty)
+      await store.setSyncValue('sync.hist.ticket', '0');
+    await pages('ticket', 'الفواتير', totals.tickets, (offset, limit) async {
       final rows = await store.ticketsMatching(
           from: ticketFrom, limit: limit, offset: offset);
       return [
@@ -375,7 +379,8 @@ class SyncEngine {
     final purchases =
         int.tryParse(await store.syncValue('sync.hist.purchase') ?? '') ?? 0;
     if (totals.tickets > tickets || totals.purchases > purchases) return true;
-    final items = int.tryParse(await store.syncValue('sync.hist.item') ?? '') ?? 0;
+    final items =
+        int.tryParse(await store.syncValue('sync.hist.item') ?? '') ?? 0;
     if (items == 0) return true;
     return false;
   }
@@ -385,7 +390,8 @@ class SyncEngine {
   Future<int> pullCatalog() async {
     final auth = await token();
     if (auth == null || auth.isEmpty) throw StateError('not enrolled');
-    final since = int.tryParse(await store.syncValue(catalogVersionKey) ?? '0') ?? 0;
+    final since =
+        int.tryParse(await store.syncValue(catalogVersionKey) ?? '0') ?? 0;
     final result = await client.catalog(auth, since: since);
     // A download fills gaps; it never overwrites what this phone already has.
     // An item edited on the phone after the seed is the newer truth, and a

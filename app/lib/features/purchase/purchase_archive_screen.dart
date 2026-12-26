@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
+import '../../data/revision.dart';
 import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
@@ -49,6 +50,12 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
   void initState() {
     super.initState();
     _reload();
+    // A supplier invoice saved on the purchase screen lands here behind him.
+    // One page of rows, filtered in SQL: cheap enough to read again.
+    ref.listenManual(booksRevisionProvider, (_, __) {
+      if (!mounted) return;
+      _reload();
+    });
   }
 
   @override
@@ -182,8 +189,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                 isDense: true,
                 hintText: 'رقم الفاتورة أو المورد أو الصنف',
                 hintStyle: TextStyle(fontSize: 13, color: palette.muted),
-                prefixIcon:
-                    Icon(Icons.search, size: 20, color: palette.muted),
+                prefixIcon: Icon(Icons.search, size: 20, color: palette.muted),
                 suffixIcon: _filter.query.isEmpty
                     ? null
                     : IconButton(
@@ -229,8 +235,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                 if (_filter.status != null) ...[
                   const SizedBox(width: 8),
                   Text(_filter.status == 'returned' ? 'مرتجعة' : 'مستلمة',
-                      style:
-                          TextStyle(fontSize: 12, color: palette.muted)),
+                      style: TextStyle(fontSize: 12, color: palette.muted)),
                 ],
                 if (_filter.vendorName != null) ...[
                   const SizedBox(width: 8),
@@ -238,8 +243,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                     child: Text(_filter.vendorName!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 12, color: palette.muted)),
+                        style: TextStyle(fontSize: 12, color: palette.muted)),
                   ),
                 ],
                 const SizedBox(width: 8),
@@ -271,8 +275,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                           _summary.count == 0 && narrowed == 0
                               ? 'لسه مفيش فواتير محفوظة'
                               : 'مفيش فاتورة بالشكل ده',
-                          style:
-                              TextStyle(fontSize: 13, color: palette.muted),
+                          style: TextStyle(fontSize: 13, color: palette.muted),
                         ),
                       )
                     : NotificationListener<ScrollNotification>(
@@ -448,8 +451,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
           children: [
             Icon(Icons.close, size: 13, color: palette.onHot),
             const SizedBox(width: 3),
-            Text('مسح',
-                style: TextStyle(fontSize: 12, color: palette.onHot)),
+            Text('مسح', style: TextStyle(fontSize: 12, color: palette.onHot)),
           ],
         ),
       ),
@@ -669,8 +671,6 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
     );
   }
 
-
-
   /// `15/12` for the row, the year only when it is not this one.
   String _shortDate(String isoDate) {
     final date = DateTime.tryParse(isoDate);
@@ -713,8 +713,8 @@ class _ItemPickerSheetState extends State<_ItemPickerSheet> {
             item.itemCode.toLowerCase().contains(text))
         .toList();
     return ConstrainedBox(
-      constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.8),
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
             16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
@@ -766,7 +766,8 @@ class _ItemPickerSheetState extends State<_ItemPickerSheet> {
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w600,
                                         color: palette.ink)),
-                                Text('${item.itemCode} · ${kBoxes.of(item.stockPacks)}',
+                                Text(
+                                    '${item.itemCode} · ${kBoxes.of(item.stockPacks)}',
                                     style: TextStyle(
                                         fontSize: 10.5, color: palette.muted)),
                               ],

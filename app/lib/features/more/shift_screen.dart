@@ -68,6 +68,14 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     super.initState();
     _totals = _load();
     _restoreCounted();
+    // A sale made at the counter moves the drawer while this screen sits
+    // behind it. The load is a day of tickets and one expenses row.
+    ref.listenManual(booksRevisionProvider, (_, __) {
+      if (!mounted) return;
+      setState(() {
+        _totals = _load();
+      });
+    });
   }
 
   /// The counted cash he typed, kept on the phone as he types it.

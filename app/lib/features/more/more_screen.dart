@@ -58,6 +58,15 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
       if (!mounted) return;
       _loadShopName();
     });
+    // The counts he opens this screen to read move when he sells, returns
+    // something, or saves an invoice elsewhere. They are read behind the list,
+    // which is already on screen.
+    ref.listenManual(booksRevisionProvider, (_, __) {
+      if (!mounted) return;
+      setState(() {
+        _stats = ShopStats.load(ref.read(storeProvider));
+      });
+    });
   }
 
   /// A count that has not been read yet is not zero. The screen used to print
