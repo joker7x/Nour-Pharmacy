@@ -1,5 +1,6 @@
 import 'package:pharma_core/pharma_core.dart';
 
+import 'invoice_filter.dart' show parseDay;
 import 'shift_number.dart';
 
 import '../widgets/common.dart' show daysToExpiry, todayKey;
@@ -8,6 +9,17 @@ import 'shortages.dart';
 /// The numbers the المزيد list and the screens under it ask for, all read from
 /// the store in one pass so every screen shows the same figure for the same
 /// thing.
+/// The day a ticket was sold.
+///
+/// A ticket carries its date twice: `date` is the printed form the paper uses
+/// (22/11/2026) and `createdAt` is ISO. `DateTime.tryParse` returns null on the
+/// printed one, and three numbers in this file were quietly computed from that
+/// null — every sale in the last ninety days counted as no sale at all.
+DateTime? saleDay(PosTicket ticket) =>
+    DateTime.tryParse(ticket.createdAt) ??
+    parseDay(ticket.date) ??
+    DateTime.tryParse(ticket.date);
+
 class ShopStats {
   const ShopStats({
     required this.items,
@@ -75,7 +87,7 @@ class ShopStats {
     final lastSale = <int, DateTime>{};
     for (final ticket in tickets) {
       if (ticket.status != 'completed') continue;
-      final when = DateTime.tryParse(ticket.date);
+      final when = saleDay(ticket);
       if (when == null) continue;
       for (final line in ticket.lines) {
         final seen = lastSale[line.itemId];
@@ -118,7 +130,7 @@ class ShopStats {
     final lastSale = <int, DateTime>{};
     for (final ticket in tickets) {
       if (ticket.status != 'completed') continue;
-      final when = DateTime.tryParse(ticket.date);
+      final when = saleDay(ticket);
       if (when == null) continue;
       for (final line in ticket.lines) {
         final seen = lastSale[line.itemId];
@@ -158,7 +170,7 @@ class ShopStats {
       final name = ticket.customerName?.trim() ?? '';
       if (phone.isEmpty && name.isEmpty) continue;
       final key = keyOf(phone, name);
-      final when = DateTime.tryParse(ticket.date);
+      final when = saleDay(ticket);
       final row = byKey[key];
       if (row == null) {
         byKey[key] = CustomerRowView(
