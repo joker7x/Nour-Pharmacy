@@ -74,7 +74,17 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     final saved = LabelTemplate.decodeAll(settings['label.templates'] ?? '');
     final wanted = settings['label.default'] ?? '';
     final chosen = saved.where((t) => t.name == wanted).toList();
-    final shop = (settings['label.pharmacy'] ?? '').trim();
+    // The name the sticker will actually print: the one typed on this screen,
+    // and when that is empty the shop's own name from الإعدادات — the same
+    // fallback the printer uses. The field used to show empty while the paper
+    // carried a name, and the preview drew a sticker with no pharmacy on it.
+    final typed = (settings['label.pharmacy'] ?? '').trim();
+    final fallback = (settings['shop_name'] ?? '').trim();
+    // A demo name is not a shop name: it is never printed, and never shown
+    // as if it were his.
+    final shop = typed.isNotEmpty && !kSampleLabelNames.contains(typed)
+        ? typed
+        : (kSampleLabelNames.contains(fallback) ? '' : fallback);
     if (!mounted) return;
     setState(() {
       _saved = saved;

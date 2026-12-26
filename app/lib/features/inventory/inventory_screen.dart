@@ -5,6 +5,9 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
+import '../../data/item_search.dart';
+import '../../data/scan_lookup.dart';
+import '../../widgets/barcode_sheet.dart';
 import '../../data/balance_text.dart';
 import '../../data/shortages.dart';
 import '../../data/stock_value.dart';
@@ -137,12 +140,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     }
     if (_query.trim().isNotEmpty) {
       final q = _query.trim();
-      rows = rows
-          .where((item) =>
-              item.name.contains(q) ||
-              item.itemCode.contains(q) ||
-              (item.barcode?.contains(q) ?? false))
-          .toList();
+      rows = rows.where((item) => itemMatchesQuery(item, q)).toList();
     }
     return rows;
   }
@@ -253,6 +251,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         ],
                       ),
                       const Spacer(),
+                      InkWell(
+                        onTap: _scan,
+                        borderRadius: BorderRadius.circular(20),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(Icons.qr_code_scanner,
+                              size: 20, color: palette.accent),
+                        ),
+                      ),
                       InkWell(
                         onTap: _openNew,
                         borderRadius: BorderRadius.circular(20),
@@ -685,6 +692,26 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         _deleted = false;
       }
     });
+  }
+
+  /// A barcode off the box, scanned from this screen: the same box he types
+  /// into takes the number, and the scan finds the item the same way the sale
+  /// screen does.
+  Future<void> _scan() async {
+    final code = await scanBarcode(context);
+    if (code == null || code.isEmpty || !mounted) return;
+    final item = await itemForScan(ref.read(storeProvider), code);
+    if (!mounted) return;
+    if (item == null) {
+      setState(() => _query = code);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('مفيش صنف بالباركود $code')),
+      );
+      return;
+    }
+    await context.push<void>('/item', extra: item);
+    if (!mounted) return;
+    setState(() => _shelf = _load());
   }
 
   Future<void> _openNew() async {

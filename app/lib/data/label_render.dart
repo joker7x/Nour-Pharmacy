@@ -280,6 +280,13 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
           maxLines: 1,
         )..layout();
     var painter = make(size);
+    // Nothing this layout draws may leave the sticker: a line the file put on
+    // the bottom edge is lifted until it sits whole inside, exactly as the
+    // design path does.
+    double clampY(double y) {
+      final highest = dotsHigh - painter.height - 1;
+      return y > highest ? (highest < 0 ? 0 : highest) : y;
+    }
     final room = widest ?? dotsWide - x - 2;
     // Shrink to fit, but only so far: a name shrunk to a third of its size is
     // a smudge on paper. Below the floor the line is cut with an ellipsis
@@ -308,7 +315,7 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
         ellipsis: '…',
       )..layout(maxWidth: room);
     }
-    painter.paint(canvas, Offset(x, y));
+    painter.paint(canvas, Offset(x, clampY(y)));
   }
 
 
@@ -421,10 +428,12 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
     at(choice.value, barLeft + math.max(0, (barWide - wide) / 2), digitsY, 11);
   }
 
-  // The item's name across the bottom row.
+  // The item's name under the bar, inside the sticker and lined up with the
+  // bar's own left edge: it used to sit flush on the bottom edge with its feet
+  // cut off, hanging outside the sticker beside the price and the expiry.
   if (nameField != null) {
-    at(values.itemName.toUpperCase(), edge, bottomY, bottomSize,
-        widest: dotsWide - edge * 2);
+    at(values.itemName.toUpperCase(), barLeft, bottomY, bottomSize,
+        widest: barWide);
   }
 
   return Rect.fromLTWH(barLeft, barTop, barWide, barHigh);
