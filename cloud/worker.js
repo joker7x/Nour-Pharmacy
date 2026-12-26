@@ -494,6 +494,75 @@ async function handle(request, env) {
     });
   }
 
+  // The whole shop in one request. A fresh phone asks for this instead of
+  // sixty pages: the body is newline-delimited JSON, streamed, and gzipped
+  // here so the bytes on his carrier are small. One line is one record; the
+  // first line says how many of each, so the phone can show a real total from
+  // the first second instead of guessing.
+  if (path === '/v1/snapshot') {
+    const shopId = device.shop_id || 'legacy';
+    const chunk = Math.min(
+      5000,
+      Math.max(200, Number(url.searchParams.get('chunk') || 2000))
+    );
+    const encoder = new TextEncoder();
+    const entities = ['item', 'vendor', 'ticket', 'purchase'];
+    const raw = new ReadableStream({
+      async start(controller) {
+        const send = (obj) =>
+          controller.enqueue(encoder.encode(JSON.stringify(obj) + '\n'));
+        try {
+          const counts = {};
+          for (const entity of entities) {
+            counts[entity] =
+              (await env.DB.prepare(
+                'SELECT COUNT(*) AS n FROM records WHERE shop_id = ? AND entity = ?'
+              ).bind(shopId, entity).first())?.n ?? 0;
+          }
+          const catalogVersion = Number(
+            (await env.DB.prepare(
+              "SELECT value FROM meta WHERE key = 'catalog_version'"
+            ).first())?.value ?? 0
+          );
+          send({ t: 'meta', v: 1, counts, catalogVersion });
+          for (const entity of entities) {
+            let after = '';
+            let sent = 0;
+            while (true) {
+              const rows = await env.DB.prepare(
+                `SELECT entity_id, rev, payload FROM records
+                 WHERE shop_id = ? AND entity = ? AND entity_id > ?
+                 ORDER BY entity_id LIMIT ?`
+              ).bind(shopId, entity, after, chunk).all();
+              const list = rows.results || [];
+              if (list.length === 0) break;
+              for (const row of list) {
+                send([entity, row.entity_id, row.rev, JSON.parse(row.payload)]);
+              }
+              sent += list.length;
+              after = list[list.length - 1].entity_id;
+              if (list.length < chunk) break;
+            }
+            send({ t: 'done', entity, n: sent });
+          }
+          send({ t: 'end' });
+          controller.close();
+        } catch (error) {
+          controller.error(error);
+        }
+      },
+    });
+    // Not gzipped here: the edge already compresses this, and doing it twice
+    // costs the phone a decode of a decode. The body leaves as plain lines and
+    // arrives small.
+    return new Response(raw, {
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+      },
+    });
+  }
+
   if (path === '/v1/summary') {
     const shopId = device.shop_id || 'legacy';
     const tickets = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(json_extract(payload, '$.grandTotal')), 0) AS total FROM records WHERE shop_id = ? AND entity = 'ticket' AND json_extract(payload, '$.type') = 'cash'").bind(shopId).first();

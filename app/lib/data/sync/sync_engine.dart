@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:pharma_core/pharma_core.dart';
 
+import 'snapshot_import.dart';
 import 'sync_client.dart';
 
 /// What one drain did, so the screen can say it plainly.
@@ -409,9 +410,37 @@ class SyncEngine {
     // bytes, and the edge compresses what comes back.
     int batch = 5000,
     void Function(String what, int done, int total)? onProgress,
+    void Function(int bytes)? onBytes,
   }) async {
     final auth = await token();
     if (auth == null || auth.isEmpty) throw StateError('not signed in');
+
+    // A phone with nothing on it takes the shop in one request: a single
+    // streamed, compressed body instead of sixty pages. If it fails for any
+    // reason the pages below still run, and those can resume, so a snapshot
+    // is a fast path and never the only one.
+    final resumeTicket = await store.syncValue('sync.pull.ticket') ?? '';
+    final resumePurchase = await store.syncValue('sync.pull.purchase') ?? '';
+    if (resumeTicket.isEmpty && resumePurchase.isEmpty) {
+      try {
+        final snap = await importSnapshot(store, client.baseUrl, auth,
+            onProgress: (what, rows, total, bytes) {
+          onProgress?.call(what, rows, total);
+          onBytes?.call(bytes);
+        });
+        if (snap.tickets > 0) {
+          await store.setSyncValue(catalogVersionKey, '${snap.version}');
+          return (
+            items: snap.items,
+            tickets: snap.tickets,
+            purchases: snap.purchases,
+          );
+        }
+      } catch (_) {
+        // Down to the pages: the same shop, one page at a time.
+      }
+    }
+
     final items = await pullCatalog();
     onProgress?.call('الأصناف', items, items);
 
