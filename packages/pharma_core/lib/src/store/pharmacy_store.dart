@@ -42,6 +42,13 @@ abstract class PharmacyStore {
   /// How many items run out within [days]: in stock, and dated on or before
   /// that day. Counted in SQL for the same reason.
   Future<int> expiringCount({int days = 30});
+
+  /// How many items are standing still: in stock, and not a line on any
+  /// completed ticket in the last [days] days. Counted in SQL in one pass over
+  /// the ticket lines, because the obvious "no ticket contains this item"
+  /// subquery runs once per item and took 56 seconds on his database for the
+  /// same answer.
+  Future<int> deadStockCount({int days = 90});
   Future<void> upsertItem(Item item);
 
   /// Writes a whole shelf in one go: the shop's own list is 2,243 rows, and

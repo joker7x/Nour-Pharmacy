@@ -104,6 +104,26 @@ class MemoryPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<int> deadStockCount({int days = 90}) async {
+    final now = DateTime.now();
+    final cutoff = DateTime(now.year, now.month, now.day)
+        .subtract(Duration(days: days));
+    final selling = <int>{};
+    for (final ticket in _tickets.values) {
+      if (ticket.status != 'completed') continue;
+      final day = DateTime.tryParse(_isoOf(ticket.date));
+      if (day == null || day.isBefore(cutoff)) continue;
+      for (final line in ticket.lines) {
+        selling.add(line.itemId);
+      }
+    }
+    return _items.values
+        .where((item) =>
+            !item.hidden && item.stockPacks > 0 && !selling.contains(item.id))
+        .length;
+  }
+
+  @override
   Future<List<Item>> allItems() async => _items.values.toList();
 
   @override

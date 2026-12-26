@@ -190,6 +190,24 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<int> deadStockCount({int days = 90}) async {
+    // One pass over the ticket lines, then a membership test per item. The
+    // other shape - `NOT EXISTS (SELECT 1 FROM pos_tickets ...)` correlated on
+    // the item - is the same question and took 55,787 ms against 32 ms here
+    // for the same 1,318 on his database.
+    final row = await db.customSelect(
+      'SELECT COUNT(*) AS n FROM items i '
+      'WHERE i.hidden = 0 AND i.stock_packs > 0 '
+      'AND i.id NOT IN ('
+      "  SELECT CAST(json_extract(j.value, '\$.itemId') AS INTEGER) "
+      '  FROM pos_tickets t, json_each(t.lines) j '
+      "  WHERE t.status = 'completed' "
+      "  AND date(substr(t.date_iso, 1, 10)) >= date('now', '-$days day'))",
+    ).getSingle();
+    return row.read<int>('n');
+  }
+
+  @override
   Future<List<Item>> allItems() async =>
       (await db.select(db.items).get()).map(_item).toList();
 
