@@ -53,7 +53,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
 
   /// The filter, done in the store: the header and the list come from the same
   /// WHERE, so the count can never disagree with what he sees.
-  Future<void> _reload() async {
+  Future<void> _reload({String? focusId}) async {
     setState(() => _loading = true);
     final store = ref.read(storeProvider);
     final summary = await store.ticketsSummary(
@@ -70,12 +70,25 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       limit: _page,
     );
     if (!mounted) return;
-    final shown = rows.where((t) => t.status != 'voided').toList();
+    // A cancelled invoice stays in the reel, marked «ملغاة», exactly as the
+    // dialog promises and as the header's own count already says. It used to
+    // be filtered out here while the count still counted it: a reel one
+    // invoice shorter than its own number, and a voided sale he could not
+    // find again.
+    final shown = rows;
     final saved =
         int.tryParse(await ref.read(storeProvider).syncValue(kWhereKey) ?? '') ??
             _where;
     _where = saved;
-    final landed = shown.isEmpty ? 0 : _where.clamp(0, shown.length - 1);
+    // The ticket he was looking at, if it is still in the list: a return
+    // inserts a new ticket at the top, so the saved position would otherwise
+    // land him on a different invoice than the one he just acted on.
+    final focus = focusId == null
+        ? -1
+        : shown.indexWhere((t) => t.id == focusId);
+    final landed = shown.isEmpty
+        ? 0
+        : (focus >= 0 ? focus : _where.clamp(0, shown.length - 1));
     setState(() {
       _summary = summary;
       _rows = shown;
@@ -603,7 +616,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       case 'edit':
         await context.push('/sale', extra: ticket);
         if (!mounted) return;
-        _reload();
+        _reload(focusId: ticket.id);
       case 'edit_customer':
         await _nameCustomer(ticket);
       case 'return':
@@ -705,7 +718,9 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     if (!ok || !mounted) return;
     await ref.read(voidSaleProvider)(ticket.id);
     if (!mounted) return;
-    _reload();
+    // A cancelled invoice stays in the archive marked «ملغاة», and he should
+    // be looking at it, not at the top of the reel.
+    _reload(focusId: ticket.id);
   }
 
   Future<void> _returnTicket(PosTicket ticket) async {
@@ -721,11 +736,11 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('الفاتورة دي مرتجعة قبل كده')),
       );
-      _reload();
+      _reload(focusId: ticket.id);
       return;
     }
     if (!mounted) return;
-    _reload();
+    _reload(focusId: ticket.id);
   }
 
   Future<bool> _confirm(String title, String body) async {
