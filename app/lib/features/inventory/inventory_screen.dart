@@ -210,16 +210,32 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             final rows = _view(all, moved);
             // Worst first, then by name: a list he works down, not a list in
             // whatever order the table returned.
-            rows.sort((a, b) {
-              final rank = _stateRank(a, moved, now)
-                  .compareTo(_stateRank(b, moved, now));
-              if (rank != 0) return rank;
-              return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-            });
+            //
+            // Each row's state is worked out once and kept. Asking for it
+            // inside the comparator meant a date calculation per comparison —
+            // a few hundred thousand of them on his 14,000-item shelf, on the
+            // frame, which is the hang he reported when he opened this screen.
+            // Sorted once, when the shelf has finished arriving: sorting the
+            // list again on every page made the screen work eight times for
+            // one open. While the pages are still coming the rows are in the
+            // order the query returned them, which is by name.
+            if (!_loading) {
+              final rankOf = <int, int>{
+                for (final item in rows) item.id: _stateRank(item, moved, now)
+              };
+              final nameOf = <int, String>{
+                for (final item in rows) item.id: item.name.toLowerCase()
+              };
+              rows.sort((a, b) {
+                final rank = (rankOf[a.id] ?? 0).compareTo(rankOf[b.id] ?? 0);
+                if (rank != 0) return rank;
+                return (nameOf[a.id] ?? '').compareTo(nameOf[b.id] ?? '');
+              });
+            }
             // The figures follow the rows on screen, so they always tie to
             // what he is looking at.
-            final value = stockValue(rows);
-            final cost = stockValue(rows, atCost: true);
+            final value = _loading ? null : stockValue(rows);
+            final cost = _loading ? null : stockValue(rows, atCost: true);
             final hasShelf =
                 rows.any((item) => (item.shelfLocation ?? '').trim().isNotEmpty);
             final sections = <String>[];
@@ -685,14 +701,14 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           style:
                               TextStyle(fontSize: 11.5, color: palette.muted)),
                       const Spacer(),
-                      Text('جملتهم ${value.grouped} ج',
+                      Text('جملتهم ${value?.grouped ?? '—'} ج',
                           textDirection: TextDirection.ltr,
                           style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w800,
                               color: palette.ink)),
                       const SizedBox(width: 10),
-                      Text('تكلفة ${cost.grouped}',
+                      Text('تكلفة ${cost?.grouped ?? '—'}',
                           textDirection: TextDirection.ltr,
                           style:
                               TextStyle(fontSize: 10.5, color: palette.muted)),
