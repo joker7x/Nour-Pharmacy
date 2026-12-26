@@ -67,6 +67,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   // he needs to see, so nothing is hidden until he asks for a filter.
   bool _all = true;
 
+  /// «اللي عندي» is how the page opens: his shelf, not the 12,000 catalogue
+  /// entries he does not carry.
+  bool _inStock = true;
+
   /// Show the deleted items instead of the shelf, so one can be put back.
   bool _deleted = false;
 
@@ -97,6 +101,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       // item sold down to nothing would drop out of the list.
       rows = rows.where((item) => isShortage(item, moved)).toList();
     } else {
+      if (_inStock && _card == null && _state == null && _section == null) {
+        rows = rows.where((item) => item.stockPacks > 0).toList();
+      }
       if (!_all) {
         // Everything with a balance, including the items that went below zero.
         rows = rows
@@ -193,6 +200,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 aboutToRunOut.add(item);
               }
             }
+            // The same line the row draws: the balance it prints is boxes, so
+            // «اللي عندي» is what has a box, and «خلص» is what has none. One
+            // number, one meaning, on the chip and on the row.
+            final inStock =
+                all.where((item) => !item.hidden && item.stockPacks > 0).toList();
             final ending = all
                 .where((item) =>
                     !item.hidden &&
@@ -300,53 +312,77 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 // and the shop's own categories live in the ⋮ sheet so there is
                 // only ever one row of chips.
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
                     children: [
                       Expanded(
                         child: _f2Chip(
-                          'الكل',
-                          all.where((i) => !i.hidden).length,
+                          'اللي عندي',
+                          inStock.length,
                           palette.accent,
-                          _card == null && _state == null && _section == null,
+                          _inStock &&
+                              _card == null &&
+                              _state == null &&
+                              _section == null,
                           onTap: () => setState(() {
+                            _inStock = true;
                             _card = null;
                             _state = null;
                             _section = null;
                           }),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: _f2Chip(
+                          'الكل',
+                          all.where((i) => !i.hidden).length,
+                          palette.ink,
+                          !_inStock &&
+                              _card == null &&
+                              _state == null &&
+                              _section == null,
+                          onTap: () => setState(() {
+                            _inStock = false;
+                            _card = null;
+                            _state = null;
+                            _section = null;
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
                       Expanded(
                         child: _f2Chip(
                           'خلص',
                           empty.length,
                           palette.danger,
                           _card == 0,
-                          onTap: () =>
-                              setState(() => _card = _card == 0 ? null : 0),
+                          onTap: () => setState(() {
+                            _inStock = false;
+                            _card = _card == 0 ? null : 0;
+                          }),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 4),
                       Expanded(
                         child: _f2Chip(
                           'قرب يخلص',
                           aboutToRunOut.length,
                           const Color(0xFF9A6200),
                           _card == 1,
-                          onTap: () =>
-                              setState(() => _card = _card == 1 ? null : 1),
+                          onTap: () => setState(
+                              () => _card = _card == 1 ? null : 1),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 4),
                       Expanded(
                         child: _f2Chip(
                           'بينتهي',
                           ending.length,
                           palette.accent,
                           _card == 2,
-                          onTap: () =>
-                              setState(() => _card = _card == 2 ? null : 2),
+                          onTap: () => setState(
+                              () => _card = _card == 2 ? null : 2),
                         ),
                       ),
                     ],
@@ -694,12 +730,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     return ('تمام', palette.muted);
   }
 
-  /// The order the list works down: out first, then low, then expiring.
+  /// The order the list works down: what he can still act on first — low and
+  /// expiring — then the rest of the stock by name, and the zeros last, so a
+  /// catalogue of 14,000 entries does not open on a wall of items he does not
+  /// carry.
   int _stateRank(Item item, Set<int> moved, DateTime now) {
-    if (item.stockPacks <= 0) return 0;
-    if (isShortage(item, moved)) return 1;
-    if (daysToExpiry(item.expiryDate, now) <= 90) return 2;
-    return 3;
+    if (item.stockPacks <= 0) return 3;
+    if (isShortage(item, moved)) return 0;
+    if (daysToExpiry(item.expiryDate, now) <= 90) return 1;
+    return 2;
   }
 
   Widget _th(String label) => Text(label,
@@ -841,24 +880,24 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           borderRadius: BorderRadius.circular(Radii.pill),
           border: on ? null : Border.all(color: palette.line),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        // The name over the number: five chips fit one row on his phone only
+        // if each one is two short lines instead of one long one.
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Flexible(
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: on ? palette.onAccent : color)),
-            ),
-            const SizedBox(width: 4),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: on ? palette.onAccent : color)),
+            const SizedBox(height: 1),
             Text(groupDigits(count),
                 textDirection: TextDirection.ltr,
                 style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
                     color: on ? palette.onAccent : palette.muted)),
           ],
         ),
