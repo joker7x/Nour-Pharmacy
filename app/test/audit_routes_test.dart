@@ -17,7 +17,6 @@ import 'package:pharmacy_app/data/providers.dart';
 const List<String> routes = [
   '/home',
   '/sale',
-  '/cash',
   '/receipt',
   '/purchase',
   '/purchase-archive',

@@ -116,7 +116,7 @@ void main() {
 
   testWidgets('the whole catalog, behind الكل', (tester) async {
     await mount(tester);
-    await tester.tap(find.text('خلص'));
+    await tester.tap(find.text('خلص').first);
     await tester.pumpAndSettle();
     await shot(tester, 'stock-empty');
     await tester.tap(find.text('الكل'));

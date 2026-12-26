@@ -13,7 +13,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
 import 'free_discount_sheet.dart';
-import 'cash_sheet.dart';
+import 'paid_dialog.dart';
 import 'sale_controller.dart';
 
 class SaleScreen extends ConsumerStatefulWidget {
@@ -30,6 +30,10 @@ class SaleScreen extends ConsumerStatefulWidget {
 class _SaleScreenState extends ConsumerState<SaleScreen> {
   final TextEditingController _search = TextEditingController();
   List<Item> _results = const [];
+
+  /// What the customer handed over, when he chose to say. Null means he did
+  /// not, and the sale is simply the total — nothing is required.
+  Money? _paid;
 
   /// The way back after a delete: a strip of its own above the pay button, so
   /// nothing ever covers the button he pays with.
@@ -519,23 +523,67 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                               TextStyle(fontSize: 13, color: palette.danger)),
                     ],
                     const SizedBox(height: 10),
-                    FilledButton(
-                      onPressed:
-                          state.saving
+                    // One small button, and the phone's own keyboard behind
+                    // it. He types what was handed over only if he wants to;
+                    // the sale never waits for it.
+                    Row(
+                      children: [
+                        OutlinedButton(
+                          onPressed: state.saving
                               ? null
                               : () async {
-                                  final ticket = await showCashSheet(context);
-                                  if (ticket == null || !context.mounted) {
-                                    return;
-                                  }
-                                  // The sheet is closed before the receipt is
-                                  // asked for, so no barrier is left over the
-                                  // screen that eats the next tap.
-                                  await Future<void>.delayed(
-                                      const Duration(milliseconds: 260));
-                                  if (!context.mounted) return;
-                                  context.go('/receipt', extra: ticket);
+                                  final typed = await showPaidDialog(
+                                      context, total: state.grandTotal,
+                                      current: _paid);
+                                  if (!context.mounted || typed == null) return;
+                                  setState(() => _paid = typed);
                                 },
+                          style: OutlinedButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                            side: BorderSide(color: palette.line),
+                          ),
+                          child: Text(
+                            _paid == null
+                                ? 'المدفوع'
+                                : 'المدفوع ${_paid!.grouped}',
+                            style: TextStyle(
+                                fontSize: 12.5, color: palette.muted),
+                          ),
+                        ),
+                        if (_paid != null && _paid! > state.grandTotal) ...[
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                                'الباقي ${(_paid! - state.grandTotal).grouped}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.accent)),
+                          ),
+                        ],
+                        const Spacer(),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton(
+                      onPressed: state.saving
+                          ? null
+                          : () async {
+                              final ticket = await ref
+                                  .read(saleControllerProvider.notifier)
+                                  .save(
+                                    shiftId: ref.read(shiftIdProvider),
+                                    cashier: 'محمد',
+                                    paid: _paid ?? state.grandTotal,
+                                  );
+                              if (ticket == null || !context.mounted) return;
+                              setState(() => _paid = null);
+                              context.go('/receipt', extra: ticket);
+                            },
                       child: state.saving
                           ? const SizedBox(
                               width: 20,
@@ -545,7 +593,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Text('الدفع · '),
+                                const Text('حفظ الفاتورة · '),
                                 Text(state.grandTotal.grouped),
                               ],
                             ),

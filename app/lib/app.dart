@@ -29,7 +29,6 @@ import 'features/invoices/invoices_screen.dart';
 import 'features/receipt/receipt_screen.dart';
 import 'features/purchase/purchase_archive_screen.dart';
 import 'features/purchase/purchase_screen.dart';
-import 'features/sale/cash_screen.dart';
 import 'features/sale/sale_screen.dart';
 import 'theme/theme.dart';
 import 'widgets/back_scope.dart';
@@ -73,13 +72,6 @@ GoRouter buildRouter({String initial = '/home'}) => GoRouter(
       builder: (_, __) => BackScope(
         back: '/more',
         child: const SyncScreen(),
-      ),
-    ),
-    GoRoute(
-      path: '/cash',
-      builder: (_, __) => BackScope(
-        back: '/sale',
-        child: const CashScreen(),
       ),
     ),
     GoRoute(

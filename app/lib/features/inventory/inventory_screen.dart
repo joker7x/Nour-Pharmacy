@@ -111,9 +111,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       }
     }
     if (_card == 0) {
-      rows = rows
-          .where((item) => isShortage(item, moved) && item.stockPacks <= 0)
-          .toList();
+      rows = rows.where((item) => item.stockPacks <= 0).toList();
     } else if (_card == 1) {
       rows = rows
           .where((item) => isShortage(item, moved) && item.stockPacks > 0)
@@ -155,10 +153,20 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             final moved = snapshot.data?.moved ?? const <int>{};
             final now = DateTime.now();
             final rows = _view(all, moved);
+            // Worst first, then by name: a list he works down, not a list in
+            // whatever order the table returned.
+            rows.sort((a, b) {
+              final rank = _stateRank(a, moved, now)
+                  .compareTo(_stateRank(b, moved, now));
+              if (rank != 0) return rank;
+              return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+            });
             // The figures follow the rows on screen, so they always tie to
             // what he is looking at.
             final value = stockValue(rows);
             final cost = stockValue(rows, atCost: true);
+            final hasShelf =
+                rows.any((item) => (item.shelfLocation ?? '').trim().isNotEmpty);
             final sections = <String>[];
             for (final name in kSectionOrder) {
               if (all.any((item) => item.category == name)) sections.add(name);
@@ -175,13 +183,14 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             // the number on a card is the number of rows behind it.
             final empty = <Item>[];
             final aboutToRunOut = <Item>[];
+            // خلص is a zero balance, the same thing the red zero on the row
+            // means: one concept, one name. قرب يخلص is a shortage that still
+            // has stock. Nothing else is called either.
             for (final item in all.where((item) => !item.hidden)) {
-              if (isShortage(item, moved)) {
-                if (item.stockPacks <= 0) {
-                  empty.add(item);
-                } else {
-                  aboutToRunOut.add(item);
-                }
+              if (item.stockPacks <= 0) {
+                empty.add(item);
+              } else if (isShortage(item, moved)) {
+                aboutToRunOut.add(item);
               }
             }
             final ending = all
@@ -223,8 +232,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                   fontWeight: FontWeight.w700,
                                   color: palette.ink)),
                           Text(
-                              '${kItems.of(all.where((i) => !i.hidden).length)}'
-                              ' صنف · الظاهر ${groupDigits(rows.length)}',
+                              rows.length == all.length
+                                  ? '${kItems.of(all.where((i) => !i.hidden).length)} صنف'
+                                  : '${kItems.of(all.where((i) => !i.hidden).length)} صنف'
+                                      ' · الظاهر ${groupDigits(rows.length)}',
                               style: TextStyle(
                                   fontSize: 11, color: palette.muted)),
                         ],
@@ -355,7 +366,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       Expanded(flex: 5, child: _th('الصنف')),
                       Expanded(flex: 2, child: _th('الرصيد')),
                       Expanded(flex: 2, child: _th('العلبة')),
-                      Expanded(flex: 2, child: _th('الرف')),
+                      if (hasShelf) Expanded(flex: 2, child: _th('الرف')),
+                      const SizedBox(width: 22),
                     ],
                   ),
                 ),
@@ -415,10 +427,17 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                           Row(
                                             children: [
                                               Flexible(
+                                                // A Latin name cut from the
+                                                // left loses the part that
+                                                // identifies it; it wraps to
+                                                // two lines and cuts the end.
                                                 child: Text(item.name,
-                                                maxLines: 1,
+                                                maxLines: 2,
                                                 overflow:
                                                     TextOverflow.ellipsis,
+                                                textDirection:
+                                                    TextDirection.ltr,
+                                                textAlign: TextAlign.start,
                                                 style: TextStyle(
                                                     fontSize: 12.5,
                                                     fontWeight:
@@ -449,15 +468,33 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                     ),
                                     Expanded(
                                       flex: 2,
-                                      child: Text(balance.main,
-                                          textAlign: TextAlign.center,
-                                          textDirection: TextDirection.ltr,
-                                          style: TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: out
-                                                  ? palette.danger
-                                                  : palette.ink)),
+                                      // The balance, and under it what the row
+                                      // is: خلص، قرب يخلص، ينتهي ٠٣/٢٧، تمام.
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(balance.main,
+                                              textAlign: TextAlign.center,
+                                              textDirection: TextDirection.ltr,
+                                              style: TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: out
+                                                      ? palette.danger
+                                                      : palette.ink)),
+                                          const SizedBox(height: 1),
+                                          Text(
+                                              _stateWord(item, moved, now).$1,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w600,
+                                                  color:
+                                                      _stateWord(item, moved, now)
+                                                          .$2)),
+                                        ],
+                                      ),
                                     ),
                                     Expanded(
                                       flex: 2,
@@ -468,13 +505,50 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                               fontSize: 11.5,
                                               color: palette.muted)),
                                     ),
-                                    Expanded(
-                                      flex: 2,
-                                      child: Text(shelf.isEmpty ? '—' : shelf,
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                              fontSize: 11.5,
-                                              color: palette.muted)),
+                                    if (hasShelf)
+                                      Expanded(
+                                        flex: 2,
+                                        child: Text(
+                                            shelf.isEmpty ? '—' : shelf,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: palette.muted)),
+                                      ),
+                                    // The row's own menu: everything he can do
+                                    // to this item without leaving the page.
+                                    PopupMenuButton<String>(
+                                      padding: EdgeInsets.zero,
+                                      icon: Icon(Icons.more_vert,
+                                          size: 18, color: palette.muted),
+                                      onSelected: (what) async {
+                                        switch (what) {
+                                          case 'open':
+                                            await context.push<Item>('/item',
+                                                extra: item);
+                                          case 'edit':
+                                            await context.push<Item>(
+                                                '/item-edit',
+                                                extra: item);
+                                          case 'history':
+                                            await context.push<void>(
+                                                '/item-history',
+                                                extra: item);
+                                        }
+                                        if (!mounted) return;
+                                        setState(() => _shelf = _load());
+                                      },
+                                      itemBuilder: (_) => const [
+                                        PopupMenuItem(
+                                            value: 'open',
+                                            child: Text('افتح الصنف')),
+                                        PopupMenuItem(
+                                            value: 'edit',
+                                            child: Text('عدّل الصنف')),
+                                        PopupMenuItem(
+                                            value: 'history',
+                                            child: Text('حركة الصنف')),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -492,7 +566,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   child: Row(
                     children: [
                       Text(
-                          'الظاهر ${groupDigits(rows.length)} من ${groupDigits(all.length)}',
+                          rows.length == all.length
+                              ? '${groupDigits(all.length)} صنف'
+                              : '${groupDigits(rows.length)} صنف في الفلتر',
                           style:
                               TextStyle(fontSize: 11.5, color: palette.muted)),
                       const Spacer(),
@@ -599,6 +675,31 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           : '${item.barcodes.first} +${item.barcodes.length - 1}');
     }
     return parts.join(' · ');
+  }
+
+  /// What the row is, in one word, and the colour it wears.
+  (String, Color) _stateWord(Item item, Set<int> moved, DateTime now) {
+    final palette = kPalette;
+    if (item.stockPacks <= 0) return ('خلص', palette.danger);
+    if (isShortage(item, moved)) {
+      return ('قرب يخلص', const Color(0xFF9A6200));
+    }
+    final days = daysToExpiry(item.expiryDate, now);
+    if (days <= 90) {
+      final date = item.expiryDate ?? '';
+      final month = date.length >= 7 ? date.substring(5, 7) : '';
+      final year = date.length >= 4 ? date.substring(2, 4) : '';
+      return ('ينتهي $month/$year', palette.accent);
+    }
+    return ('تمام', palette.muted);
+  }
+
+  /// The order the list works down: out first, then low, then expiring.
+  int _stateRank(Item item, Set<int> moved, DateTime now) {
+    if (item.stockPacks <= 0) return 0;
+    if (isShortage(item, moved)) return 1;
+    if (daysToExpiry(item.expiryDate, now) <= 90) return 2;
+    return 3;
   }
 
   Widget _th(String label) => Text(label,
