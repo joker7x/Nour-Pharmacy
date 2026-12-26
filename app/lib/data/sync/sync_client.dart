@@ -20,7 +20,7 @@ class SyncClient {
     String path, {
     Map<String, dynamic>? body,
     String? token,
-    Duration timeout = const Duration(seconds: 20),
+    Duration timeout = const Duration(seconds: 45),
   }) async {
     final uri = Uri.parse('$baseUrl$path');
     final headers = <String, String>{

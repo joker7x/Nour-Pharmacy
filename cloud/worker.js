@@ -179,6 +179,70 @@ async function applyOp(env, op, deviceId, shopId) {
   return 'accepted';
 }
 
+// A whole page of ops in two database round trips: one batch of
+// insert-or-ignore for the ids, one batch of record writes for the ones that
+// were new. Same rules as applyOp, same idempotence, far fewer waits.
+async function applyOps(env, ops, deviceId, shopId) {
+  const accepted = [];
+  const duplicates = [];
+  const fresh = [];
+  const inserts = [];
+  for (const op of ops) {
+    if (!op || !op.id || !op.entity || !op.entityId) {
+      duplicates.push({ id: op && op.id ? op.id : null, reason: 'malformed' });
+      continue;
+    }
+    fresh.push(op);
+    inserts.push(env.DB.prepare(
+      `INSERT OR IGNORE INTO ops (id, entity, entity_id, action, rev, payload, at, device_id, received_at, shop_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(`${shopId}:${op.id}`, op.entity, op.entityId, op.action || 'upsert',
+      Number(op.rev || 1), JSON.stringify(op.payload ?? null), op.at || now(),
+      deviceId, now(), shopId));
+  }
+  if (fresh.length === 0) return { accepted, duplicates };
+  const inserted = await env.DB.batch(inserts);
+
+  const writes = [];
+  let version = Number((await env.DB.prepare(
+    "SELECT value FROM meta WHERE key = 'catalog_version'").first())?.value ?? 0);
+  const startVersion = version;
+  for (let i = 0; i < fresh.length; i++) {
+    const op = fresh[i];
+    const changes = (inserted[i] && inserted[i].meta && inserted[i].meta.changes) || 0;
+    if (changes === 0) {
+      duplicates.push(op.id);
+      continue;
+    }
+    if ((op.action || 'upsert') === 'delete') {
+      writes.push(env.DB.prepare(
+        'DELETE FROM records WHERE shop_id = ? AND entity = ? AND entity_id = ?')
+        .bind(shopId, op.entity, op.entityId));
+    } else {
+      version += 1;
+      writes.push(env.DB.prepare(
+        `INSERT INTO records (shop_id, entity, entity_id, action, rev, payload, updated_at, version)
+         VALUES (?, ?, ?, 'upsert', ?, ?, ?, ?)
+         ON CONFLICT(shop_id, entity, entity_id) DO UPDATE SET
+           action = 'upsert',
+           rev = excluded.rev,
+           payload = CASE WHEN excluded.rev >= records.rev THEN excluded.payload ELSE records.payload END,
+           updated_at = excluded.updated_at,
+           version = excluded.version`
+      ).bind(shopId, op.entity, op.entityId, Number(op.rev || 1),
+        JSON.stringify(op.payload ?? null), now(), version));
+    }
+    accepted.push(op.id);
+  }
+  if (writes.length > 0) await env.DB.batch(writes);
+  if (version > startVersion) {
+    await env.DB.prepare(
+      "UPDATE meta SET value = ? WHERE key = 'catalog_version'")
+      .bind(String(version)).run();
+  }
+  return { accepted, duplicates };
+}
+
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
@@ -377,17 +441,11 @@ async function handle(request, env) {
     const ops = Array.isArray(body.ops) ? body.ops : [];
     if (ops.length === 0) return json({ ok: true, accepted: [], duplicates: [] });
     if (ops.length > 500) return json({ ok: false, error: 'too_many_ops' }, 413);
-    const accepted = [];
-    const duplicates = [];
-    for (const op of ops) {
-      if (!op || !op.id || !op.entity || !op.entityId) {
-        duplicates.push({ id: op && op.id ? op.id : null, reason: 'malformed' });
-        continue;
-      }
-      const result = await applyOp(env, op, device.id, device.shop_id || 'legacy');
-      (result === 'accepted' ? accepted : duplicates).push(op.id);
-    }
-    return json({ ok: true, accepted, duplicates });
+    // Two round trips for the whole page instead of four per operation: the
+    // phone sends a page of history, and 49,000 tickets must not take hours of
+    // one statement at a time.
+    const result = await applyOps(env, ops, device.id, device.shop_id || 'legacy');
+    return json({ ok: true, accepted: result.accepted, duplicates: result.duplicates });
   }
 
   if (path === '/v1/catalog') {

@@ -187,13 +187,23 @@ class SyncEngine {
   /// row, so pushing the same row twice is a duplicate the server ignores and
   /// never a second sale.
   Future<SyncReport> pushHistory({
-    int batch = 200,
+    // Small on purpose. The server writes each operation to its database one
+    // at a time, so a page of 200 is a request that runs past the client's
+    // timeout and looks like a push that simply stopped. Twenty-five lands in
+    // a few seconds and the next page follows.
+    int batch = 25,
+    // How much this call may send in total. The upload runs in short bursts so
+    // the counter never waits on it: a burst ends, the next launch or the next
+    // idle moment continues from the stored offset.
+    int maxOps = 0,
     void Function(String what, int done, int total)? onProgress,
   }) async {
     final auth = await token();
     if (auth == null || auth.isEmpty) throw StateError('not signed in');
     var pushed = 0;
     var duplicates = 0;
+    var spent = 0;
+    bool outOfBudget(int n) => maxOps > 0 && spent + n > maxOps;
 
     Future<void> send(List<Map<String, dynamic>> ops) async {
       for (var i = 0; i < ops.length; i += batch) {
@@ -213,7 +223,9 @@ class SyncEngine {
     final start = savedItems > 0 && savedItems < items.length ? savedItems : 0;
     onProgress?.call('الأصناف', start, items.length);
     for (var i = start; i < items.length; i += batch) {
+      if (outOfBudget(batch)) break;
       final slice = items.sublist(i, math.min(i + batch, items.length));
+      spent += slice.length;
       await send([
         for (final item in slice)
           {
@@ -260,8 +272,10 @@ class SyncEngine {
           int.tryParse(await store.syncValue('sync.hist.$entity') ?? '');
       if (saved != null && saved > 0 && saved < total) offset = saved;
       while (offset < total) {
+        if (outOfBudget(batch)) break;
         final ops = await read(offset, batch);
         if (ops.isEmpty) break;
+        spent += ops.length;
         await send(ops);
         offset += ops.length;
         await store.setSyncValue('sync.hist.$entity', '$offset');
@@ -321,8 +335,15 @@ class SyncEngine {
       ];
     });
 
-    await store.setSyncValue(fullPushKey, '0');
-    return SyncReport(pushed: pushed, duplicates: duplicates, left: 0);
+    final totalsNow = await store.importTotals();
+    final sentTickets =
+        int.tryParse(await store.syncValue('sync.hist.ticket') ?? '') ?? 0;
+    final left = (totalsNow.tickets - sentTickets).clamp(0, 1 << 30);
+    if (left == 0) {
+      await store.setSyncValue(fullPushKey, '0');
+      await store.setSyncValue('sync.push.error', '');
+    }
+    return SyncReport(pushed: pushed, duplicates: duplicates, left: left);
   }
 
   /// Is there anything the server has not been told about? Three counts

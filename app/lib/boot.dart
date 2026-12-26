@@ -228,7 +228,13 @@ class _BootState extends State<Boot> {
           // launch asks one cheap question — is there anything new — and does
           // nothing at all when the answer is no.
           if (await engine.hasNewHistory()) {
-            await engine.pushHistory(onProgress: (what, done, total) {
+            // Never on the first frame: the counter comes first, and the
+            // upload waits until the screen has been open and quiet for a
+            // moment. One burst, then it stops and the next launch or the
+            // next idle moment continues from the stored offset.
+            await Future<void>.delayed(const Duration(seconds: 6));
+            if (!mounted) return;
+            await engine.pushHistory(maxOps: 150, onProgress: (what, done, total) {
               if (!mounted) return;
               setState(() => _stepLabel =
                   'بنرفع $what${total > 0 ? ' $done من $total' : ''}');
@@ -236,9 +242,16 @@ class _BootState extends State<Boot> {
           } else {
             await engine.pullCatalog();
           }
-        } catch (_) {
-          // No network, or the server is down: the queue keeps its rows and
-          // the next launch tries again.
+        } catch (error) {
+          // No network, the server is down, or the server refused a batch: the
+          // queue keeps its rows and the next launch tries again — but the
+          // reason is written down, so the mirror can say it instead of the
+          // upload simply stopping.
+          try {
+            final text = error is SyncException ? error.message : '$error';
+            await store.setSyncValue(
+                'sync.push.error', '${DateTime.now().toIso8601String()} $text');
+          } catch (_) {}
         }
       });
       await store.setAppSetting(

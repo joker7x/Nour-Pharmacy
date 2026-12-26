@@ -34,6 +34,10 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   late Future<({_Counts local, _Counts? server, String? error, bool linked})>
       _state;
 
+  /// The last reason the upload stopped, written by the boot step when a push
+  /// throws. Empty means it has not stopped.
+  String? _pushError;
+
   @override
   void initState() {
     super.initState();
@@ -43,6 +47,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   Future<({_Counts local, _Counts? server, String? error, bool linked})>
       _load() async {
     final store = ref.read(storeProvider);
+    _pushError = await store.syncValue('sync.push.error');
     final totals = await store.importTotals();
     final items = (await store.allItems()).length;
     final local =
@@ -169,6 +174,16 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     }
     if (local.tickets > server.tickets) {
       final left = local.tickets - server.tickets;
+      // A push that stopped says why, in his words. A silent stop is worse
+      // than a slow one: it looks like nothing is happening at all.
+      final why = _pushError?.trim() ?? '';
+      if (why.isNotEmpty) {
+        return (
+          'الرفع وقف — $why · فاضل ${groupDigits(left)} فاتورة.',
+          palette.hot,
+          palette.onHot
+        );
+      }
       return (
         'فاضل ${groupDigits(left)} فاتورة تطلع للسيرفر.',
         palette.warm,
