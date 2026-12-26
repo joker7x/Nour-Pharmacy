@@ -26,8 +26,7 @@ import 'label_template.dart';
 /// the label he is about to print. The printer's own job leaves it off and lets
 /// the printer draw the bars, which scan better than a phone's dots: the band
 /// and its position are the same either way.
-Future<LabelBitmap> renderLabel(
-    LabelTemplate template, LabelValues values,
+Future<LabelBitmap> renderLabel(LabelTemplate template, LabelValues values,
     {bool drawBars = false}) async {
   // The label lays itself out on the paper first: the preview, the PNG and the
   // printer's bytes all come through here, so all three are the same label.
@@ -47,8 +46,7 @@ Future<LabelBitmap> renderLabel(
   final recorder = ui.PictureRecorder();
   final canvas =
       Canvas(recorder, Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()));
-  canvas.drawRect(
-      Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
+  canvas.drawRect(Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
       Paint()..color = const Color(0xFFFFFFFF));
 
   canvas.save();
@@ -85,10 +83,9 @@ Future<LabelBitmap> renderLabel(
     bandHeight = band.height.round();
   }
 
-  for (final field
-      in template.shortRoll || template.design != null
-          ? const <LabelField>[]
-          : template.fields) {
+  for (final field in template.shortRoll || template.design != null
+      ? const <LabelField>[]
+      : template.fields) {
     if (!field.visible) continue;
     if (field.kind == LabelFieldKind.barcode) {
       final band = field.height.toDouble();
@@ -138,8 +135,7 @@ Future<LabelBitmap> renderLabel(
     // A line that lays itself out gets the room it was given, not the room its
     // letters happened to take: that is what keeps the block filling the paper
     // instead of leaving a band of nothing under the last line.
-    final height =
-        template.autoFit ? field.fontSize * 1.15 : painter.height;
+    final height = template.autoFit ? field.fontSize * 1.15 : painter.height;
     if (top + height > dotsHigh - margin) continue;
     final dx = switch (field.align) {
       LabelAlign.start => dotsWide - margin - painter.width,
@@ -165,10 +161,9 @@ Future<LabelBitmap> renderLabel(
       for (var x = 0; x < outW; x++) {
         final at = (y * outW + x) * 4;
         final alpha = pixels[at + 3];
-        final luma = (pixels[at] * 299 +
-                pixels[at + 1] * 587 +
-                pixels[at + 2] * 114) ~/
-            1000;
+        final luma =
+            (pixels[at] * 299 + pixels[at + 1] * 587 + pixels[at + 2] * 114) ~/
+                1000;
         if (alpha > 127 && luma < 128) {
           rows[y * rowBytes + (x >> 3)] |= 0x80 >> (x & 7);
         }
@@ -287,6 +282,7 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
       final highest = dotsHigh - painter.height - 1;
       return y > highest ? (highest < 0 ? 0 : highest) : y;
     }
+
     final room = widest ?? dotsWide - x - 2;
     // Shrink to fit, but only so far: a name shrunk to a third of its size is
     // a smudge on paper. Below the floor the line is cut with an ellipsis
@@ -318,8 +314,6 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
     painter.paint(canvas, Offset(x, clampY(y)));
   }
 
-
-
   double textWidth(String text, double size) {
     final painter = TextPainter(
       text: TextSpan(
@@ -336,8 +330,6 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
     )..layout();
     return painter.width;
   }
-
-
 
   // Auto-layout, the way his own label software behaves: the bar takes its
   // widest whole-dot width first, and the words take what is left around it.
@@ -389,11 +381,24 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
   // A turned column is as wide as its line is tall.
   final leftColumn = expiryField == null ? 0.0 : expirySize * 1.1 + 2;
   final rightColumn = priceField == null ? 0.0 : priceSize * 1.1 + 2;
-  final barLeft = edge + leftColumn;
+  // A field he dragged sits where he put it, clamped so no part of it can be
+  // dragged off the sticker. A field he never touched keeps the dot it has
+  // always had, so a sticker saved before dragging existed does not move.
+  double placedX(LabelField? field, double fallback) =>
+      field?.x?.toDouble() ?? fallback;
+  double placedY(LabelField? field, double fallback, double height) {
+    final y = field?.y?.toDouble();
+    if (y == null) return fallback;
+    final highest = dotsHigh - height;
+    return y.clamp(0.0, highest < 0 ? 0.0 : highest);
+  }
+
+  final barLeft = placedX(band, edge + leftColumn);
   final barWide = dotsWide - edge * 2 - leftColumn - rightColumn;
 
   const topY = 2.0;
-  final barTop = topY + topSize * 1.1 + gapRow;
+  final barTop = placedY(
+      band, topY + topSize * 1.1 + gapRow, (band?.height ?? 0).toDouble());
   final bottomY = dotsHigh - bottomSize * 1.1 - 2;
   final digitsY = bottomY - gapUnder - digitsHigh;
   final barHigh = math.max(8.0, digitsY - gapUnder - barTop);
@@ -404,24 +409,26 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
   // The pharmacy's name across the top row: it shrinks to fit and is cut with
   // an ellipsis, so a longer name can never reach the bars.
   if (shopField != null) {
-    at(values.pharmacy, edge, topY, topSize, widest: dotsWide - edge * 2);
+    at(values.pharmacy, placedX(shopField, edge),
+        placedY(shopField, topY, topSize * 1.2), topSize,
+        widest: dotsWide - edge * 2);
   }
 
   // The price and the expiry, each turned up its own edge.
   if (priceField != null && priceText.isNotEmpty) {
-    turned(priceText, dotsWide - edge - priceSize * 0.55, bottomY - 1, priceSize);
+    turned(priceText, placedX(priceField, dotsWide - edge - priceSize * 0.55),
+        placedY(priceField, bottomY - 1, priceSize), priceSize);
   }
   if (expiryField != null && expiryText.isNotEmpty) {
-    turned(expiryText, edge + expirySize * 0.55, bottomY - 1, expirySize);
+    turned(expiryText, placedX(expiryField, edge + expirySize * 0.55),
+        placedY(expiryField, bottomY - 1, expirySize), expirySize);
   }
 
   // The bar alone in the middle column, centred with its own white either side.
   if (drawBars && choice.value.isNotEmpty) {
     _drawBars(canvas, choice.value, field, barLeft, barTop,
         (barLeft * 2 + barWide).round(), barHigh,
-        allowEan: true,
-        maxModule: template.narrow,
-        minModule: 1);
+        allowEan: true, maxModule: template.narrow, minModule: 1);
   }
   if (showCode && choice.value.isNotEmpty) {
     final wide = textWidth(choice.value, 11);
@@ -432,7 +439,8 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
   // bar's own left edge: it used to sit flush on the bottom edge with its feet
   // cut off, hanging outside the sticker beside the price and the expiry.
   if (nameField != null) {
-    at(values.itemName.toUpperCase(), barLeft, bottomY, bottomSize,
+    at(values.itemName.toUpperCase(), placedX(nameField, barLeft),
+        placedY(nameField, bottomY, bottomSize * 1.2), bottomSize,
         widest: barWide);
   }
 
@@ -474,10 +482,9 @@ void _drawBars(Canvas canvas, String code, LabelField field, double margin,
   };
   // Interleaved 2 of 5 needs its digits in pairs: an odd count gets a leading
   // zero, the way his own label software does it.
-  final value =
-      fit.symbology == BarcodeSymbology.itf && fit.value.length.isOdd
-          ? '0${fit.value}'
-          : fit.value;
+  final value = fit.symbology == BarcodeSymbology.itf && fit.value.length.isOdd
+      ? '0${fit.value}'
+      : fit.value;
   // Drawn at the width it will really print at, not stretched across the band:
   // the picture must show a bar that leaves white either side of it.
   final drawn = fit.dots.toDouble();

@@ -6,7 +6,16 @@ import 'label_design.dart';
 /// One line on the label: what it is, how big, where it sits, and whether it
 /// prints at all. He asked for full control over the label, so the label is
 /// this list rather than a fixed drawing.
-enum LabelFieldKind { pharmacy, itemName, price, barcode, expiry, batch, code, freeText }
+enum LabelFieldKind {
+  pharmacy,
+  itemName,
+  price,
+  barcode,
+  expiry,
+  batch,
+  code,
+  freeText
+}
 
 enum LabelAlign { start, center, end }
 
@@ -30,6 +39,8 @@ class LabelField {
     this.symbology = BarcodeSymbology.code128,
     this.quietZone = 7,
     this.showText = true,
+    this.x,
+    this.y,
   });
 
   final LabelFieldKind kind;
@@ -51,6 +62,16 @@ class LabelField {
   final int quietZone;
   final bool showText;
 
+  /// Where he dragged this field on the sticker, in printer dots from the
+  /// label's top-left. Null means it has never been dragged and the layout
+  /// places it exactly where it has always been placed - a sticker he saved
+  /// before this existed does not move under him.
+  final int? x;
+  final int? y;
+
+  /// True when he has put this field somewhere himself.
+  bool get placed => x != null && y != null;
+
   LabelField copyWith({
     bool? visible,
     double? fontSize,
@@ -61,6 +82,8 @@ class LabelField {
     BarcodeSymbology? symbology,
     int? quietZone,
     bool? showText,
+    int? x,
+    int? y,
   }) =>
       LabelField(
         kind: kind,
@@ -86,11 +109,12 @@ class LabelField {
         'symbology': symbology.name,
         'quietZone': quietZone,
         'showText': showText,
+        if (x != null) 'x': x,
+        if (y != null) 'y': y,
       };
 
   static LabelField fromJson(Map<String, dynamic> json) => LabelField(
-        kind: LabelFieldKind.values.firstWhere(
-            (k) => k.name == json['kind'],
+        kind: LabelFieldKind.values.firstWhere((k) => k.name == json['kind'],
             orElse: () => LabelFieldKind.itemName),
         visible: json['visible'] != false,
         fontSize: (json['fontSize'] as num?)?.toDouble() ?? 17,
@@ -98,13 +122,14 @@ class LabelField {
             orElse: () => LabelAlign.center),
         text: (json['text'] as String?) ?? '',
         height: (json['height'] as num?)?.toInt() ?? 46,
-        encode: BarcodeEncode.values.firstWhere(
-            (e) => e.name == json['encode'],
+        encode: BarcodeEncode.values.firstWhere((e) => e.name == json['encode'],
             orElse: () => BarcodeEncode.itemBarcode),
         symbology: BarcodeSymbology.values.firstWhere(
             (e) => e.name == json['symbology'],
             orElse: () => BarcodeSymbology.code128),
         quietZone: (json['quietZone'] as num?)?.toInt() ?? 10,
+        x: (json['x'] as num?)?.toInt(),
+        y: (json['y'] as num?)?.toInt(),
         showText: json['showText'] != false,
       );
 
@@ -143,9 +168,11 @@ class LabelTemplate {
 
   final String name;
   final int widthMm;
+
   /// The label's height in millimetres. A roll can be 12.5 mm to the label,
   /// so this is not a whole number.
   final double heightMm;
+
   /// The white space between one sticker and the next, as he measures it with
   /// a ruler. Halves matter: a 12.5 mm sticker on a 25 mm pitch has a 12.5 mm
   /// gap, and half a millimetre of error is half a millimetre of drift a copy.
@@ -341,8 +368,8 @@ class LabelTemplate {
       ]);
     }
 
-    final totalWeight = textFields.fold<double>(
-        0, (sum, field) => sum + weightOf(field.kind));
+    final totalWeight =
+        textFields.fold<double>(0, (sum, field) => sum + weightOf(field.kind));
     final fitted = <LabelField>[];
     for (final field in fields) {
       if (!field.visible || !fits(field)) {
@@ -357,9 +384,7 @@ class LabelTemplate {
           // On a short roll the bar takes the width: six dots of white each
           // side is what the sticker in his hand has, and it is what lets a
           // 13-digit code print at three dots a module instead of two.
-          quietZone: short
-              ? 6
-              : (field.quietZone < 6 ? 6 : field.quietZone),
+          quietZone: short ? 6 : (field.quietZone < 6 ? 6 : field.quietZone),
         ));
         continue;
       }
@@ -433,34 +458,32 @@ class LabelTemplate {
     // default, and printing it on his roll feeds 25 mm for a 12.5 mm sticker.
     // It is migrated once, on the way in, so his device cannot keep printing
     // the old geometry after the update.
-    final legacy = !json.containsKey('perPage') &&
-        width == 38 &&
-        height == 25 &&
-        gap == 2;
+    final legacy =
+        !json.containsKey('perPage') && width == 38 && height == 25 && gap == 2;
     return LabelTemplate(
-        name: (json['name'] as String?) ?? 'ليبل صنف',
-        widthMm: width,
-        heightMm: legacy ? 12.5 : height,
-        gapMm: legacy ? 0 : gap,
-        blindFeed: json['blindFeed'] == true,
-        perPage: (json['perPage'] as num?)?.toInt() ?? (legacy ? 2 : 1),
-        copies: (json['copies'] as num?)?.toInt() ?? 1,
-        density: (json['density'] as num?)?.toInt() ?? 8,
-        speed: (json['speed'] as num?)?.toInt() ?? 4,
-        rotation: (json['rotation'] as num?)?.toInt() ?? 0,
-        narrow: (json['narrow'] as num?)?.toInt() ?? 2,
-        // An imported design is never laid out by the app again: it prints the
-        // file's own numbers or nothing.
-        autoFit: json['autoFit'] != false,
-        fields: [
-          for (final field in (json['fields'] as List? ?? const []))
-            LabelField.fromJson(field as Map<String, dynamic>)
-        ],
-        design: json['design'] is Map
-            ? LabelDesign.fromJson(
-                Map<String, dynamic>.from(json['design'] as Map))
-            : null,
-      );
+      name: (json['name'] as String?) ?? 'ليبل صنف',
+      widthMm: width,
+      heightMm: legacy ? 12.5 : height,
+      gapMm: legacy ? 0 : gap,
+      blindFeed: json['blindFeed'] == true,
+      perPage: (json['perPage'] as num?)?.toInt() ?? (legacy ? 2 : 1),
+      copies: (json['copies'] as num?)?.toInt() ?? 1,
+      density: (json['density'] as num?)?.toInt() ?? 8,
+      speed: (json['speed'] as num?)?.toInt() ?? 4,
+      rotation: (json['rotation'] as num?)?.toInt() ?? 0,
+      narrow: (json['narrow'] as num?)?.toInt() ?? 2,
+      // An imported design is never laid out by the app again: it prints the
+      // file's own numbers or nothing.
+      autoFit: json['autoFit'] != false,
+      fields: [
+        for (final field in (json['fields'] as List? ?? const []))
+          LabelField.fromJson(field as Map<String, dynamic>)
+      ],
+      design: json['design'] is Map
+          ? LabelDesign.fromJson(
+              Map<String, dynamic>.from(json['design'] as Map))
+          : null,
+    );
   }
 
   /// The whole set he saved, as one string in the settings table.
@@ -516,18 +539,32 @@ class LabelValues {
     if (field.encode != BarcodeEncode.composite) return BarChoice(full);
 
     bool fits(String value) =>
-        fitBarcode(value, room: room, quiet: field.quietZone, allowEan: false) !=
+        fitBarcode(value,
+            room: room, quiet: field.quietZone, allowEan: false) !=
         null;
 
     final box = barcode.isEmpty ? code : barcode;
     final candidates = <(String?, String, String)>[
-      (compositePayload(code: box, price: price, expiry: expiry), 'box', 'full'),
-      (compositePayload(code: box, price: price, withExpiry: false), 'box',
-          'short'),
-      (compositePayload(code: code, price: price, expiry: expiry), 'code',
-          'full'),
-      (compositePayload(code: code, price: price, withExpiry: false), 'code',
-          'short'),
+      (
+        compositePayload(code: box, price: price, expiry: expiry),
+        'box',
+        'full'
+      ),
+      (
+        compositePayload(code: box, price: price, withExpiry: false),
+        'box',
+        'short'
+      ),
+      (
+        compositePayload(code: code, price: price, expiry: expiry),
+        'code',
+        'full'
+      ),
+      (
+        compositePayload(code: code, price: price, withExpiry: false),
+        'code',
+        'short'
+      ),
     ];
     for (final (value, which, shape) in candidates) {
       if (value == null || !fits(value)) continue;
