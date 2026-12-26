@@ -543,6 +543,14 @@ class DriftPharmacyStore implements PharmacyStore {
     final row = await (db.select(db.posTickets)..where((t) => t.id.equals(id)))
         .getSingleOrNull();
     if (row == null) return null;
+    return _ticketOf(row);
+  }
+
+  /// One row of the ticket table, decoded. The lines live in the row itself, so
+  /// a page of tickets is one query — asking the database for each ticket again
+  /// by its id, which is what this used to do, turned 4,000 tickets into 4,000
+  /// queries and a second of the first screen.
+  PosTicket _ticketOf(TicketRow row) {
     final lines = (jsonDecode(row.lines) as List<dynamic>)
         .cast<Map<String, dynamic>>()
         .map(_saleLine)
@@ -575,12 +583,7 @@ class DriftPharmacyStore implements PharmacyStore {
           ..where((t) => t.dateIso.equals(isoDay(date)))
           ..orderBy([(t) => OrderingTerm.desc(t.time)]))
         .get();
-    final tickets = <PosTicket>[];
-    for (final row in rows) {
-      final ticket = await ticketById(row.id);
-      if (ticket != null) tickets.add(ticket);
-    }
-    return tickets;
+    return [for (final row in rows) _ticketOf(row)];
   }
 
   @override
@@ -595,12 +598,7 @@ class DriftPharmacyStore implements PharmacyStore {
             (t) => OrderingTerm.desc(t.time),
           ]))
         .get();
-    final tickets = <PosTicket>[];
-    for (final row in rows) {
-      final ticket = await ticketById(row.id);
-      if (ticket != null) tickets.add(ticket);
-    }
-    return tickets;
+    return [for (final row in rows) _ticketOf(row)];
   }
 
   SaleLine _saleLine(Map<String, dynamic> json) {
