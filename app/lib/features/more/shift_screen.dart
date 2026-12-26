@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
@@ -65,6 +67,41 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
   void initState() {
     super.initState();
     _totals = _load();
+    _restoreCounted();
+  }
+
+  /// The counted cash he typed, kept on the phone as he types it.
+  ///
+  /// It used to live in the text field and nowhere else: leave the screen, or
+  /// have the app killed at the counter, and the number he had just counted
+  /// through was gone and had to be counted again. One key per day, so
+  /// yesterday's count never appears in today's drawer.
+  String get _countedKey => 'shift.counted.${todayKey(DateTime.now())}';
+
+  Future<void> _restoreCounted() async {
+    try {
+      final values = await ref.read(storeProvider).appSettings();
+      final saved = (values[_countedKey] ?? '').trim();
+      if (!mounted || saved.isEmpty) return;
+      // What he typed wins over an empty field, and never overwrites a number
+      // he has already started typing on this visit.
+      if (_counted.text.trim().isNotEmpty) return;
+      setState(() {
+        _counted.text = saved;
+        _counted.selection =
+            TextSelection.collapsed(offset: _counted.text.length);
+      });
+    } catch (_) {
+      // A screen that cannot read its own note still counts.
+    }
+  }
+
+  Future<void> _rememberCounted() async {
+    try {
+      await ref.read(storeProvider).setAppSetting(_countedKey, _counted.text);
+    } catch (_) {
+      // Nothing to say: the number is still on the screen.
+    }
   }
 
   Future<_ShiftData> _load() async {
@@ -516,10 +553,15 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                                 textAlign: TextAlign.end,
                                 enabled: closed == null,
                                 keyboardType: TextInputType.number,
-                                onChanged: (_) => setState(() {
-                                  _hint = null;
-                                  _groupCounted();
-                                }),
+                                onChanged: (_) {
+                                  setState(() {
+                                    _hint = null;
+                                    _groupCounted();
+                                  });
+                                  // Written as he types, so the count survives
+                                  // leaving the screen.
+                                  unawaited(_rememberCounted());
+                                },
                                 style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
