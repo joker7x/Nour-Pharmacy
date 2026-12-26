@@ -92,6 +92,17 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     super.dispose();
   }
 
+  /// Replaces one row in the loaded shelf, keeping his place in the list.
+  void _patch(int id, Item fresh) {
+    final shelf = _shelf;
+    _shelf = shelf.then((value) => (
+          items: [
+            for (final item in value.items) if (item.id == id) fresh else item
+          ],
+          moved: value.moved,
+        ));
+  }
+
   Future<({List<Item> items, Set<int> moved})> _load() async {
     final store = ref.read(storeProvider);
     final items = await store.allItems();
@@ -472,8 +483,17 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                     '/item',
                                     extra: item);
                                 if (saved == null) return;
+                                // One row changed, so one row is re-read: the
+                                // shelf is 14,000 items, and reloading all of
+                                // it after every edit both costs a second and
+                                // throws him back to the top of the list he
+                                // was standing in.
+                                final fresh = await ref
+                                    .read(storeProvider)
+                                    .itemById(saved.id);
+                                if (!mounted) return;
                                 setState(() {
-                                  _shelf = _load();
+                                  _patch(saved.id, fresh ?? saved);
                                 });
                               },
                               child: Padding(

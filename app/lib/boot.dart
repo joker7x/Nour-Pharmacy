@@ -271,10 +271,20 @@ class _BootState extends State<Boot> {
       // a frame is worse than no diagnostic.
       unawaited(() async {
         try {
+          // Kept until it lands: his line drops, and a launch that could not
+          // report itself is sent by the next one that can. Only the newest
+          // is kept - one record, replaced, never a queue that grows.
+          await store.setAppSetting('diag.pending', jsonEncode(diag));
           final engine = SyncEngine(store, SyncClient());
           final token = await engine.token();
           if (token == null || token.isEmpty) return;
-          await engine.client.sendDiag(token, diag);
+          final pending = await store.appSettings();
+          final text = pending['diag.pending'];
+          if (text == null || text.isEmpty) return;
+          final body = jsonDecode(text);
+          if (body is! Map<String, dynamic>) return;
+          await engine.client.sendDiag(token, body);
+          await store.setAppSetting('diag.pending', '');
         } catch (_) {
           // Nothing to do and nothing to say.
         }

@@ -194,6 +194,29 @@ class DriftPharmacyStore implements PharmacyStore {
       (await db.select(db.items).get()).map(_item).toList();
 
   @override
+  Future<List<Item>> itemsPage(
+      {int offset = 0, int limit = 60, bool inStockOnly = false}) async {
+    final query = db.select(db.items)
+      ..where((t) => inStockOnly
+          ? t.hidden.equals(false) &
+              (t.stockPacks.isNotValue(0) | t.stockUnits.isNotValue(0))
+          : t.hidden.equals(false))
+      ..orderBy([(t) => OrderingTerm.asc(t.name)])
+      ..limit(limit, offset: offset);
+    final rows = await query.get();
+    return [for (final row in rows) _item(row)];
+  }
+
+  @override
+  Future<int> itemsPageCount({bool inStockOnly = false}) async {
+    final row = await db.customSelect(
+      'SELECT COUNT(*) AS n FROM items WHERE hidden = 0'
+      '${inStockOnly ? ' AND (stock_packs != 0 OR stock_units != 0)' : ''}',
+    ).getSingle();
+    return row.read<int>('n');
+  }
+
+  @override
   Future<void> upsertItem(Item item) async {
     await db.into(db.items).insertOnConflictUpdate(_itemRow(item));
   }

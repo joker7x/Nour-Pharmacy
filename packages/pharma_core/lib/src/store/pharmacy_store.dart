@@ -22,6 +22,13 @@ abstract class PharmacyStore {
   Future<List<Item>> searchItems(String query, {int limit = 20});
   Future<List<Item>> allItems();
 
+  /// One page of the shelf, for the screen he lives in: 14,183 items decoded
+  /// on every open is the freeze, and a page is what he can see.
+  Future<List<Item>> itemsPage(
+      {int offset = 0, int limit = 60, bool inStockOnly = false});
+
+  Future<int> itemsPageCount({bool inStockOnly = false});
+
   /// How many items are on the shelf as المخزون opens it: not deleted, and
   /// with something in stock. One count instead of decoding the whole catalog.
   Future<int> itemsInStockCount();
