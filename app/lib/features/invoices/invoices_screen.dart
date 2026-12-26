@@ -11,6 +11,7 @@ import '../../features/receipt/receipt_pdf.dart';
 import '../../features/receipt/receipt_png.dart';
 import '../../data/invoice_filter.dart';
 import '../../data/providers.dart';
+import '../../data/revision.dart';
 import 'filter_sheet.dart';
 import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
@@ -43,12 +44,30 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
   bool _more = false;
   bool _hasMore = false;
 
+  /// True while this screen is the one writing: its own action already reloads
+  /// and lands on its own invoice, and a second reload from the counter would
+  /// fight it.
+  bool _busy = false;
+
   static const int _page = 100;
 
   @override
   void initState() {
     super.initState();
     _reload();
+    // The books changed somewhere else — a return from another screen, a sale
+    // voided from the receipt — so this reads again. One page and one count,
+    // not the whole archive, and never while this screen is mid-action.
+    ref.listenManual(booksRevisionProvider, (_, __) {
+      if (_busy || !mounted) return;
+      // Stay on the invoice he is reading: a return puts a new ticket at the
+      // top of the reel, and without this he would be moved off the invoice
+      // that just changed.
+      final here = _rows.isEmpty
+          ? null
+          : _rows[_index.clamp(0, _rows.length - 1)].id;
+      _reload(focusId: here);
+    });
   }
 
   /// The filter, done in the store: the header and the list come from the same

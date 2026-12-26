@@ -23,13 +23,7 @@ MemoryPharmacyStore shop() => MemoryPharmacyStore(
     );
 
 void main() {
-  // KNOWN DEFECT, pinned here so it cannot be forgotten: a return that happens
-  // while the archive is already mounted behind it never reaches the archive —
-  // it keeps showing a live invoice that has been returned. The path where the
-  // return is made FROM the archive is fixed and tested in critical_test; this
-  // is the other path, and it needs a change signal the screens can watch.
-  testWidgets('a return made behind the archive reaches it', skip: true,
-      (tester) async {
+  testWidgets('a return made behind the archive reaches it', (tester) async {
     tester.view.physicalSize = const Size(392 * 2, 850 * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
