@@ -77,7 +77,8 @@ void main() {
       (tester) async {
     await mount(tester);
     expect(find.text('الكل'), findsOneWidget);
-    expect(find.text('خلص'), findsOneWidget);
+    // The chip, and the word on every row that is out of stock.
+    expect(find.text('خلص'), findsWidgets);
     expect(find.text('قرب يخلص'), findsOneWidget);
     expect(find.text('بينتهي'), findsOneWidget);
     // The shelf is thirty items, so «الكل» says thirty.
