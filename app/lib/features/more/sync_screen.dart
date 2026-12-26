@@ -38,12 +38,6 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   /// throws. Empty means it has not stopped.
   String? _pushError;
 
-  /// The bulk upload, when he pressed «ارفع كل الداتا دلوقتي». It runs in
-  /// pages in front of him, and it stops the moment he leaves the screen.
-  bool _uploading = false;
-  String _uploadLine = '';
-  int _uploaded = 0;
-  int _uploadTotal = 0;
 
   @override
   void initState() {
@@ -86,48 +80,6 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
       return (local: local, server: null, error: error.message, linked: true);
     } catch (error) {
       return (local: local, server: null, error: '$error', linked: true);
-    }
-  }
-
-  /// The bulk upload, run in pages in front of him until the two sides are
-  /// equal or it fails. Leaving the screen stops it between pages; the stored
-  /// offsets mean the next burst or the next launch carries on from there.
-  Future<void> _uploadAll(_Counts local) async {
-    setState(() {
-      _uploading = true;
-      _uploaded = 0;
-      _uploadTotal = local.tickets;
-      _uploadLine = '';
-    });
-    final engine = ref.read(syncEngineProvider);
-    try {
-      while (mounted) {
-        final report = await engine.pushHistory(maxOps: 300,
-            onProgress: (what, done, total) {
-          if (!mounted) return;
-          setState(() {
-            _uploadLine = what;
-            _uploaded = done;
-            _uploadTotal = total;
-          });
-        });
-        if (report.left <= 0) break;
-        if (!mounted) return;
-        // A breath between bursts so the counter, or anything he opened on
-        // top of this screen, keeps answering.
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() => _uploadLine = '$error');
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _uploading = false;
-          _state = _load();
-        });
-      }
     }
   }
 
@@ -186,54 +138,6 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                         fontWeight: FontWeight.w600,
                         color: state.$3)),
               ),
-              if (_uploading) ...[
-                const SizedBox(height: 10),
-                Text(
-                    _uploadTotal == 0
-                        ? 'بيرفع…'
-                        : 'بيرفع ${groupDigits(_uploaded)} من ${groupDigits(_uploadTotal)}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12.5, color: palette.muted)),
-                const SizedBox(height: 6),
-                LinearProgressIndicator(
-                  minHeight: 4,
-                  value: _uploadTotal == 0
-                      ? null
-                      : (_uploaded / _uploadTotal).clamp(0.0, 1.0),
-                  backgroundColor: palette.surface,
-                  color: palette.accent,
-                ),
-              ],
-              // The bulk, once, on his terms. It disappears the moment the two
-              // sides are equal: nothing stays on screen inviting him to
-              // upload what is already there.
-              if (!_uploading &&
-                  server != null &&
-                  (local.tickets > server.tickets ||
-                      local.items > server.items ||
-                      local.purchases > server.purchases)) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: () => _uploadAll(local),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: palette.accent,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(Radii.button)),
-                    ),
-                    child: Text('ارفع كل الداتا دلوقتي',
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: palette.onAccent)),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text('بيمشي صفحة صفحة، ولو خرجت من الشاشة بيقف وي كمّل لوحده بعدين.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, color: palette.muted)),
-              ],
             ],
           );
         },

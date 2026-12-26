@@ -31,20 +31,18 @@ class RestoreScreen extends ConsumerStatefulWidget {
   ConsumerState<RestoreScreen> createState() => _RestoreScreenState();
 }
 
-enum _Phase { pulling, done, empty, failed }
+enum _Phase { idle, pulling, done, empty, failed }
 
 class _RestoreScreenState extends ConsumerState<RestoreScreen> {
-  _Phase _phase = _Phase.pulling;
+  // He presses the button. Nothing downloads behind his back on a phone that
+  // has just been installed.
+  _Phase _phase = _Phase.idle;
   String _step = 'بننزّل الأصناف';
   String _error = '';
   ImportTotals? _counts;
   int _items = 0;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _pull());
-  }
+
 
   /// Items first, then him. The till only needs the shelf: the moment the
   /// catalogue is on the phone he can sell, and the history comes down behind
@@ -109,6 +107,63 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     }
   }
 
+  /// The first thing on a phone with no shop: one button, and what it will do.
+  Widget _idle(Palette palette) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Spacer(flex: 2),
+          Center(
+            child: Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: palette.tint,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Icon(Icons.cloud_download_outlined,
+                  size: 32, color: palette.accent),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text('صيدليتك على السيرفر',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: palette.ink)),
+          const SizedBox(height: 8),
+          Text(
+              'اضغط الزرار وهتنزل داتا الصيدلية: الأصناف والفواتير. '
+              'بعد كده أي عملية جديدة تطلع للسيرفر لوحدها.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 13, height: 1.6, color: palette.muted)),
+          const Spacer(flex: 3),
+          SizedBox(
+            height: 54,
+            child: FilledButton(
+              onPressed: _pull,
+              style: FilledButton.styleFrom(
+                backgroundColor: palette.accent,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(Radii.button)),
+              ),
+              child: Text('نزّل داتا الصيدلية',
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: palette.onAccent)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextButton(
+            onPressed: widget.onStartFresh,
+            child: Text('ابدأ فاضي من غير داتا',
+                style: TextStyle(fontSize: 12.5, color: palette.muted)),
+          ),
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -123,6 +178,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(22, 8, 22, 18),
               child: switch (_phase) {
+                _Phase.idle => _idle(palette),
                 _Phase.pulling => _pulling(palette),
                 _Phase.done => _done(palette),
                 _Phase.empty => _empty(palette),

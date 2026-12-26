@@ -94,11 +94,17 @@ Future<bool> open(
     child: RestoreScreen(onDone: () => done = true),
   ));
   await tester.pumpAndSettle();
+  // The download starts when he presses the button, not behind his back.
+  final button = find.text('نزّل داتا الصيدلية');
+  if (button.evaluate().isNotEmpty) {
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
   return done;
 }
 
 void main() {
-  testWidgets('a wiped phone pulls by itself and shows what came back',
+  testWidgets('the button pulls the shop and shows what came back',
       (tester) async {
     final store = await shop();
     await open(tester, store);
@@ -126,6 +132,8 @@ void main() {
       container: container,
       child: RestoreScreen(onDone: () => done = true),
     ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('نزّل داتا الصيدلية'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('ابدأ البيع'));
     await tester.pumpAndSettle();
