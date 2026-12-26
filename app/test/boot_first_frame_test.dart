@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharma_core/pharma_core.dart';
 import 'package:pharmacy_app/boot.dart';
+import 'package:pharmacy_app/features/boot/home_skeleton.dart';
 import 'package:pharmacy_app/data/providers.dart';
 
 /// A store that will not open, the way a damaged file behaves: the first read
@@ -27,8 +28,10 @@ void main() {
 
     // Storage has not answered, and the screen is already there.
     expect(never.isCompleted, isFalse);
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(find.text('بنفتح دفاتر الصيدلية'), findsOneWidget);
+    // His counter, from constants, with the strip along the top: the numbers
+    // are grey bars until they land.
+    expect(find.byType(HomeSkeleton), findsOneWidget);
+    expect(find.text('بنجهّز الأصناف'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
   });
 
@@ -53,9 +56,8 @@ void main() {
     final never = Completer<List<Override>>();
     await tester.pumpWidget(MaterialApp(home: Boot(open: () => never.future)));
     await tester.pump();
-    expect(find.text('بياخد وقت أطول من المعتاد…'), findsNothing);
+    expect(find.text('بياخد وقت أطول من المعتاد'), findsNothing);
     await tester.pump(const Duration(seconds: 11));
-    expect(find.text('بياخد وقت أطول من المعتاد…'), findsOneWidget);
-    expect(find.text('حاول تاني'), findsNothing);
+    expect(find.text('بياخد وقت أطول من المعتاد'), findsOneWidget);
   });
 }

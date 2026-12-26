@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import 'app.dart';
+import 'data/arabic_counts.dart';
 import 'data/backup.dart';
 import 'data/backup_files.dart';
 import 'data/history_import.dart';
@@ -17,8 +18,11 @@ import 'data/sync/sync_engine.dart';
 import 'data/frame_stats.dart';
 import 'data/providers.dart';
 import 'data/store_factory.dart';
+import 'features/boot/home_skeleton.dart';
 import 'features/boot/login_screen.dart';
 import 'features/boot/restore_screen.dart';
+import 'widgets/common.dart';
+import 'theme/theme.dart';
 import 'theme/tokens.dart';
 
 /// The one thing that happens before the counter opens: his old invoices are
@@ -366,20 +370,59 @@ class _BootState extends State<Boot> {
         ),
       );
     }
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(scaffoldBackgroundColor: kPalette.app),
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          body: SafeArea(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: _error == null ? _progress() : _failed(),
+    // Before the books are open: his own counter, drawn from constants, with
+    // grey bars where the numbers will land. It costs one static frame and
+    // nothing else - no database, no decode, no animation beyond the strip.
+    final importing = _tickets > 0 || _purchases > 0 || _vendors > 0;
+    final step = _stepTotal == 0 ? 0 : _stepDone + 1;
+    final percent = _error != null || _stepTotal == 0
+        ? null
+        : (step * 100 / _stepTotal).round();
+    // A damaged file is not a slow launch: that one keeps its own screen,
+    // with the two ways out of it - his own backup, or starting fresh.
+    if (_error != null) {
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(kPalette),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: SafeArea(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: _failed(),
+                ),
               ),
             ),
           ),
+        ),
+      );
+    }
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(kPalette),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: HomeSkeleton(
+          shop: '',
+          date: arabicDate(DateTime.now()),
+          title: _slow
+              ? 'بياخد وقت أطول من المعتاد'
+              : (_stepLabel.isEmpty ? 'بنجهّز الأصناف' : _stepLabel),
+          detail: _slow
+              ? 'بنكمّل على الأصناف — استنى شوية أو جرّب تاني'
+              : importing
+                  ? '${groupDigits(_tickets)} فاتورة · من الفون'
+                  : (_stepTotal == 0 ? 'من الفون' : '$step من $_stepTotal'),
+          percent: percent,
+          slow: _slow,
+          onRetry: _slow
+              ? () {
+                  setState(() => _slow = false);
+                  _open();
+                }
+              : null,
         ),
       ),
     );
