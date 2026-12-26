@@ -7,7 +7,7 @@ import 'package:pharma_core/pharma_core.dart';
 import '../../data/scan_lookup.dart';
 
 import '../../data/invoice_codes.dart';
-import '../../data/item_search.dart' show foldForSearch;
+import '../../data/item_search.dart' show foldForSearch, matchesLoose;
 import '../../data/vendor_order.dart';
 import '../../data/providers.dart';
 import '../../data/arabic_counts.dart';
@@ -113,7 +113,8 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: kPalette.ink)),
-            content: Text('فاتورة تانية من ${already.vendorName} بنفس الرقم. تكمل؟',
+            content: Text(
+                'فاتورة تانية من ${already.vendorName} بنفس الرقم. تكمل؟',
                 style: TextStyle(fontSize: 13, color: kPalette.muted)),
             actions: [
               TextButton(
@@ -184,9 +185,8 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     final shop = (settings['shop_name'] ?? '').trim();
     final invoice = PurchaseInvoice(
       id: 'draft',
-      invoiceCode: state.invoiceCode.trim().isEmpty
-          ? 'جديدة'
-          : state.invoiceCode.trim(),
+      invoiceCode:
+          state.invoiceCode.trim().isEmpty ? 'جديدة' : state.invoiceCode.trim(),
       vendorId: state.vendor?.id ?? 0,
       vendorName: state.vendor?.name ?? 'من غير مورد',
       invoiceDate: '${now.year.toString().padLeft(4, '0')}-'
@@ -738,7 +738,6 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
       ),
     );
   }
-
 }
 
 /// The ⋮ sheet: pick the supplier, type the supplier's invoice number, or
@@ -822,12 +821,13 @@ class _InvoiceOptionsSheetState extends ConsumerState<_InvoiceOptionsSheet> {
                   ? all
                   : [
                       for (final v in all)
-                        if (foldForSearch(v.name).contains(needle) ||
-                            foldForSearch(v.shortname).contains(needle) ||
-                            foldForSearch(v.telephone).contains(needle))
+                        if (matchesLoose(v.name, needle) ||
+                            matchesLoose(v.shortname, needle) ||
+                            matchesLoose(v.telephone, needle))
                           v
                     ];
-              final shown = matching.take(needle.isEmpty ? _shown : 40).toList();
+              final shown =
+                  matching.take(needle.isEmpty ? _shown : 40).toList();
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -872,8 +872,7 @@ class _InvoiceOptionsSheetState extends ConsumerState<_InvoiceOptionsSheet> {
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
                           'و${groupDigits(matching.length - shown.length)} مورد تاني — اكتب للبحث',
-                          style:
-                              TextStyle(fontSize: 11, color: palette.muted)),
+                          style: TextStyle(fontSize: 11, color: palette.muted)),
                     ),
                 ],
               );

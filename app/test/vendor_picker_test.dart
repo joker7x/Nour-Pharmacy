@@ -23,13 +23,19 @@ void main() {
       final needle = foldForSearch(typed);
       final found = [
         for (final v in vendors)
-          if (foldForSearch(v.name).contains(needle) ||
-              foldForSearch(v.shortname).contains(needle) ||
-              foldForSearch(v.telephone).contains(needle))
+          if (matchesLoose(v.name, needle) ||
+              matchesLoose(v.shortname, needle) ||
+              matchesLoose(v.telephone, needle))
             v.name
       ];
       print('TYPED "$typed" -> ${found.length} ${found.take(3).toList()}');
     }
+
+    // The one that matters: the warehouse he names, typed without its space.
+    final tight = foldForSearch('فارماكان');
+    expect(vendors.where((v) => matchesLoose(v.name, tight)).map((v) => v.name),
+        contains('فارما كان'),
+        reason: 'he types fast and will not remember where the space goes');
 
     final now = DateTime.now();
     final totals = await store.vendorTotals(

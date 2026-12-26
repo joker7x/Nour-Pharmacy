@@ -45,3 +45,17 @@ String foldForSearch(String value) => value
     .replaceAll(RegExp('[\u064B-\u0652\u0640]'), '')
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
+
+/// Whether [text] matches what he typed, ignoring where the spaces fall.
+///
+/// He types fast and does not remember where the space goes in a supplier's
+/// name: «فارماكان» has to find «فارما كان». The first pass is the ordinary
+/// folded match; the second takes the spaces out of both sides.
+bool matchesLoose(String text, String needle) {
+  if (needle.isEmpty) return true;
+  final folded = foldForSearch(text);
+  if (folded.contains(needle)) return true;
+  final tight = needle.replaceAll(' ', '');
+  if (tight.isEmpty) return false;
+  return folded.replaceAll(' ', '').contains(tight);
+}

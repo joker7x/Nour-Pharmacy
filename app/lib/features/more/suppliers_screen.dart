@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
-import '../../data/item_search.dart' show foldForSearch;
+import '../../data/item_search.dart' show foldForSearch, matchesLoose;
 import '../../data/providers.dart';
 import '../../data/vendor_order.dart';
 import '../../data/arabic_counts.dart';
@@ -43,7 +43,8 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
     final vendors = await store.vendors();
     final now = DateTime.now();
     final start = DateTime(now.year, now.month);
-    final invoices = await store.purchasesBetween(todayKey(start), todayKey(now));
+    final invoices =
+        await store.purchasesBetween(todayKey(start), todayKey(now));
     return _SupplierData(vendors: vendors, invoices: invoices);
   }
 
@@ -56,8 +57,8 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
         final data = snapshot.data;
         final vendors = data?.vendors ?? const <Vendor>[];
         final invoices = data?.invoices ?? const <PurchaseInvoice>[];
-        final month = invoices.fold(
-            Money.zero, (Money sum, PurchaseInvoice inv) => sum + inv.grandTotal);
+        final month = invoices.fold(Money.zero,
+            (Money sum, PurchaseInvoice inv) => sum + inv.grandTotal);
         final byVendor = <int, List<PurchaseInvoice>>{};
         for (final invoice in invoices) {
           byVendor.putIfAbsent(invoice.vendorId, () => []).add(invoice);
@@ -73,16 +74,17 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
         if (_tab == 1) {
           rows = rows.where((v) => byVendor.containsKey(v.id)).toList();
         } else if (_tab == 2) {
-          rows = [...vendors]..sort((a, b) =>
-              _sum(byVendor[b.id]).piasters.compareTo(_sum(byVendor[a.id]).piasters));
+          rows = [...vendors]..sort((a, b) => _sum(byVendor[b.id])
+              .piasters
+              .compareTo(_sum(byVendor[a.id]).piasters));
         }
         final needle = foldForSearch(_needle);
         if (needle.isNotEmpty) {
           rows = [
             for (final v in rows)
-              if (foldForSearch(v.name).contains(needle) ||
-                  foldForSearch(v.shortname).contains(needle) ||
-                  foldForSearch(v.telephone).contains(needle))
+              if (matchesLoose(v.name, needle) ||
+                  matchesLoose(v.shortname, needle) ||
+                  matchesLoose(v.telephone, needle))
                 v
           ];
         }
@@ -130,47 +132,50 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
               ),
               Expanded(
                 child: rows.isEmpty
-              ? Center(
-                  child: Text('مفيش ${kSuppliers.many} لسه',
-                      style: TextStyle(fontSize: 14, color: palette.muted)))
-              : ListView.builder(
-                  padding: EdgeInsets.zero,
-                  itemCount: rows.length + (firstCold > 0 ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (firstCold > 0) {
-                      if (index == firstCold) {
-                        return Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                          child: Text('باقي الموردين',
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: palette.muted)),
-                        );
-                      }
-                      if (index > firstCold) index -= 1;
-                    }
-                    final vendor = rows[index];
-                    final theirs = byVendor[vendor.id] ?? const <PurchaseInvoice>[];
-                    final last = theirs.isEmpty ? null : theirs.first;
-                    // A supplier with nothing this month is not an error and
-                    // is not a zero: he reads a name and the last time he
-                    // dealt with them. Ten rows of «مفيش فواتير الشهر» and
-                    // 0.00 look like something is broken.
-                    final cold = theirs.isEmpty;
-                    return ListRow(
-                      title: vendor.name,
-                      subtitle: last == null
-                          ? 'لسه مفيش فواتير'
-                          : (cold
-                              ? 'آخر فاتورة ${_short(last.invoiceDate)}'
-                              : 'آخر فاتورة ${_short(last.invoiceDate)} · ${theirs.length} فواتير · كاش'),
-                      value: cold ? '' : _sum(theirs).grouped,
-                      caption: cold ? '' : 'الشهر',
-                      onTap: () => _editVendor(vendor),
-                    );
-                  },
-                ),
+                    ? Center(
+                        child: Text('مفيش ${kSuppliers.many} لسه',
+                            style:
+                                TextStyle(fontSize: 14, color: palette.muted)))
+                    : ListView.builder(
+                        padding: EdgeInsets.zero,
+                        itemCount: rows.length + (firstCold > 0 ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (firstCold > 0) {
+                            if (index == firstCold) {
+                              return Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                                child: Text('باقي الموردين',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: palette.muted)),
+                              );
+                            }
+                            if (index > firstCold) index -= 1;
+                          }
+                          final vendor = rows[index];
+                          final theirs =
+                              byVendor[vendor.id] ?? const <PurchaseInvoice>[];
+                          final last = theirs.isEmpty ? null : theirs.first;
+                          // A supplier with nothing this month is not an error and
+                          // is not a zero: he reads a name and the last time he
+                          // dealt with them. Ten rows of «مفيش فواتير الشهر» and
+                          // 0.00 look like something is broken.
+                          final cold = theirs.isEmpty;
+                          return ListRow(
+                            title: vendor.name,
+                            subtitle: last == null
+                                ? 'لسه مفيش فواتير'
+                                : (cold
+                                    ? 'آخر فاتورة ${_short(last.invoiceDate)}'
+                                    : 'آخر فاتورة ${_short(last.invoiceDate)} · ${theirs.length} فواتير · كاش'),
+                            value: cold ? '' : _sum(theirs).grouped,
+                            caption: cold ? '' : 'الشهر',
+                            onTap: () => _editVendor(vendor),
+                          );
+                        },
+                      ),
               ),
             ],
           ),
@@ -184,8 +189,8 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
     );
   }
 
-  Money _sum(List<PurchaseInvoice>? invoices) => (invoices ?? const [])
-      .fold(Money.zero, (Money sum, PurchaseInvoice inv) => sum + inv.grandTotal);
+  Money _sum(List<PurchaseInvoice>? invoices) => (invoices ?? const []).fold(
+      Money.zero, (Money sum, PurchaseInvoice inv) => sum + inv.grandTotal);
 
   String _short(String iso) {
     final parts = iso.split('-');
@@ -253,9 +258,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                     final all = await store.vendors();
                     nextId = all.isEmpty
                         ? 1
-                        : all
-                                .map((v) => v.id)
-                                .reduce((a, b) => a > b ? a : b) +
+                        : all.map((v) => v.id).reduce((a, b) => a > b ? a : b) +
                             1;
                   }
                   await store.upsertVendor(Vendor(
