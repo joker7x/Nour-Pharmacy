@@ -405,7 +405,9 @@ class SyncEngine {
   /// has, items first, then the history a page at a time. A row this phone
   /// already has is never overwritten by an older one.
   Future<({int items, int tickets, int purchases})> pullHistory({
-    int batch = 500,
+    // Big pages on purpose: the round trip is the expensive part, not the
+    // bytes, and the edge compresses what comes back.
+    int batch = 5000,
     void Function(String what, int done, int total)? onProgress,
   }) async {
     final auth = await token();

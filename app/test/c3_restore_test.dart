@@ -21,8 +21,8 @@ class _FakeClient extends SyncClient {
   Future<({int total, List<Map<String, dynamic>> rows})> history(
     String token,
     String entity, {
-    int offset = 0,
-    int limit = 200,
+    String after = '',
+    int limit = 500,
   }) async {
     if (fail) throw SyncException('مفيش نت', 0);
     return (total: 0, rows: const <Map<String, dynamic>>[]);

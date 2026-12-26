@@ -470,7 +470,7 @@ async function handle(request, env) {
     // walking every row before it, so page 200 costs what page one costs.
     const after = String(url.searchParams.get('after') || '');
     const limit =
-      Math.min(1000, Math.max(1, Number(url.searchParams.get('limit') || 200)));
+      Math.min(5000, Math.max(1, Number(url.searchParams.get('limit') || 200)));
     if (!entity) return json({ ok: false, error: 'entity_required' }, 400);
     const total = (await env.DB.prepare(
       'SELECT COUNT(*) AS n FROM records WHERE shop_id = ? AND entity = ?')
