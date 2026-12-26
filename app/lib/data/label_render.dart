@@ -54,6 +54,10 @@ Future<LabelBitmap> renderLabel(LabelTemplate template, LabelValues values,
   canvas.rotate(turn * math.pi / 180);
   canvas.translate(-dotsWide / 2, -dotsHigh / 2);
 
+  // Where each field landed, so the editor can put a handle on the field he
+  // means. Indexed like template.fields; an empty rect is a field not drawn.
+  final boxes = List<Rect>.filled(template.fields.length, Rect.zero);
+  int indexOf(LabelField field) => template.fields.indexOf(field);
   final margin = LabelTemplate.marginFor(template.widthMm).toDouble();
   var top = margin;
   var bandTop = 0.0;
@@ -76,7 +80,7 @@ Future<LabelBitmap> renderLabel(LabelTemplate template, LabelValues values,
 
   if (template.design == null && template.shortRoll) {
     final band = _drawShortRoll(canvas, template, values, dotsWide, dotsHigh,
-        drawBars: drawBars, margin: margin);
+        drawBars: drawBars, margin: margin, boxes: boxes, indexOf: indexOf);
     bandTop = band.top;
     bandLeft = band.left;
     bandWide = band.width;
@@ -194,6 +198,7 @@ Future<LabelBitmap> renderLabel(LabelTemplate template, LabelValues values,
     barcodeWidth: bandHeight > 0 ? band.$3.round() : 0,
     barcodeHeight: bandHeight > 0 ? band.$4.round() : 0,
     barcodeRotation: bandHeight > 0 ? turn : 0,
+    boxes: boxes,
   );
 }
 
@@ -241,7 +246,10 @@ Future<LabelBitmap> renderPage(
 /// Nothing turned, nothing split, one label on the paper.
 Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
     int dotsWide, int dotsHigh,
-    {required bool drawBars, required double margin}) {
+    {required bool drawBars,
+    required double margin,
+    List<Rect>? boxes,
+    int Function(LabelField field)? indexOf}) {
   final band = template.fields
       .where((f) => f.kind == LabelFieldKind.barcode && f.visible)
       .firstOrNull;
@@ -259,7 +267,8 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
       .where((f) => f.kind == LabelFieldKind.expiry && f.visible)
       .firstOrNull;
 
-  void at(String text, double x, double y, double size, {double? widest}) {
+  void at(String text, double x, double y, double size,
+      {double? widest, LabelField? field}) {
     if (text.isEmpty) return;
     TextPainter make(double fontSize) => TextPainter(
           text: TextSpan(
@@ -311,7 +320,12 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
         ellipsis: '…',
       )..layout(maxWidth: room);
     }
-    painter.paint(canvas, Offset(x, clampY(y)));
+    final dy = clampY(y);
+    painter.paint(canvas, Offset(x, dy));
+    if (field != null && boxes != null && indexOf != null) {
+      boxes[indexOf(field)] =
+          Rect.fromLTWH(x, dy, painter.width, painter.height);
+    }
   }
 
   double textWidth(String text, double size) {
@@ -334,7 +348,8 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
   // Auto-layout, the way his own label software behaves: the bar takes its
   // widest whole-dot width first, and the words take what is left around it.
   /// A line turned a quarter turn, running up the label from [x], [y].
-  void turned(String text, double x, double y, double size) {
+  void turned(String text, double x, double y, double size,
+      {LabelField? field}) {
     if (text.isEmpty) return;
     TextPainter make(double fontSize) => TextPainter(
           text: TextSpan(
@@ -358,6 +373,12 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
     canvas.rotate(-math.pi / 2);
     painter.paint(canvas, Offset(0, -painter.height / 2));
     canvas.restore();
+    if (field != null && boxes != null && indexOf != null) {
+      // A line turned a quarter turn occupies its height across and its width
+      // up the label, running up from the point it was drawn at.
+      boxes[indexOf(field)] = Rect.fromLTWH(x - painter.height,
+          y - painter.width / 2, painter.height, painter.width);
+    }
   }
 
   // His own template's arrangement, which is what his label software prints:
@@ -411,17 +432,19 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
   if (shopField != null) {
     at(values.pharmacy, placedX(shopField, edge),
         placedY(shopField, topY, topSize * 1.2), topSize,
-        widest: dotsWide - edge * 2);
+        widest: dotsWide - edge * 2, field: shopField);
   }
 
   // The price and the expiry, each turned up its own edge.
   if (priceField != null && priceText.isNotEmpty) {
     turned(priceText, placedX(priceField, dotsWide - edge - priceSize * 0.55),
-        placedY(priceField, bottomY - 1, priceSize), priceSize);
+        placedY(priceField, bottomY - 1, priceSize), priceSize,
+        field: priceField);
   }
   if (expiryField != null && expiryText.isNotEmpty) {
     turned(expiryText, placedX(expiryField, edge + expirySize * 0.55),
-        placedY(expiryField, bottomY - 1, expirySize), expirySize);
+        placedY(expiryField, bottomY - 1, expirySize), expirySize,
+        field: expiryField);
   }
 
   // The bar alone in the middle column, centred with its own white either side.
@@ -441,7 +464,7 @@ Rect _drawShortRoll(Canvas canvas, LabelTemplate template, LabelValues values,
   if (nameField != null) {
     at(values.itemName.toUpperCase(), placedX(nameField, barLeft),
         placedY(nameField, bottomY, bottomSize * 1.2), bottomSize,
-        widest: barWide);
+        widest: barWide, field: nameField);
   }
 
   return Rect.fromLTWH(barLeft, barTop, barWide, barHigh);

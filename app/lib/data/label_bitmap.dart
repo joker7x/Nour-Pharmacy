@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 /// One label, drawn at the printer's own resolution: 203 dpi is 8 dots a
 /// millimetre, so a 38 × 25 mm label is 304 × 200 dots.
@@ -21,6 +22,7 @@ class LabelBitmap {
     this.barcodeWidth = 0,
     this.barcodeHeight = 0,
     this.barcodeRotation = 0,
+    this.boxes = const <Rect>[],
   });
 
   final int width;
@@ -41,6 +43,12 @@ class LabelBitmap {
   final int barcodeWidth;
   final int barcodeHeight;
   final int barcodeRotation;
+
+  /// Where each field of the template was drawn, in the label's own dots and
+  /// in the order of `template.fields`, so the editor can put a handle on the
+  /// field he means instead of guessing from the picture. An empty rect means
+  /// that field was not drawn.
+  final List<Rect> boxes;
 
   bool get hasBarcode => barcodeWidth > 0 && barcodeHeight > 0;
 

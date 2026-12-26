@@ -74,6 +74,27 @@ void main() {
     expect(moved.width, untouched.width);
   });
 
+  test('the render says where each field landed', () async {
+    final template = roll();
+    final bitmap = await renderLabel(template, values);
+    expect(bitmap.boxes.length, template.fields.length);
+    final name = template.fields
+        .indexWhere((field) => field.kind == LabelFieldKind.itemName);
+    final box = bitmap.boxes[name];
+    expect(box.isEmpty, isFalse, reason: 'the item name was drawn');
+    expect(box.left, greaterThanOrEqualTo(0));
+    expect(box.top, greaterThanOrEqualTo(0));
+    expect(box.right, lessThanOrEqualTo(bitmap.width));
+    expect(box.bottom, lessThanOrEqualTo(bitmap.height));
+
+    // The same sticker with the name dragged somewhere else reports the box
+    // where he put it, which is what the handle has to sit on.
+    final moved = await renderLabel(roll(nameX: 20, nameY: 66), values);
+    final movedBox = moved.boxes[name];
+    expect(movedBox.left, closeTo(20, 2));
+    expect(movedBox.top, closeTo(66, 2));
+  });
+
   test('a position survives being saved and read back', () {
     final field = const LabelField(kind: LabelFieldKind.itemName, x: 20, y: 66);
     final again = LabelField.fromJson(field.toJson());
