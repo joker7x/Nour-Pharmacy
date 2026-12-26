@@ -22,6 +22,18 @@ Future<void> loadFonts() async {
         Future.value(ByteData.view(File(file).readAsBytesSync().buffer)));
   }
   await arabic.load();
+  // The icon font too, or every icon renders as an empty square and the
+  // screenshot is useless as evidence.
+  final root =
+      Platform.environment['FLUTTER_ROOT'] ?? '/downloads/toolchain/flutter';
+  final icons =
+      File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+  if (icons.existsSync()) {
+    final loader = FontLoader('MaterialIcons');
+    loader.addFont(
+        Future.value(ByteData.view(icons.readAsBytesSync().buffer)));
+    await loader.load();
+  }
 }
 
 Future<void> shot(WidgetTester tester, Widget child, String path) async {
