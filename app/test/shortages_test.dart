@@ -176,8 +176,8 @@ void main() {
 
     // Three short, and the company it is ordered from. The plus inside the
     // sheet is the second one on the screen; the first belongs to the page.
-    await tester.tap(find.byIcon(Icons.add).last);
-    await tester.tap(find.byIcon(Icons.add).last);
+    await tester.tap(find.byIcon(Icons.add_rounded).last);
+    await tester.tap(find.byIcon(Icons.add_rounded).last);
     await tester.enterText(
         find.widgetWithText(TextField, 'ملاحظة (اختياري)'), 'ابن سينا');
     await tester.tap(find.text('حفظ'));

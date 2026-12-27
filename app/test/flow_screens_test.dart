@@ -185,7 +185,7 @@ void main() {
     await tester.tap(find.text('المخزون').last);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(Icons.add_rounded));
     await tester.pumpAndSettle();
 
     expect(find.text('إضافة صنف'), findsOneWidget);
@@ -220,7 +220,7 @@ void saveFlowTests() {
 
     await tester.tap(find.text('المخزون').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(Icons.add_rounded));
     await tester.pumpAndSettle();
 
     Future<void> fill(String row, String value) async {

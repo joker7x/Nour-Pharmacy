@@ -94,11 +94,11 @@ void main() {
     await tester.tap(hit.first);
     await settle(tester);
 
-    final before = find.byIcon(Icons.delete_outline).evaluate().length;
+    final before = find.byIcon(Icons.delete_outline_rounded).evaluate().length;
     print('DELETE bin controls=$before');
     expect(before, greaterThan(0));
 
-    await tester.tap(find.byIcon(Icons.delete_outline).first);
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
     await settle(tester);
 
     final texts = <String>[];
@@ -114,7 +114,7 @@ void main() {
     // And the way back puts the line on the invoice again.
     await tester.tap(find.text('رجّعه'));
     await settle(tester);
-    final back = find.byIcon(Icons.delete_outline).evaluate().length;
+    final back = find.byIcon(Icons.delete_outline_rounded).evaluate().length;
     print('DELETE after undo: bins=$back');
     expect(back, greaterThan(0), reason: 'the line came back');
   }, timeout: const Timeout(Duration(minutes: 2)));

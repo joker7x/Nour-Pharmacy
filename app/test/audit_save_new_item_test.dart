@@ -81,7 +81,7 @@ void main() {
     await settle(tester);
 
     // The + on المخزون, the way he adds an item.
-    await tester.tap(find.byIcon(Icons.add).first);
+    await tester.tap(find.byIcon(Icons.add_rounded).first);
     await settle(tester);
     print('ROUTE after add: ${router.routerDelegate.currentConfiguration.uri}');
 

@@ -129,7 +129,7 @@ void main() {
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('screens/receipt-menu.png'));
 
-    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
     await tester.pumpAndSettle();
 
     await expectLater(find.byType(MaterialApp),

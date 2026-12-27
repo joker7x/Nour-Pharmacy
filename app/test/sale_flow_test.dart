@@ -103,7 +103,7 @@ void main() {
     await open(tester, c);
     expect(find.text('أوجمنتين 1 جم'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.delete_outline).first);
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
     await tester.pumpAndSettle();
     expect(c.read(saleControllerProvider).lines, hasLength(1));
     expect(find.text('رجّعه'), findsOneWidget);

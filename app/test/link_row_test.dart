@@ -99,7 +99,7 @@ void main() {
     // The same first-run screen, with the phone's data promised, not taken.
     expect(find.text('أنشئ صيدليتي بالداتا اللي على الموبايل'), findsOneWidget);
     expect(find.text('ادخل'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.arrow_forward_ios));
+    await tester.tap(find.byIcon(Icons.arrow_forward_ios_rounded));
     await tester.pumpAndSettle();
     expect(await store.syncValue(SyncEngine.tokenKey), isNull);
     expect(await store.syncValue(SyncEngine.fullPushKey), isNull);

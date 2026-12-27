@@ -56,7 +56,7 @@ void main() {
     expect(find.textContaining('فاتورة رقم'), findsOneWidget);
     expect(find.text('87.50'), findsWidgets);
 
-    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded));
     await tester.pumpAndSettle();
     await tester.tap(find.text('احذف'));
     await tester.pumpAndSettle();

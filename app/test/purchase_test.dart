@@ -133,7 +133,7 @@ void main() {
     expect(find.text('علبة'), findsNothing);
     expect(container.read(purchaseControllerProvider).lines.first.packs, 1);
 
-    await tester.tap(find.byIcon(Icons.add).last);
+    await tester.tap(find.byIcon(Icons.add_rounded).last);
     await tester.pumpAndSettle();
     expect(container.read(purchaseControllerProvider).lines.first.packs, 2);
   });
@@ -142,7 +142,7 @@ void main() {
     final container = await open(tester);
     final store = container.read(storeProvider) as MemoryPharmacyStore;
 
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(Icons.more_vert_rounded));
     await tester.pumpAndSettle();
     await tester.tap(find.text('مورد جديد'));
     await tester.pumpAndSettle();
@@ -183,7 +183,7 @@ void main() {
     ));
 
     await open(tester, store: store);
-    await tester.tap(find.byIcon(Icons.history));
+    await tester.tap(find.byIcon(Icons.history_rounded));
     await tester.pumpAndSettle();
 
     expect(find.text('فاتورة رقم P-218'), findsOneWidget);

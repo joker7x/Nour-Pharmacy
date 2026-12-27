@@ -72,7 +72,7 @@ void main() {
     await open(tester);
     await tester.tap(find.text('المخزون').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(Icons.add_rounded));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('سعر الصيدلي'));
@@ -96,7 +96,7 @@ void main() {
     await open(tester, store: store);
     await tester.tap(find.text('المخزون').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(Icons.add_rounded));
     await tester.pumpAndSettle();
 
     Future<void> fill(String row, String value) async {
@@ -137,7 +137,7 @@ void main() {
     await tester.tap(find.text('الفواتير').last);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
     await tester.pumpAndSettle();
     expect(find.text('تعديل الفاتورة'), findsOneWidget);
     expect(find.text('مرتجع'), findsOneWidget);
