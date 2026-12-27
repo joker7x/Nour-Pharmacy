@@ -304,3 +304,52 @@ class FilterLine extends StatelessWidget {
     );
   }
 }
+
+/// A row's state in one shape everywhere: a dot in the tone's colour and the
+/// word he uses for it. The dot carries the meaning at a glance; the word
+/// carries it in full, so a man who cannot tell amber from red still reads it.
+class StateTag extends StatelessWidget {
+  const StateTag({super.key, required this.label, this.tone});
+
+  final String label;
+
+  /// [StatusTone.hot] for a refusal, [StatusTone.warn] for a warning, null for
+  /// a plain note.
+  final StatusTone? tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    final bg = switch (tone) {
+      StatusTone.hot => palette.hot,
+      StatusTone.warn => palette.warm,
+      null => palette.tint,
+    };
+    final fg = switch (tone) {
+      StatusTone.hot => palette.onHot,
+      StatusTone.warn => palette.onWarm,
+      null => palette.muted,
+    };
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 1, 7, 1),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(Radii.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 5,
+            height: 5,
+            decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 4),
+          Text(label,
+              style: TextStyle(
+                  fontSize: 9.5, fontWeight: FontWeight.w700, color: fg)),
+        ],
+      ),
+    );
+  }
+}

@@ -688,15 +688,12 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                                       ? palette.danger
                                                       : palette.ink)),
                                           const SizedBox(height: 1),
-                                          Text(_stateWord(item, moved, now).$1,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: _stateWord(
-                                                          item, moved, now)
-                                                      .$2)),
+                                          StateTag(
+                                            label: _stateWord(item, moved, now)
+                                                .$1,
+                                            tone: _stateWord(item, moved, now)
+                                                .$2,
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -912,21 +909,20 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     return parts.join(' · ');
   }
 
-  /// What the row is, in one word, and the colour it wears.
-  (String, Color) _stateWord(Item item, Set<int> moved, DateTime now) {
-    final palette = kPalette;
-    if (item.stockPacks <= 0) return ('خلص', palette.danger);
+  /// What the row is, in one word, and the tone it wears.
+  (String, StatusTone?) _stateWord(Item item, Set<int> moved, DateTime now) {
+    if (item.stockPacks <= 0) return ('خلص', StatusTone.hot);
     if (isShortage(item, moved)) {
-      return ('قرب يخلص', palette.warn);
+      return ('قرب يخلص', StatusTone.warn);
     }
     final days = daysToExpiry(item.expiryDate, now);
     if (days <= 90) {
       final date = item.expiryDate ?? '';
       final month = date.length >= 7 ? date.substring(5, 7) : '';
       final year = date.length >= 4 ? date.substring(2, 4) : '';
-      return ('ينتهي $month/$year', palette.warn);
+      return ('ينتهي $month/$year', StatusTone.warn);
     }
-    return ('تمام', palette.muted);
+    return ('تمام', null);
   }
 
   /// The order the list works down: what he can still act on first — low and
@@ -1181,27 +1177,14 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// Null when the row knows neither, so nothing empty is printed.
 
   Widget _stateChip(String state) {
-    final palette = kPalette;
     final late = state.startsWith('راجع');
-    final bg = state == 'مش متطابق'
-        ? palette.hot
-        : late
-            ? palette.warm
-            : palette.tint;
-    final fg = state == 'مش متطابق'
-        ? palette.onHot
-        : late
-            ? palette.onWarm
-            : palette.muted;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(Radii.pill),
-      ),
-      child: Text(state,
-          style:
-              TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: fg)),
+    return StateTag(
+      label: state,
+      tone: state == 'مش متطابق'
+          ? StatusTone.hot
+          : late
+              ? StatusTone.warn
+              : null,
     );
   }
 
