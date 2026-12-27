@@ -144,7 +144,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       store: store,
       item: _item,
       copies: copies,
-      pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
+      pharmacy: shop.isEmpty ? 'الصيدلية' : shop,
       allowNoBar: noBar,
     );
     if (!mounted) return;

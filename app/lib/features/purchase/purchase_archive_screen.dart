@@ -526,7 +526,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
     final shop = (settings['shop_name'] ?? '').trim();
     final bytes = await purchasePdf(
       invoice,
-      pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
+      pharmacy: shop.isEmpty ? 'الصيدلية' : shop,
       phone: (settings['phone'] ?? '').trim(),
     );
     if (!mounted) return;

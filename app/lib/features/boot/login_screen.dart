@@ -200,7 +200,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Text('صيدلية النور',
+                  Text('BS Pharmacy',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontSize: 21,

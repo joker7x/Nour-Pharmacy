@@ -12,7 +12,7 @@ import '../../data/doc_barcode.dart';
 /// he prints or sends is what he hands over.
 Future<Uint8List> receiptPdf(
   PosTicket ticket, {
-  String pharmacy = 'صيدلية النور',
+  String pharmacy = 'الصيدلية',
   String phone = '',
   DocBarcode barcode = const DocBarcode(),
   Set<int> oversold = const {},

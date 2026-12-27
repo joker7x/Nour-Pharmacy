@@ -35,7 +35,7 @@ class LabelSetupScreen extends ConsumerStatefulWidget {
 
 class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   LabelTemplate _template = LabelTemplate.shipped;
-  String _shop = 'صيدلية النور';
+  String _shop = 'الصيدلية';
   List<LabelTemplate> _saved = const [];
   Uint8List? _picture;
   int _draws = 0;
@@ -1319,7 +1319,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     final shop = (settings['shop_name'] ?? '').trim();
     final result = await const LabelPrinter().printTestLabel(
       store: ref.read(storeProvider),
-      pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
+      pharmacy: shop.isEmpty ? 'الصيدلية' : shop,
     );
     if (!mounted) return;
     setState(() {

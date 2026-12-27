@@ -14,7 +14,7 @@ import 'package:printing/printing.dart';
 Future<Uint8List> labelPdf({
   required Item item,
   required int copies,
-  String pharmacy = 'صيدلية النور',
+  String pharmacy = 'الصيدلية',
   pw.Font? arabic,
   pw.Font? arabicBold,
 }) async {
@@ -89,7 +89,7 @@ Future<pw.Font> _load(String file) async {
 Future<String?> printLabels({
   required Item item,
   required int copies,
-  String pharmacy = 'صيدلية النور',
+  String pharmacy = 'الصيدلية',
 }) async {
   try {
     final bytes =

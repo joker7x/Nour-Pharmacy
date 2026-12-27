@@ -39,7 +39,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   /// screen and taken with toImage, so the PNG is the same receipt as the
   /// paper, not a screenshot of the app.
   final GlobalKey _sheetKey = GlobalKey();
-  String _shop = 'صيدلية النور';
+  String _shop = 'الصيدلية';
 
   /// The shop's number, empty until he fills it in الإعدادات.
   String _phone = '';
@@ -148,7 +148,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     final values = await ref.read(storeProvider).appSettings();
     if (!mounted) return;
     setState(() {
-      _shop = values['shop_name'] ?? 'صيدلية النور';
+      _shop = values['shop_name'] ?? 'الصيدلية';
       _phone = values['shop_phone'] ?? '';
     });
   }
@@ -157,7 +157,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   Future<Map<String, String>> _shopValues() async {
     final values = await ref.read(storeProvider).appSettings();
     return {
-      'name': values['shop_name'] ?? 'صيدلية النور',
+      'name': values['shop_name'] ?? 'الصيدلية',
       'phone': values['shop_phone'] ?? '',
     };
   }

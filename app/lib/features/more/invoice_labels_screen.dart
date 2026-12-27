@@ -98,7 +98,7 @@ class _InvoiceLabelsScreenState extends ConsumerState<InvoiceLabelsScreen> {
         store: store,
         item: item,
         copies: chosen[i].copies,
-        pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
+        pharmacy: shop.isEmpty ? 'الصيدلية' : shop,
         on: device,
         calibrate: i == 0,
       );

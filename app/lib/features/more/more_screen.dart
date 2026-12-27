@@ -36,7 +36,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
       final labelName = (values['label.pharmacy'] ?? '').trim();
       _shop = shopName.isNotEmpty
           ? shopName
-          : (labelName.isNotEmpty ? labelName : 'صيدلية النور');
+          : (labelName.isNotEmpty ? labelName : 'الصيدلية');
       _shift = shift;
     });
   }
@@ -44,7 +44,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
   late Future<ShopStats> _stats;
 
   /// The shop's own name, the one he typed in الإعدادات.
-  String _shop = 'صيدلية النور';
+  String _shop = 'الصيدلية';
 
   /// The shift the shop is on, shown beside the name.
   int _shift = 1;

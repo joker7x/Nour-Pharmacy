@@ -270,7 +270,7 @@ class PharmacyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'صيدلية النور',
+      title: 'BS Pharmacy',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(kPalette),
       routerConfig: appRouter,

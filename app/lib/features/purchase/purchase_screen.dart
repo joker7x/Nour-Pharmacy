@@ -207,7 +207,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     );
     final bytes = await purchasePdf(
       invoice,
-      pharmacy: shop.isEmpty ? 'صيدلية النور' : shop,
+      pharmacy: shop.isEmpty ? 'الصيدلية' : shop,
       phone: (settings['phone'] ?? '').trim(),
     );
     if (!mounted) return;

@@ -499,7 +499,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
   Future<Map<String, String>> _shopValues() async {
     final values = await ref.read(storeProvider).appSettings();
     return {
-      'name': values['shop_name'] ?? 'صيدلية النور',
+      'name': values['shop_name'] ?? 'الصيدلية',
       'phone': values['shop_phone'] ?? '',
     };
   }

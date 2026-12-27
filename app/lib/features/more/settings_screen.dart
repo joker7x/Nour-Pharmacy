@@ -37,7 +37,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  String _shop = 'صيدلية النور';
+  String _shop = 'الصيدلية';
   String _phone = '';
   String _templates = '';
   String _defaultTemplate = '';
@@ -64,7 +64,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final values = await ref.read(storeProvider).appSettings();
     if (!mounted) return;
     setState(() {
-      _shop = values['shop_name'] ?? 'صيدلية النور';
+      _shop = values['shop_name'] ?? 'الصيدلية';
       _phone = values['shop_phone'] ?? '';
       _templates = values['label.templates'] ?? '';
       _defaultTemplate = values['label.default'] ?? '';

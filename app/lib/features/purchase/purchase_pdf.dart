@@ -13,7 +13,7 @@ import '../../data/arabic_counts.dart';
 /// the same page either way.
 Future<Uint8List> purchasePdf(
   PurchaseInvoice invoice, {
-  String pharmacy = 'صيدلية النور',
+  String pharmacy = 'الصيدلية',
   String phone = '',
 }) async {
   final regular = await _load('IBMPlexSansArabic-Regular.ttf');

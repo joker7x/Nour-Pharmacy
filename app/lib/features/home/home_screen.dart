@@ -45,7 +45,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   late Future<_DaySummary> _summary;
 
   /// The shop's own name, the one he typed in الإعدادات.
-  String _shop = 'صيدلية النور';
+  String _shop = 'الصيدلية';
 
   /// The shift the shop is on. Home used to print a hard-coded 1 while
   /// الورديات said 13, and a drawer reconciled against the wrong shift number
@@ -96,7 +96,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final shopName = (values['shop_name'] ?? '').trim();
       final labelName = (values['label.pharmacy'] ?? '').trim();
       final chosen = shopName.isNotEmpty ? shopName : labelName;
-      _shop = chosen.isEmpty ? 'صيدلية النور' : chosen;
+      _shop = chosen.isEmpty ? 'الصيدلية' : chosen;
       _shift = shift;
     });
   }
