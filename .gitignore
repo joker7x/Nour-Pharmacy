@@ -3,3 +3,6 @@ build/
 .flutter-plugins
 .pub-cache/
 *.iml
+
+# Golden failure artefacts: written by the test runner, never a source file.
+app/test/failures/
