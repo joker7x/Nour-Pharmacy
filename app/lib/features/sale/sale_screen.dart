@@ -13,6 +13,7 @@ import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
+import '../../widgets/states.dart';
 import 'free_discount_sheet.dart';
 import 'paid_dialog.dart';
 import 'sale_controller.dart';
@@ -507,9 +508,21 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     ),
                     if (state.error != null) ...[
                       const SizedBox(height: 8),
-                      Text(state.error!,
-                          style:
-                              TextStyle(fontSize: 13, color: palette.danger)),
+                      // The failure stays on the screen with its own words,
+                      // not a four-second bar he can miss while a customer is
+                      // waiting.
+                      ErrorCard(
+                        message: state.error!,
+                        onRetry: state.saving
+                            ? null
+                            : () => ref
+                                .read(saleControllerProvider.notifier)
+                                .save(
+                                  shiftId: ref.read(shiftIdProvider),
+                                  cashier: 'محمد',
+                                  paid: _paid ?? state.grandTotal,
+                                ),
+                      ),
                     ],
                     const SizedBox(height: 10),
                     // One small button, and the phone's own keyboard behind

@@ -17,6 +17,7 @@ import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav.dart';
+import '../../widgets/states.dart';
 
 /// الفواتير — every ticket that was saved, newest first. Cash only: the only
 /// payment label in the app is كاش, so the row never asks which method.
@@ -169,6 +170,34 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
   /// The card of the page he is on, so صورة sends this ticket and not another.
   final GlobalKey _cardKey = GlobalKey();
 
+  /// The filter that emptied the screen, in his words. Empty when nothing is
+  /// filtering and the books are simply empty.
+  String get _filterWords {
+    final bits = <String>[];
+    switch (_filter.period) {
+      case InvoicePeriod.all:
+        break;
+      case InvoicePeriod.today:
+        bits.add('النهاردة');
+      case InvoicePeriod.week:
+        bits.add('آخر أسبوع');
+      case InvoicePeriod.month:
+        bits.add('آخر شهر');
+      case InvoicePeriod.thisMonth:
+        bits.add('الشهر ده');
+      case InvoicePeriod.custom:
+        bits.add('فترة محددة');
+    }
+    final q = _filter.query.trim();
+    if (q.isNotEmpty) bits.add('بحث «$q»');
+    if (_filter.status != null) {
+      bits.add(_filter.status == 'returned' ? 'المرتجعة' : 'المكتملة');
+    }
+    final vendor = (_filter.vendorName ?? '').trim();
+    if (vendor.isNotEmpty) bits.add('المورد $vendor');
+    return bits.join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -189,10 +218,54 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                 ),
               )
             : tickets.isEmpty
-                ? Center(
-                    child: Text('مفيش فواتير في الفترة دي',
-                        style:
-                            TextStyle(fontSize: 13, color: palette.muted)),
+                ? Column(
+                    children: [
+                      // The filter that emptied the screen stays on it, so the
+                      // reason is visible and can be undone without hunting
+                      // for the sheet that set it.
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: Row(
+                          children: [
+                            Text('الفواتير',
+                                style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.ink,
+                                    letterSpacing: -0.5)),
+                            const Spacer(),
+                            OutlinedButton.icon(
+                              onPressed: _openFilter,
+                              icon: const Icon(Icons.tune, size: 16),
+                              label: Text(
+                                  _filterWords.isEmpty ? 'فلتر' : 'مفلتر',
+                                  style: const TextStyle(fontSize: 12.5)),
+                              style: OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                side: BorderSide(color: palette.line),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: EmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'مفيش فواتير هنا',
+                    reason: _filterWords,
+                    actionLabel: _filterWords.isEmpty ? 'بيع جديد' : 'امسح الفلتر',
+                    onAction: _filterWords.isEmpty
+                        ? () async {
+                            await context.push('/sale');
+                            _reload();
+                          }
+                        : () {
+                            setState(() => _filter = const InvoiceFilter());
+                            _reload();
+                          },
+                        ),
+                      ),
+                    ],
                   )
                 : Stack(
                     children: [
