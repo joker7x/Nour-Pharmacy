@@ -13,6 +13,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/demo_strip.dart';
 import '../../widgets/nav.dart';
+import '../../widgets/states.dart';
 
 class _DaySummary {
   const _DaySummary({
@@ -46,6 +47,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// The shop's own name, the one he typed in الإعدادات.
   String _shop = 'الصيدلية';
+
+  /// Why the last sync did not land, in the app's own words. Null when the
+  /// last one went through.
+  String? _syncIssue;
 
   /// The shift the shop is on. Home used to print a hard-coded 1 while
   /// الورديات said 13, and a drawer reconciled against the wrong shift number
@@ -98,6 +103,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final chosen = shopName.isNotEmpty ? shopName : labelName;
       _shop = chosen.isEmpty ? 'الصيدلية' : chosen;
       _shift = shift;
+      // The last sync that did not land, if it did not. It stays on the
+      // screen as a strip until a sync succeeds, instead of a bar at the
+      // bottom that is gone before he looks.
+      final failure = (values['sync.push.error'] ?? '').trim();
+      _syncIssue = failure.isEmpty ? null : failure;
     });
   }
 
@@ -141,6 +151,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             final s = snapshot.data;
             return Column(
               children: [
+                if (_syncIssue != null)
+                  StatusStrip(
+                    message: 'آخر مزامنة مشيتش — البيع شغال عادي، واللي بتبيعه محفوظ على الموبايل',
+                    actionLabel: 'شوف المزامنة',
+                    onAction: () => context.push('/sync'),
+                  ),
                 if (kIsWeb) const DemoStrip(),
                 // The mark, not his shop's name: the name under it is still
                 // whatever he typed in الإعدادات.

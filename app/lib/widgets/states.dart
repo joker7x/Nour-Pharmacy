@@ -117,3 +117,62 @@ class ErrorCard extends StatelessWidget {
     );
   }
 }
+
+/// The one strip that says the app is working without a network, or that the
+/// last sync did not land. It sits at the top of the screen and stays until the
+/// state changes - not a four-second bar at the bottom that is gone before he
+/// reads it, and never under the navigation bar where he cannot see it.
+class StatusStrip extends StatelessWidget {
+  const StatusStrip({
+    super.key,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+    this.tone = StatusTone.warn,
+  });
+
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final StatusTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    final bg = tone == StatusTone.hot ? palette.hot : palette.warm;
+    final fg = tone == StatusTone.hot ? palette.onHot : palette.onWarm;
+    return Material(
+      color: bg,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+          child: Row(
+            children: [
+              Icon(
+                  tone == StatusTone.hot
+                      ? Icons.error_outline
+                      : Icons.cloud_off_outlined,
+                  size: 16,
+                  color: fg),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(message,
+                    style: TextStyle(fontSize: 12, color: fg, height: 1.3)),
+              ),
+              if (actionLabel != null && onAction != null)
+                TextButton(
+                  onPressed: onAction,
+                  child: Text(actionLabel!,
+                      style: TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w700, color: fg)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum StatusTone { warn, hot }
