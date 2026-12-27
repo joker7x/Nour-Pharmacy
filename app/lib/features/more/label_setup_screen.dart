@@ -796,7 +796,9 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                   : null),
           SizedBox(
             width: 62,
-            child: Text('${element.sizePt.toStringAsFixed(1)} pt',
+            // «نقطة» not «pt»: the rest of the screen is Arabic, and a Latin
+            // abbreviation in the middle of it reads as a leftover.
+            child: Text('${element.sizePt.toStringAsFixed(1)} نقطة',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: 13,
