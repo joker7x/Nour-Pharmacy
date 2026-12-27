@@ -57,6 +57,9 @@ class _ShiftData {
 }
 
 class _ShiftScreenState extends ConsumerState<ShiftScreen> {
+  /// A refusal that stays under the header.
+  String? _notice;
+
   late Future<_ShiftData> _totals;
   final TextEditingController _counted = TextEditingController();
 
@@ -320,13 +323,15 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
       counted: counted,
     ));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(closed
-            ? 'تم تقفيل الوردية رقم $number'
-            : 'الوردية دي متقفلة قبل كده'),
-      ),
-    );
+    if (!closed) {
+      // A refusal stays on the screen: nothing was closed, and he needs to
+      // know that after the sheet has gone.
+      setState(() => _notice = 'الوردية دي متقفلة قبل كده — مفيش حاجة اتغيرت');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم تقفيل الوردية رقم $number')),
+      );
+    }
     // Closing a shift moves the number on home and المزيد, and changes what
     // the drawer's numbers are, so both counters move.
     if (closed) {
@@ -462,6 +467,11 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             children: [
+              if (_notice != null)
+                ErrorCard(
+                  message: _notice!,
+                  onRetry: () => setState(() => _notice = null),
+                ),
               Container(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
                 decoration: BoxDecoration(
