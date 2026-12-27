@@ -126,7 +126,7 @@ void main() {
         Offset(box.left + box.width * 0.88, box.top + box.height * 0.5));
     await settle(tester);
     expect(find.text('السعر'), findsOneWidget);
-    expect(find.text('10.0 pt'), findsOneWidget);
+    expect(find.text('10.0 نقطة'), findsOneWidget);
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('screens/label_setup.png'));
 
