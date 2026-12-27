@@ -352,17 +352,9 @@ class _Money extends StatelessWidget {
                 color: palette.ink,
                 letterSpacing: -1.4),
           ),
-          const SizedBox(height: 8),
-          // One line, not a bar of invented categories: every sale this till
-          // takes is cash, and the count is what tells him how the day went.
-          Container(
-            height: 4,
-            decoration: BoxDecoration(
-              color: count > 0 ? palette.accent : palette.line,
-              borderRadius: BorderRadius.circular(Radii.pill),
-            ),
-          ),
           const SizedBox(height: 6),
+          // No bar under the figure: a bar that is always full, or always
+          // empty, says nothing and reads as something still loading.
           Row(
             children: [
               Text('كل البيع كاش',
