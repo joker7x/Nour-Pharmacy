@@ -241,7 +241,10 @@ void saveFlowTests() {
     await tester.tap(find.text('حفظ الصنف'));
     await tester.pumpAndSettle();
 
-    final saved = await store.itemByCode('100004');
+    // The code is the app's to choose, not the test's: it is read back from
+    // the shelf by the name that was typed.
+    final all = await store.allItems();
+    final saved = all.where((i) => i.name == 'زوركال 10 مجم').firstOrNull;
     expect(saved, isNotNull);
     expect(saved!.name, 'زوركال 10 مجم');
     expect(saved.salesPrice, Money.parse('95.50'));
