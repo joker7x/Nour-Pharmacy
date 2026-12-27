@@ -5,7 +5,6 @@ import 'package:pharma_core/pharma_core.dart';
 import '../../data/providers.dart';
 import '../../data/shop_stats.dart';
 import '../../data/arabic_counts.dart';
-import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
 import '../../widgets/states.dart';
 import 'discount_sheet.dart';
