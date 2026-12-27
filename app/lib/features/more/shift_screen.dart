@@ -10,6 +10,7 @@ import '../../data/shift_number.dart';
 import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show arabicDate, todayKey;
+import '../../widgets/notice.dart';
 import '../../widgets/sub_page.dart';
 import '../../widgets/states.dart';
 
@@ -236,10 +237,15 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     name.dispose();
   }
 
+  /// The result of closing a shift, said in the page. A red card would be
+  /// wrong here: the shift closed fine.
+  final NoticeController _line = NoticeController();
+
   @override
   void dispose() {
     _cashier.dispose();
     _counted.dispose();
+    _line.dispose();
     super.dispose();
   }
 
@@ -328,9 +334,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
       // know that after the sheet has gone.
       setState(() => _notice = 'الوردية دي متقفلة قبل كده — مفيش حاجة اتغيرت');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تم تقفيل الوردية رقم $number')),
-      );
+      _line.say('تم تقفيل الوردية رقم $number');
     }
     // Closing a shift moves the number on home and المزيد, and changes what
     // the drawer's numbers are, so both counters move.
@@ -461,6 +465,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
 
         return SubPage(
           title: 'كشف الخزنة',
+          notice: NoticeLine(controller: _line),
           subtitle:
               '${arabicDate(DateTime.now()).split(' ').skip(1).join(' ')} · وردية $shift',
           actionIcon: Icons.payments_rounded,
