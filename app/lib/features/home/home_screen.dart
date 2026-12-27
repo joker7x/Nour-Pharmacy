@@ -142,8 +142,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             return Column(
               children: [
                 if (kIsWeb) const DemoStrip(),
+                // The mark, not his shop's name: the name under it is still
+                // whatever he typed in الإعدادات.
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Image.asset(
+                      'assets/branding/wordmark.png',
+                      height: 22,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
                   child: Row(
                     children: [
                       // نواقص الأدوية is the page he opens most, so it is one
