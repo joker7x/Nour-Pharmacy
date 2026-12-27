@@ -480,7 +480,21 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     Panel(
                       child: Column(
                         children: [
-                          _TotalRow(label: 'الإجمالي', money: quote.subtotal),
+                          // One quiet line for the working: what the cart
+                          // came to, and what came off it. The figure that
+                          // matters sits alone under it.
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              quote.discount.isZero
+                                  ? 'الإجمالي ${quote.subtotal.grouped}'
+                                  : 'الإجمالي ${quote.subtotal.grouped} · '
+                                      'خصم ${quote.discount.grouped}',
+                              textDirection: TextDirection.rtl,
+                              style: TextStyle(
+                                  fontSize: 12.5, color: palette.muted),
+                            ),
+                          ),
                           if (kFreeDiscount) ...[
                             const SizedBox(height: 6),
                             InkWell(
@@ -495,18 +509,6 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                                 color: palette.danger,
                                 negative: !state.invoiceDiscount.isZero,
                               ),
-                            ),
-                          ],
-                          // Only the line discounts get a second row. The
-                          // invoice discount is already the row above; showing
-                          // the same pounds twice reads as twice the discount.
-                          if (!quote.discount.isZero) ...[
-                            const SizedBox(height: 6),
-                            _TotalRow(
-                              label: 'الخصم',
-                              money: quote.discount,
-                              color: palette.danger,
-                              negative: true,
                             ),
                           ],
                           const Divider(height: 18),
@@ -614,21 +616,10 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                           // cart can carry a big number, and the button is
                           // the one thing on this screen that must never be
                           // cut.
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Flexible(
-                                  child: Text('حفظ الفاتورة · ',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis),
-                                ),
-                                Flexible(
-                                  child: Text(state.grandTotal.grouped,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis),
-                                ),
-                              ],
-                            ),
+                          // The amount is on the bar above, once. Saying it
+                          // twice on one screen makes him check which is
+                          // which while a customer waits.
+                          : const Text('حفظ الفاتورة'),
                     ),
                   ],
                 ),
