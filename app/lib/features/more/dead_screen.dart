@@ -31,7 +31,6 @@ class _DeadScreenState extends ConsumerState<DeadScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = kPalette;
     final now = DateTime.now();
     return FutureBuilder<ShopStats>(
       future: _stats,
