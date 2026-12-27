@@ -7,6 +7,7 @@ import '../../data/shop_stats.dart';
 import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
+import '../../widgets/states.dart';
 import 'discount_sheet.dart';
 
 /// أصناف واقفة — page 13. Stock that has not moved in three months, with the
@@ -59,9 +60,13 @@ class _DeadScreenState extends ConsumerState<DeadScreen> {
           tab: _tab,
           onTab: (value) => setState(() => _tab = value),
           body: rows.isEmpty
-              ? Center(
-                  child: Text('مفيش أصناف واقفة',
-                      style: TextStyle(fontSize: 14, color: palette.muted)))
+              ? EmptyState(
+                  icon: Icons.inventory_2_outlined,
+                  title: 'مفيش أصناف واقفة',
+                  reason: const ['الكل', 'فوق 90 يوم', 'أعلى قيمة'][_tab],
+                  actionLabel: _tab == 0 ? null : 'الكل',
+                  onAction: _tab == 0 ? null : () => setState(() => _tab = 0),
+                )
               : ListView.builder(
                   padding: EdgeInsets.zero,
                   itemCount: rows.length,

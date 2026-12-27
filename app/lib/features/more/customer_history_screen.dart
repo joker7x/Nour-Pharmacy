@@ -8,6 +8,7 @@ import '../../data/providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show MoneyText;
 import '../../widgets/sub_page.dart';
+import '../../widgets/states.dart';
 
 /// عميل واحد — what he bought, when, and for how much. A record, not an
 /// account: every ticket here was paid in cash, so nothing is owed.
@@ -123,11 +124,13 @@ class _CustomerHistoryScreenState extends ConsumerState<CustomerHistoryScreen> {
               ),
               const SizedBox(height: 10),
               if (rows.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 30),
-                  child: Text('مفيش فواتير باسمه لسه',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: palette.muted)),
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: EmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'مفيش فواتير باسمه لسه',
+                    reason: 'أول ما يشتري منك، فواتيره هتظهر هنا',
+                  ),
                 ),
               for (final ticket in rows)
                 Padding(
