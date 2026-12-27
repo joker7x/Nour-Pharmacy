@@ -288,30 +288,37 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       title: _item.name,
       subtitle: _itemHeadline(_item),
       back: '/inventory',
-      actionIcon: Icons.edit_outlined,
-      onAction: _edit,
+      // Three controls, not five: print (the thing he does from here all day)
+      // and one menu for everything else.
+      actionIcon: Icons.print_outlined,
+      onAction: _printLabel,
       extraActions: [
-        IconButton(
-          tooltip: 'حركة الصنف',
-          icon: Icon(Icons.history, size: 20, color: palette.ink),
-          onPressed: () => context.push('/item-history', extra: _item),
-        ),
-        IconButton(
-          tooltip: 'اطبع ليبل — اضغط مطوّل وتختار عدد النسخ',
-          icon: Icon(Icons.print_outlined, size: 20, color: palette.ink),
-          onPressed: () => _printLabel(),
-          onLongPress: _askCopies,
-        ),
         PopupMenuButton<int>(
           icon: Icon(Icons.more_vert, size: 20, color: palette.ink),
-          onSelected: (choice) => choice == 1 ? _makeCode() : _toggleHidden(),
+          onSelected: (choice) {
+            switch (choice) {
+              case 0:
+                context.push<void>('/item-history', extra: _item);
+              case 1:
+                _edit();
+              case 2:
+                _askCopies();
+              case 3:
+                _makeCode();
+              case 4:
+                _toggleHidden();
+            }
+          },
           itemBuilder: (_) => [
+            const PopupMenuItem(value: 0, child: Text('حركة الصنف')),
+            const PopupMenuItem(value: 1, child: Text('عدّل الصنف')),
+            const PopupMenuItem(value: 2, child: Text('اطبع ليبل — عدد النسخ')),
             // Only when the item has no code: one tap, one field, checked
             // against the whole catalogue before it is written.
             if (_item.itemCode.trim().isEmpty && !_item.hidden)
-              const PopupMenuItem(value: 1, child: Text('اعمل كود')),
+              const PopupMenuItem(value: 3, child: Text('اعمل كود')),
             PopupMenuItem(
-              value: 0,
+              value: 4,
               child: Text(_item.hidden ? 'إرجاع الصنف' : 'حذف الصنف'),
             ),
           ],
