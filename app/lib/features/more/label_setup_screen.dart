@@ -20,6 +20,7 @@ import '../../data/printer_usb.dart';
 import '../../data/providers.dart';
 import '../../data/revision.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/states.dart';
 import '../../widgets/swipe_back.dart';
 import 'add_field_sheet.dart';
 import 'sticker_drag_layer.dart';
@@ -34,6 +35,10 @@ class LabelSetupScreen extends ConsumerStatefulWidget {
 }
 
 class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
+  /// The last thing this screen could not do with a file or a code. It stays
+  /// under the header until he dismisses it.
+  String? _notice;
+
   LabelTemplate _template = LabelTemplate.shipped;
   String _shop = 'الصيدلية';
   List<LabelTemplate> _saved = const [];
@@ -313,8 +318,8 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     final design = LabelDesign.fromBytes(bytes, fileName: file.name);
     if (!mounted) return;
     if (design == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('الملف «${file.name}» مش قالب ليبل من فارما فلاي')));
+      setState(() =>
+          _notice = 'الملف «${file.name}» مش قالب ليبل من فارما فلاي');
       return;
     }
     final template = LabelTemplate(
@@ -348,9 +353,8 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   Future<void> _exportDesign() async {
     final design = _template.design;
     if (design == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content:
-              Text('مفيش قالب مستورد تصدّره — استورد ملف فارما فلاي الأول')));
+      setState(() => _notice =
+          'مفيش قالب مستورد تصدّره — استورد ملف فارما فلاي الأول');
       return;
     }
     final name = '${design.name.isEmpty ? 'label' : design.name}.fld';
@@ -365,8 +369,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
           SnackBar(content: Text('اتصدّر: ${where.path.split('/').last}')));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('مقدرتش أصدّر — ${plainError(error)}')));
+      setState(() => _notice = 'مقدرتش أصدّر — ${plainError(error)}');
     }
   }
 
@@ -438,8 +441,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     }
     if (free == null) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('مقدرتش ألاقي كود فاضي للصنف ده — جرّب تاني')));
+      setState(() => _notice = 'مقدرتش ألاقي كود فاضي للصنف ده — جرّب تاني');
       return;
     }
     // Only the code changes; every other field of the item is carried over
@@ -494,6 +496,11 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
           child: Column(
             children: [
               _top(palette),
+              if (_notice != null)
+                ErrorCard(
+                  message: _notice!,
+                  onRetry: () => setState(() => _notice = null),
+                ),
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
