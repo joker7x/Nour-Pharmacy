@@ -262,14 +262,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
           Container(height: 1, color: palette.line),
           Expanded(
             child: _loading
-                ? Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: palette.accent),
-                    ),
-                  )
+                ? const ListSkeleton(rows: 7, height: 66)
                 : _rows.isEmpty
                     ? EmptyState(
                         icon: Icons.receipt_long_outlined,

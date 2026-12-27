@@ -176,3 +176,58 @@ class StatusStrip extends StatelessWidget {
 }
 
 enum StatusTone { warn, hot }
+
+/// Six grey rows at the height the real rows will be, so a list opens on its
+/// own shape instead of a spinner in the middle of a white page and then a jump
+/// when the rows land.
+class ListSkeleton extends StatelessWidget {
+  const ListSkeleton({super.key, this.rows = 6, this.height = 62});
+
+  final int rows;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: rows,
+      separatorBuilder: (_, __) => Divider(height: 1, color: palette.line),
+      itemBuilder: (_, __) => SizedBox(
+        height: height,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 5,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _bar(palette, width: 150, height: 11),
+                    const SizedBox(height: 7),
+                    _bar(palette, width: 90, height: 9),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              _bar(palette, width: 46, height: 11),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bar(Palette palette, {required double width, required double height}) =>
+      Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: palette.line,
+          borderRadius: BorderRadius.circular(4),
+        ),
+      );
+}

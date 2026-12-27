@@ -209,14 +209,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       bottomNavigationBar: const AppNavBar(active: 1),
       body: SafeArea(
         child: _loading
-            ? Center(
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: palette.accent),
-                ),
-              )
+            ? const ListSkeleton(rows: 6, height: 84)
             : tickets.isEmpty
                 ? Column(
                     children: [
