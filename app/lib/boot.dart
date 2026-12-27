@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
@@ -131,17 +132,49 @@ class _BootState extends State<Boot> {
   Future<void> _import(List<Override> overrides) async {
     final store = ProviderContainer(overrides: overrides).read(storeProvider);
     _watchdog?.cancel();
-    // A shop that exists on the server and nothing on this phone is a phone
-    // that was wiped: it goes straight to the download, and the counter opens
-    // when the data is back. A shop that was never enrolled has nothing to
-    // pull, so it opens on its own empty counter and records from now on.
-    var restore = false;
-    var login = false;
+    // The counter is his, and it comes first. Nothing reads his shelf, his
+    // history or the sync state between the file opening and his own screen:
+    // the two questions that could put a different screen in front of him - a
+    // wiped phone that should download, a new phone that should sign in - are
+    // asked after the counter is on the glass, and they replace it only when
+    // the answer is yes. That is the whole of the freeze he reported: the
+    // shelf used to be loaded in full, to its last row, before he saw a thing.
+    if (!mounted) return;
+    setState(() {
+      _ready = true;
+      _opened = _clock.elapsedMilliseconds;
+    });
+    await SchedulerBinding.instance.endOfFrame;
+    if (!mounted) return;
+    // The launch says how it went the moment the counter is up, not when the
+    // work behind it finishes. A launch he closes after two seconds still
+    // reports itself, and the step timings of the launch before ride along
+    // with it, so a phone that is always shut early still tells us where the
+    // time went.
+    unawaited(_reportLaunch(store));
+    unawaited(_maintain(store));
+    final answer = await _whoIsThis(store);
+    if (!mounted) return;
+    if (answer.restore || answer.login) {
+      setState(() {
+        _showRestore = answer.restore;
+        _showLogin = answer.login;
+      });
+    }
+  }
+
+  /// Whether this phone is a shop on the server with nothing on it, or a phone
+  /// that has never been set up. Both answers are counts, never the shelf
+  /// itself: a shop with fifty thousand rows answers in the time a shop with
+  /// none does.
+  Future<({bool restore, bool login})> _whoIsThis(PharmacyStore store) async {
     try {
       final token = await store.syncValue(SyncEngine.tokenKey);
-      final shelf = (await store.allItems()).length;
+      final shelf = await store.itemsPageCount();
       final tickets = await store.ticketCount();
-      login = (token == null || token.isEmpty) && shelf == 0 && tickets == 0;
+      final login =
+          (token == null || token.isEmpty) && shelf == 0 && tickets == 0;
+      var restore = false;
       if (token != null && token.isNotEmpty) {
         // A phone that has pulled before remembers the catalogue version it
         // holds, so a shop whose shelf happens to be empty is not mistaken for
@@ -153,23 +186,10 @@ class _BootState extends State<Boot> {
             await store.itemsInStockCount() == 0 &&
             await store.ticketCount() == 0;
       }
+      return (restore: restore, login: login);
     } catch (_) {
-      restore = false;
+      return (restore: false, login: false);
     }
-    if (!mounted) return;
-    setState(() {
-      _ready = true;
-      _showRestore = restore;
-      _showLogin = login;
-      _opened = _clock.elapsedMilliseconds;
-    });
-    // The launch says how it went the moment the counter is up, not when the
-    // work behind it finishes. A launch he closes after two seconds still
-    // reports itself, and the step timings of the launch before ride along
-    // with it, so a phone that is always shut early still tells us where the
-    // time went.
-    unawaited(_reportLaunch(store));
-    unawaited(_maintain(store));
   }
 
   /// One launch's numbers, sent as soon as there is a counter to stand behind.
@@ -223,6 +243,10 @@ class _BootState extends State<Boot> {
           _stepTotal = total;
         });
       }
+      // A breath between steps: the line that says which step this is gets a
+      // frame of its own before the next one takes the thread, so the counter
+      // stays his while the work happens behind it.
+      await Future<void>.delayed(Duration.zero);
       try {
         await work();
       } finally {

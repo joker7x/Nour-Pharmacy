@@ -77,8 +77,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _loadShopName() async {
-    final values = await ref.read(storeProvider).appSettings();
-    final shift = await shiftNumberFor(ref.read(storeProvider));
+    // A file that will not open is the boot screen's story to tell, not the
+    // header's: it throws there and gets a screen with a way out. Here the
+    // name simply stays as it was instead of taking the counter down with it.
+    Map<String, String> values;
+    int shift;
+    try {
+      values = await ref.read(storeProvider).appSettings();
+      shift = await shiftNumberFor(ref.read(storeProvider));
+    } catch (_) {
+      return;
+    }
     if (!mounted) return;
     setState(() {
       // The name he saved, wherever he saved it: the shop's own name, and when
