@@ -53,9 +53,12 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('صافي مبيعات اليوم'), findsOneWidget);
+    // The unit is written once, on this label, and the figure under it is bare.
+    expect(find.text('صافي مبيعات اليوم · ج.م'), findsOneWidget);
     expect(find.text('بيع جديد'), findsOneWidget);
-    expect(find.text('النهاردة'), findsOneWidget);
+    // A fresh shop has no tickets, and the today block says so in its own
+    // words rather than printing an empty heading.
+    expect(find.text('مفيش فواتير النهاردة'), findsOneWidget);
     expect(find.text('نقطة البيع'), findsOneWidget);
   });
 
