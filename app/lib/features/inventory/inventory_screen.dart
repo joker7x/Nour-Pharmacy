@@ -17,6 +17,7 @@ import '../../data/stock_value.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav.dart';
+import '../../widgets/states.dart';
 
 /// المخازن — the stock as it is saved: every item with its balance, its limit
 /// and its price. The three sub-tabs are the same list filtered, so the counts
@@ -72,6 +73,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// Which of the three state cards is narrowing the shelf, if any.
   int? _card;
   String _query = '';
+
+  /// The search box's own text, so the empty state's button can actually empty
+  /// it instead of leaving the words that found nothing on the screen.
+  final TextEditingController _searchCtl = TextEditingController();
   Timer? _typing;
   String? _section;
   String? _state;
@@ -121,6 +126,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   @override
   void dispose() {
+    _searchCtl.dispose();
     _typing?.cancel();
     super.dispose();
   }
@@ -165,6 +171,23 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     final moved = await store.movedItemIds();
     if (!mounted || ticket != _loadTicket) return;
     setState(() => _moved = moved);
+  }
+
+  /// The filters that emptied the list, in his words. Empty when nothing is
+  /// filtering and the shelf itself is empty.
+  String get _filterWords {
+    final bits = <String>[];
+    if (_query.trim().isNotEmpty) bits.add('بحث «${_query.trim()}»');
+    if (_card == 0) bits.add('خلص');
+    if (_card == 1) bits.add('قرب يخلص');
+    if (_card == 2) bits.add('قرب ينتهي');
+    if (_state != null) bits.add('$_state');
+    if (_section != null) bits.add('$_section');
+    if (_inStock) bits.add('اللي عندي');
+    if (_all) bits.add('الكل');
+    if (_tab == 1) bits.add('نواقص');
+    if (_tab == 2) bits.add('قرب ينتهي');
+    return bits.join(' · ');
   }
 
   List<Item> _view(List<Item> all, Set<int> moved) {
@@ -377,6 +400,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                   child: TextField(
+                    controller: _searchCtl,
                     // Typing must not cost the frame: the shelf is 14,000
                     // items, and filtering it on every keystroke is what
                     // makes the box feel stuck. The text shows at once; the
@@ -519,21 +543,28 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 ),
                 Expanded(
                   child: rows.isEmpty && !_loading
-                      ? Center(
-                          // A search that found nothing says so, and says what
-                          // it looked for. «مفيش أصناف هنا» under a typed name
-                          // reads as if the shelf were empty.
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            child: Text(
-                              _query.trim().isEmpty
-                                  ? 'مفيش أصناف هنا'
-                                  : 'مفيش نتايج عن «${_query.trim()}»',
-                              textAlign: TextAlign.center,
-                              style:
-                                  TextStyle(fontSize: 13, color: palette.muted),
-                            ),
-                          ),
+                      ? EmptyState(
+                          icon: Icons.inventory_2_outlined,
+                          title: _query.trim().isEmpty
+                              ? 'مفيش أصناف هنا'
+                              : 'مفيش نتايج عن «${_query.trim()}»',
+                          // The filter that emptied the list, in his words,
+                          // and one button that puts it back.
+                          reason: _filterWords,
+                          actionLabel:
+                              _filterWords.isEmpty ? 'امسح البحث' : 'امسح الفلتر',
+                          onAction: () {
+                            setState(() {
+                              _query = '';
+                              _searchCtl.clear();
+                              _card = null;
+                              _state = null;
+                              _section = null;
+                              _inStock = false;
+                              _all = false;
+                            });
+                            _loadProgressive();
+                          },
                         )
                       : ListView.separated(
                           // The last item has to be able to scroll clear of
