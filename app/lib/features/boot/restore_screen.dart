@@ -91,7 +91,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         _items = items;
         _step = pulled == 0
             ? 'مفيش أصناف جديدة'
-            : 'نزل ${groupDigits(pulled)} صنف';
+            : 'نزل ${kItems.of(pulled)}';
         _phase = items == 0 ? _Phase.pulling : _Phase.done;
       });
       final counts = await store.importTotals();

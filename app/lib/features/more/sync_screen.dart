@@ -184,13 +184,13 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
       final why = _pushError?.trim() ?? '';
       if (why.isNotEmpty) {
         return (
-          'الرفع وقف — $why · فاضل ${groupDigits(left)} فاتورة.',
+          'الرفع وقف — $why · فاضل ${kInvoices.of(left)}.',
           palette.hot,
           palette.onHot
         );
       }
       return (
-        'فاضل ${groupDigits(left)} فاتورة تطلع للسيرفر.',
+        'فاضل ${kInvoices.of(left)} تطلع للسيرفر.',
         palette.warm,
         palette.onWarm
       );

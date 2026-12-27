@@ -880,7 +880,7 @@ class _InvoiceOptionsSheetState extends ConsumerState<_InvoiceOptionsSheet> {
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
-                          'و${groupDigits(matching.length - shown.length)} مورد تاني — اكتب للبحث',
+                          'و${kSuppliers.of(matching.length - shown.length)} تاني — اكتب للبحث',
                           style: TextStyle(fontSize: 11, color: palette.muted)),
                     ),
                 ],

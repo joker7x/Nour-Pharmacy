@@ -727,8 +727,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     children: [
                       Text(
                           rows.length == all.length
-                              ? '${groupDigits(_total)} صنف'
-                              : '${groupDigits(rows.length)} صنف في الفلتر',
+                              ? kItems.of(_total)
+                              : '${kItems.of(rows.length)} في الفلتر',
                           style:
                               TextStyle(fontSize: 11.5, color: palette.muted)),
                       const Spacer(),
