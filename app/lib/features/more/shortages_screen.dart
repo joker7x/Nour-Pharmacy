@@ -222,15 +222,10 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
         Container(height: 1, color: palette.line),
         Expanded(
           child: notes.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Text(
-                      'الصفحة فاضية · اكتب الصنف اللي خلص تحت',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: palette.muted),
-                    ),
-                  ),
+              ? EmptyState(
+                  icon: Icons.edit_note,
+                  title: 'مفيش ملاحظات على اليوم ده',
+                  reason: 'اكتب الصنف اللي خلص تحت، وهو بيتسجل على اليوم',
                 )
               : ListView.separated(
                   padding: EdgeInsets.zero,

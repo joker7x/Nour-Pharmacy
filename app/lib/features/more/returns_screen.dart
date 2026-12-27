@@ -8,6 +8,7 @@ import '../../data/providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show MoneyText;
 import '../../widgets/sub_page.dart';
+import '../../widgets/states.dart';
 
 /// المرتجعات — every ticket a customer brought back, newest first, with what
 /// came out of the drawer. The same rows the archive shows marked مرتجع,
@@ -49,27 +50,12 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
           }
           final rows = snapshot.data ?? const <PosTicket>[];
           if (rows.isEmpty) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
-              child: Column(
-                children: [
-                  Icon(Icons.undo, size: 34, color: palette.line),
-                  const SizedBox(height: 10),
-                  Text('مفيش مرتجعات لسه',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: palette.ink)),
-                  const SizedBox(height: 4),
-                  Text(
-                    'لما ترجّع فاتورة من الأرشيف، هتلاقيها هنا باللي خرج من الدرج.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: 12, color: palette.muted, height: 1.5),
-                  ),
-                ],
-              ),
+            return EmptyState(
+              icon: Icons.undo,
+              title: 'مفيش مرتجعات لسه',
+              reason: 'لما ترجّع فاتورة من الأرشيف، هتلاقيها هنا باللي خرج من الدرج',
+              actionLabel: 'افتح الأرشيف',
+              onAction: () => context.go('/invoices'),
             );
           }
           final total = rows.fold(
