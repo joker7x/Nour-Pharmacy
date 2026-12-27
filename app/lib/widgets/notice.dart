@@ -14,23 +14,45 @@ import '../theme/tokens.dart';
 class NoticeController extends ChangeNotifier {
   String? _text;
   Timer? _timer;
+  String? _actionLabel;
+  VoidCallback? _onAction;
 
   String? get text => _text;
 
-  void say(String message, {Duration hold = const Duration(seconds: 5)}) {
+  /// The way back, when the message is about something he just did: «رجّعه».
+  String? get actionLabel => _actionLabel;
+
+  void say(
+    String message, {
+    Duration hold = const Duration(seconds: 5),
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
     _timer?.cancel();
     _text = message;
+    _actionLabel = actionLabel;
+    _onAction = onAction;
     notifyListeners();
     _timer = Timer(hold, () {
       _text = null;
+      _actionLabel = null;
+      _onAction = null;
       notifyListeners();
     });
+  }
+
+  void runAction() {
+    final action = _onAction;
+    clear();
+    action?.call();
   }
 
   void clear() {
     _timer?.cancel();
     if (_text == null) return;
     _text = null;
+    _actionLabel = null;
+    _onAction = null;
     notifyListeners();
   }
 
@@ -86,6 +108,20 @@ class NoticeLine extends StatelessWidget {
                               : kPalette.muted,
                         ),
                         const SizedBox(width: 8),
+                        if (controller.actionLabel != null)
+                          TextButton(
+                            onPressed: controller.runAction,
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 6),
+                            ),
+                            child: Text(controller.actionLabel!,
+                                style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: kPalette.accent)),
+                          ),
                         Expanded(
                           child: Text(
                             message,

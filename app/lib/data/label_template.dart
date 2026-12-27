@@ -27,6 +27,103 @@ enum BarcodeEncode { itemBarcode, itemCode, composite, price, name, custom }
 /// what his own label software prints and what his scanner is tuned to.
 enum BarcodeSymbology { itf, code128, ean13, code39 }
 
+
+/// The names a saved template is written with. They are spelled out here on
+/// purpose: a template outlives a build, and a build that renames its own
+/// identifiers (an obfuscated release, or a plain rename in the source) must
+/// still read the sticker he set up. Reading accepts both these names and the
+/// old identifier spelling, so nothing saved before this existed is lost.
+const Map<String, LabelFieldKind> _kindsByWire = {
+  'pharmacy': LabelFieldKind.pharmacy,
+  'itemName': LabelFieldKind.itemName,
+  'price': LabelFieldKind.price,
+  'barcode': LabelFieldKind.barcode,
+  'expiry': LabelFieldKind.expiry,
+  'batch': LabelFieldKind.batch,
+  'code': LabelFieldKind.code,
+  'freeText': LabelFieldKind.freeText,
+};
+
+const Map<String, LabelAlign> _alignsByWire = {
+  'start': LabelAlign.start,
+  'center': LabelAlign.center,
+  'end': LabelAlign.end,
+};
+
+const Map<String, BarcodeEncode> _encodesByWire = {
+  'itemBarcode': BarcodeEncode.itemBarcode,
+  'itemCode': BarcodeEncode.itemCode,
+  'composite': BarcodeEncode.composite,
+  'price': BarcodeEncode.price,
+  'name': BarcodeEncode.name,
+  'custom': BarcodeEncode.custom,
+};
+
+const Map<String, BarcodeSymbology> _symbologiesByWire = {
+  'itf': BarcodeSymbology.itf,
+  'code128': BarcodeSymbology.code128,
+  'ean13': BarcodeSymbology.ean13,
+  'code39': BarcodeSymbology.code39,
+};
+
+/// The old spelling of a value that has been renamed since, so a template
+/// saved by an older build still lands on the same setting.
+const Map<String, String> _kindAliases = {};
+const Map<String, String> _encodeAliases = {};
+
+const Map<LabelFieldKind, String> _kindWireOut = {
+  LabelFieldKind.pharmacy: 'pharmacy',
+  LabelFieldKind.itemName: 'itemName',
+  LabelFieldKind.price: 'price',
+  LabelFieldKind.barcode: 'barcode',
+  LabelFieldKind.expiry: 'expiry',
+  LabelFieldKind.batch: 'batch',
+  LabelFieldKind.code: 'code',
+  LabelFieldKind.freeText: 'freeText',
+};
+
+const Map<LabelAlign, String> _alignWireOut = {
+  LabelAlign.start: 'start',
+  LabelAlign.center: 'center',
+  LabelAlign.end: 'end',
+};
+
+const Map<BarcodeEncode, String> _encodeWireOut = {
+  BarcodeEncode.itemBarcode: 'itemBarcode',
+  BarcodeEncode.itemCode: 'itemCode',
+  BarcodeEncode.composite: 'composite',
+  BarcodeEncode.price: 'price',
+  BarcodeEncode.name: 'name',
+  BarcodeEncode.custom: 'custom',
+};
+
+const Map<BarcodeSymbology, String> _symbologyWireOut = {
+  BarcodeSymbology.itf: 'itf',
+  BarcodeSymbology.code128: 'code128',
+  BarcodeSymbology.ean13: 'ean13',
+  BarcodeSymbology.code39: 'code39',
+};
+
+T _readWire<T>(
+  Object? raw,
+  Map<String, T> byWire,
+  Map<String, String> aliases,
+  T fallback,
+) {
+  final text = raw is String ? raw.trim() : '';
+  if (text.isEmpty) return fallback;
+  final direct = byWire[text];
+  if (direct != null) return direct;
+  final alias = aliases[text];
+  if (alias != null) return byWire[alias] ?? fallback;
+  // The identifier spelling: same names today, but this keeps an older file
+  // readable if the enum is ever renamed.
+  for (final entry in byWire.entries) {
+    if (entry.key.toLowerCase() == text.toLowerCase()) return entry.value;
+  }
+  return fallback;
+}
+
 class LabelField {
   const LabelField({
     required this.kind,
@@ -107,6 +204,13 @@ class LabelField {
         'height': height,
         'encode': encode.name,
         'symbology': symbology.name,
+        // Written twice on purpose. The plain keys above are what the older
+        // files carry; these are literal strings that do not move when the
+        // identifiers are renamed or the build is obfuscated.
+        'kindWire': _kindWireOut[kind],
+        'alignWire': _alignWireOut[align],
+        'encodeWire': _encodeWireOut[encode],
+        'symbologyWire': _symbologyWireOut[symbology],
         'quietZone': quietZone,
         'showText': showText,
         if (x != null) 'x': x,
@@ -114,19 +218,18 @@ class LabelField {
       };
 
   static LabelField fromJson(Map<String, dynamic> json) => LabelField(
-        kind: LabelFieldKind.values.firstWhere((k) => k.name == json['kind'],
-            orElse: () => LabelFieldKind.itemName),
+        kind: _readWire(json['kindWire'] ?? json['kind'], _kindsByWire,
+            _kindAliases, LabelFieldKind.itemName),
         visible: json['visible'] != false,
         fontSize: (json['fontSize'] as num?)?.toDouble() ?? 17,
-        align: LabelAlign.values.firstWhere((a) => a.name == json['align'],
-            orElse: () => LabelAlign.center),
+        align: _readWire(json['alignWire'] ?? json['align'], _alignsByWire,
+            const {}, LabelAlign.center),
         text: (json['text'] as String?) ?? '',
         height: (json['height'] as num?)?.toInt() ?? 46,
-        encode: BarcodeEncode.values.firstWhere((e) => e.name == json['encode'],
-            orElse: () => BarcodeEncode.itemBarcode),
-        symbology: BarcodeSymbology.values.firstWhere(
-            (e) => e.name == json['symbology'],
-            orElse: () => BarcodeSymbology.code128),
+        encode: _readWire(json['encodeWire'] ?? json['encode'],
+            _encodesByWire, _encodeAliases, BarcodeEncode.itemBarcode),
+        symbology: _readWire(json['symbologyWire'] ?? json['symbology'],
+            _symbologiesByWire, const {}, BarcodeSymbology.code128),
         quietZone: (json['quietZone'] as num?)?.toInt() ?? 10,
         x: (json['x'] as num?)?.toInt(),
         y: (json['y'] as num?)?.toInt(),

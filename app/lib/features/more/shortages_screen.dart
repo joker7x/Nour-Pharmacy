@@ -9,6 +9,7 @@ import '../../data/shortages.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
 import '../../widgets/states.dart';
+import '../../widgets/notice.dart';
 import '../../widgets/sub_page.dart';
 
 /// نواقص الأدوية — his paper notebook, on the phone. Every day is its own
@@ -49,8 +50,12 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
     });
   }
 
+  /// The line the page says when something it did can be undone.
+  final NoticeController _line = NoticeController();
+
   @override
   void dispose() {
+    _line.dispose();
     _name.dispose();
     _editName.dispose();
     _editNote.dispose();
@@ -159,6 +164,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
                 .toList()
               ..sort((a, b) => _deficit(a).compareTo(_deficit(b)));
             return SubPage(
+              notice: NoticeLine(controller: _line),
               title: _tab == 0
                   ? '${kItems.of(notes.length)} في صفحة $_dayLabel'
                   : '${kItems.of(short.length)} تحت حد الطلب',
@@ -280,25 +286,19 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
     setState(() => _gone.add(note.id));
     await ref.read(storeProvider).deleteShortageNote(note.id);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(
-        content: Text('اتشال «${note.name}»',
-            textDirection: TextDirection.rtl,
-            style: const TextStyle(fontSize: 13)),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: kPalette.ink,
-        duration: const Duration(seconds: 6),
-        action: SnackBarAction(
-          label: 'رجّعه',
-          textColor: kPalette.tint,
-          onPressed: () async {
-            await ref.read(storeProvider).insertShortageNoteIfAbsent(note);
-            if (!mounted) return;
-            setState(() => _gone.remove(note.id));
-          },
-        ),
-      ));
+    // The way back sits in the page with the message, for as long as the
+    // message is there: the notebook is written in a hurry, and a wrong swipe
+    // must not cost him a name.
+    _line.say(
+      'اتشال «${note.name}»',
+      hold: const Duration(seconds: 6),
+      actionLabel: 'رجّعه',
+      onAction: () async {
+        await ref.read(storeProvider).insertShortageNoteIfAbsent(note);
+        if (!mounted) return;
+        setState(() => _gone.remove(note.id));
+      },
+    );
   }
 
   /// The line itself: the name, how many he is short of, and a note beside it.
