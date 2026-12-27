@@ -522,6 +522,19 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     ],
                   ),
                 ),
+                // The shelf is showing part of itself: say which part, and
+                // put the whole shelf one tap away.
+                if (!_loading && rows.isNotEmpty && _filterWords.isNotEmpty)
+                  FilterLine(
+                    label: _filterWords,
+                    count: kItems.of(rows.length),
+                    onClear: () {
+                      _searchCtl.clear();
+                      setState(() {
+                        _query = '';
+                      });
+                    },
+                  ),
                 Container(
                   margin: const EdgeInsets.symmetric(horizontal: 16),
                   padding:

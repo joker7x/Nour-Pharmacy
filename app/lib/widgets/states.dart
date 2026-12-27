@@ -231,3 +231,76 @@ class ListSkeleton extends StatelessWidget {
         ),
       );
 }
+
+/// The filter that is narrowing a list, named above it with one tap to put it
+/// back. A list that is shorter than he remembers must say why, or he will
+/// think the shop lost a customer.
+class FilterLine extends StatelessWidget {
+  const FilterLine({
+    super.key,
+    required this.label,
+    required this.onClear,
+    this.count,
+  });
+
+  /// What is narrowing the list, in his words: «بحث «أحمد»».
+  final String label;
+
+  /// How many rows are behind it, when the screen knows.
+  final String? count;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
+              decoration: BoxDecoration(
+                color: palette.tint,
+                borderRadius: BorderRadius.circular(Radii.pill),
+                border: Border.all(color: palette.accent.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.filter_alt_rounded, size: 14, color: palette.accent),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: palette.ink),
+                    ),
+                  ),
+                  if (count != null) ...[
+                    const SizedBox(width: 6),
+                    Text(count!,
+                        style: TextStyle(fontSize: 11, color: palette.muted)),
+                  ],
+                  InkWell(
+                    onTap: onClear,
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: Icon(Icons.close_rounded,
+                          size: 14, color: palette.muted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

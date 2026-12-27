@@ -131,6 +131,15 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                   ),
                 ),
               ),
+              if (needle.trim().isNotEmpty)
+                FilterLine(
+                  label: 'بحث «${needle.trim()}»',
+                  count: kSuppliers.of(rows.length),
+                  onClear: () {
+                    _find.clear();
+                    setState(() => _needle = '');
+                  },
+                ),
               Expanded(
                 child: rows.isEmpty
                     ? EmptyState(
