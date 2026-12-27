@@ -315,7 +315,7 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
             ),
           PageAction(
             label: 'حفظ الصنف',
-            icon: Icons.check,
+            icon: Icons.check_rounded,
             busy: _saving,
             onPressed: _saving ? null : _save,
           ),
@@ -363,7 +363,7 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     child: Column(
                       children: [
-                        Icon(Icons.qr_code_scanner,
+                        Icon(Icons.qr_code_scanner_rounded,
                             size: 20, color: palette.accent),
                         const SizedBox(height: 2),
                         Text('امسح',
@@ -430,7 +430,7 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
             ),
           ),
           const SizedBox(width: 4),
-          Icon(Icons.chevron_left, size: 16, color: palette.muted),
+          Icon(Icons.chevron_left_rounded, size: 16, color: palette.muted),
         ],
       ),
     );

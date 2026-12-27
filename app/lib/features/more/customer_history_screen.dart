@@ -89,7 +89,7 @@ class _CustomerHistoryScreenState extends ConsumerState<CustomerHistoryScreen> {
       extraActions: [
         IconButton(
           tooltip: 'حذف العميل',
-          icon: Icon(Icons.delete_outline, size: 20, color: palette.danger),
+          icon: Icon(Icons.delete_rounded, size: 20, color: palette.danger),
           onPressed: _delete,
         ),
       ],
@@ -127,7 +127,7 @@ class _CustomerHistoryScreenState extends ConsumerState<CustomerHistoryScreen> {
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: EmptyState(
-                    icon: Icons.receipt_long_outlined,
+                    icon: Icons.receipt_long_rounded,
                     title: 'مفيش فواتير باسمه لسه',
                     reason: 'أول ما يشتري منك، فواتيره هتظهر هنا',
                   ),

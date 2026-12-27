@@ -344,7 +344,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         borderRadius: BorderRadius.circular(22),
                         child: Padding(
                           padding: const EdgeInsets.all(6),
-                          child: Icon(Icons.arrow_back_ios_new,
+                          child: Icon(Icons.arrow_back_ios_new_rounded,
                               size: 16, color: palette.ink),
                         ),
                       ),
@@ -372,7 +372,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         borderRadius: BorderRadius.circular(20),
                         child: Padding(
                           padding: const EdgeInsets.all(6),
-                          child: Icon(Icons.qr_code_scanner,
+                          child: Icon(Icons.qr_code_scanner_rounded,
                               size: 20, color: palette.accent),
                         ),
                       ),
@@ -382,7 +382,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         child: Padding(
                           padding: const EdgeInsets.all(6),
                           child:
-                              Icon(Icons.add, size: 22, color: palette.accent),
+                              Icon(Icons.add_rounded, size: 22, color: palette.accent),
                         ),
                       ),
                       InkWell(
@@ -390,7 +390,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         borderRadius: BorderRadius.circular(20),
                         child: Padding(
                           padding: const EdgeInsets.all(6),
-                          child: Icon(Icons.more_vert,
+                          child: Icon(Icons.more_vert_rounded,
                               size: 18, color: palette.muted),
                         ),
                       ),
@@ -418,10 +418,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       hintText: 'ابحث بالاسم أو الباركود أو الكود',
                       hintStyle: TextStyle(fontSize: 13, color: palette.muted),
                       prefixIcon:
-                          Icon(Icons.search, size: 18, color: palette.muted),
+                          Icon(Icons.search_rounded, size: 18, color: palette.muted),
                       suffixIcon: IconButton(
                         onPressed: _openStateFilter,
-                        icon: Icon(Icons.filter_list,
+                        icon: Icon(Icons.filter_list_rounded,
                             size: 18, color: palette.accent),
                         tooltip: 'فلتر',
                       ),
@@ -544,7 +544,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 Expanded(
                   child: rows.isEmpty && !_loading
                       ? EmptyState(
-                          icon: Icons.inventory_2_outlined,
+                          icon: Icons.inventory_2_rounded,
                           title: _query.trim().isEmpty
                               ? 'مفيش أصناف هنا'
                               : 'مفيش نتايج عن «${_query.trim()}»',
@@ -704,7 +704,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                     // One chevron, pointing into the page:
                                     // the row opens the item. The three
                                     // actions are on a long press.
-                                    Icon(Icons.chevron_left,
+                                    Icon(Icons.chevron_left_rounded,
                                         size: 18, color: palette.muted),
                                   ],
                                 ),
@@ -848,17 +848,17 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(Icons.open_in_new, size: 20, color: palette.ink),
+              leading: Icon(Icons.open_in_new_rounded, size: 20, color: palette.ink),
               title: const Text('افتح الصنف'),
               onTap: () => Navigator.of(sheet).pop('open'),
             ),
             ListTile(
-              leading: Icon(Icons.edit_outlined, size: 20, color: palette.ink),
+              leading: Icon(Icons.edit_rounded, size: 20, color: palette.ink),
               title: const Text('عدّل الصنف'),
               onTap: () => Navigator.of(sheet).pop('edit'),
             ),
             ListTile(
-              leading: Icon(Icons.history, size: 20, color: palette.ink),
+              leading: Icon(Icons.history_rounded, size: 20, color: palette.ink),
               title: const Text('حركة الصنف'),
               onTap: () => Navigator.of(sheet).pop('history'),
             ),
@@ -1035,7 +1035,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 color: palette.tint,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.add, size: 18, color: palette.accent),
+              child: Icon(Icons.add_rounded, size: 18, color: palette.accent),
             ),
           ),
           const SizedBox(width: 12),
@@ -1292,7 +1292,7 @@ class _StateSheet extends StatelessWidget {
                     fontWeight: on ? FontWeight.w700 : FontWeight.w500,
                     color: palette.ink)),
             const SizedBox(width: 10),
-            Icon(on ? Icons.check_circle : Icons.circle_outlined,
+            Icon(on ? Icons.check_circle_rounded : Icons.circle_rounded,
                 size: 16, color: on ? palette.accent : palette.line),
           ],
         ),

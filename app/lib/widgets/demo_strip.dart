@@ -20,7 +20,7 @@ class DemoStrip extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.info_outline, size: 14, color: palette.muted),
+          Icon(Icons.info_rounded, size: 14, color: palette.muted),
           const SizedBox(width: 6),
           Text(
             'بيانات تجريبية · أسماء وأسعار مخترعة',

@@ -268,11 +268,11 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                 children: [
                   IconButton(
                     onPressed: () => context.go('/home'),
-                    icon: const Icon(Icons.arrow_forward_ios, size: 18),
+                    icon: const Icon(Icons.arrow_forward_ios_rounded, size: 18),
                     color: palette.ink,
                   ),
                   PopupMenuButton<int>(
-                    icon: Icon(Icons.more_vert, size: 20, color: palette.ink),
+                    icon: Icon(Icons.more_vert_rounded, size: 20, color: palette.ink),
                     onSelected: (_) => _clearAll(controller),
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 0, child: Text('مسح الكل')),
@@ -320,11 +320,11 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                 // that only needs one.
                 decoration: InputDecoration(
                   hintText: 'ابحث بالاسم أو الباركود',
-                  prefixIcon: const Icon(Icons.search, size: 20),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
                   suffixIcon: IconButton(
                     tooltip: 'سكان الباركود',
                     onPressed: _addByBarcode,
-                    icon: const Icon(Icons.qr_code_scanner, size: 22),
+                    icon: const Icon(Icons.qr_code_scanner_rounded, size: 22),
                   ),
                 ),
               ),
@@ -355,7 +355,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.person_outline,
+                          Icon(Icons.person_rounded,
                               size: 14,
                               color: state.customerName == null
                                   ? palette.muted
@@ -408,7 +408,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                                   TextStyle(fontSize: 12, color: palette.muted),
                             ),
                             trailing:
-                                Icon(Icons.add_circle, color: palette.accent),
+                                Icon(Icons.add_circle_rounded, color: palette.accent),
                             onTap: () {
                               HapticFeedback.selectionClick();
                               controller.scan(item);
@@ -758,7 +758,7 @@ class _CartLineState extends ConsumerState<_CartLine> {
                   borderRadius: BorderRadius.circular(20),
                   child: Padding(
                     padding: const EdgeInsets.all(6),
-                    child: Icon(Icons.delete_outline,
+                    child: Icon(Icons.delete_rounded,
                         size: 20, color: palette.muted),
                   ),
                 ),
@@ -816,7 +816,7 @@ class _CartLineState extends ConsumerState<_CartLine> {
                   ),
                 const Spacer(),
                 _StepButton(
-                  icon: Icons.remove,
+                  icon: Icons.remove_rounded,
                   onTap: () => controller.bump(widget.index, -1),
                 ),
                 InkWell(
@@ -837,7 +837,7 @@ class _CartLineState extends ConsumerState<_CartLine> {
                   ),
                 ),
                 _StepButton(
-                  icon: Icons.add,
+                  icon: Icons.add_rounded,
                   onTap: () => controller.bump(widget.index, 1),
                 ),
                 const SizedBox(width: 6),

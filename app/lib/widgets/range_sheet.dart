@@ -173,7 +173,7 @@ class _RangeSheetState extends State<_RangeSheet> {
         ),
         child: Row(
           children: [
-            Icon(Icons.event, size: 16, color: palette.muted),
+            Icon(Icons.event_rounded, size: 16, color: palette.muted),
             const SizedBox(width: 6),
             Text(value,
                 textDirection: TextDirection.ltr,

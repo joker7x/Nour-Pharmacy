@@ -525,7 +525,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                               alignment: Alignment.centerRight,
                               child: TextButton.icon(
                                 onPressed: _addField,
-                                icon: Icon(Icons.add,
+                                icon: Icon(Icons.add_rounded,
                                     size: 18, color: palette.accent),
                                 label: Text('أضف حقل',
                                     style: TextStyle(
@@ -576,17 +576,17 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
           children: [
             IconButton(
               onPressed: () => context.pop(),
-              icon: Icon(Icons.arrow_forward, color: palette.ink),
+              icon: Icon(Icons.arrow_forward_rounded, color: palette.ink),
             ),
             IconButton(
               onPressed: _importDesign,
               tooltip: 'استيراد قالب فارما فلاي',
-              icon: Icon(Icons.upload_file, color: palette.accent),
+              icon: Icon(Icons.upload_file_rounded, color: palette.accent),
             ),
             IconButton(
               onPressed: _exportDesign,
               tooltip: 'تصدير القالب كملف فارما فلاي',
-              icon: Icon(Icons.download_outlined, color: palette.accent),
+              icon: Icon(Icons.download_rounded, color: palette.accent),
             ),
             const Spacer(),
             Column(
@@ -797,7 +797,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
         children: [
           _round(
               palette,
-              Icons.remove,
+              Icons.remove_rounded,
               element.sizePt > 3
                   ? () => _editElement(_picked, sizePt: element.sizePt - 0.5)
                   : null),
@@ -814,7 +814,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
           ),
           _round(
               palette,
-              Icons.add,
+              Icons.add_rounded,
               element.sizePt < 40
                   ? () => _editElement(_picked, sizePt: element.sizePt + 0.5)
                   : null),
@@ -1158,7 +1158,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.print_outlined, size: 20, color: palette.muted),
+              Icon(Icons.print_rounded, size: 20, color: palette.muted),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1404,7 +1404,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            _round(palette, Icons.remove, onMinus),
+            _round(palette, Icons.remove_rounded, onMinus),
             SizedBox(
               width: 84,
               child: InkWell(
@@ -1417,7 +1417,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                         color: palette.ink)),
               ),
             ),
-            _round(palette, Icons.add, onPlus),
+            _round(palette, Icons.add_rounded, onPlus),
             const SizedBox(width: 10),
             Expanded(
               child: Text(title,
@@ -1460,7 +1460,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
             ),
             child: Row(
               children: [
-                Icon(Icons.search, size: 20, color: palette.muted),
+                Icon(Icons.search_rounded, size: 20, color: palette.muted),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -1486,7 +1486,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                           alignment: AlignmentDirectional.centerEnd,
                           child: TextButton.icon(
                             onPressed: _makeCode,
-                            icon: Icon(Icons.qr_code_2,
+                            icon: Icon(Icons.qr_code_2_rounded,
                                 size: 17, color: palette.accent),
                             label: Text('الصنف ده مفيهوش باركود — اعمله كود',
                                 style: TextStyle(
@@ -1580,7 +1580,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _round(palette, Icons.remove,
+                    _round(palette, Icons.remove_rounded,
                         _copies > 1 ? () => setState(() => _copies--) : null),
                     SizedBox(
                       width: 34,
@@ -1591,7 +1591,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                               fontWeight: FontWeight.w700,
                               color: palette.ink)),
                     ),
-                    _round(palette, Icons.add,
+                    _round(palette, Icons.add_rounded,
                         _copies < 50 ? () => setState(() => _copies++) : null),
                   ],
                 ),
@@ -1656,7 +1656,7 @@ class _ItemPickerState extends ConsumerState<_ItemPicker> {
               decoration: InputDecoration(
                 hintText: 'دوّر على صنف بالاسم أو الكود',
                 hintStyle: TextStyle(fontSize: 13.5, color: palette.muted),
-                prefixIcon: Icon(Icons.search, color: palette.muted),
+                prefixIcon: Icon(Icons.search_rounded, color: palette.muted),
                 filled: true,
                 fillColor: palette.surface,
                 border: OutlineInputBorder(

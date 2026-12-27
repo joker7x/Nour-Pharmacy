@@ -164,7 +164,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                                 style: TextStyle(
                                     fontSize: 13.5, color: palette.ink)),
                             const Spacer(),
-                            Icon(Icons.expand_more,
+                            Icon(Icons.expand_more_rounded,
                                 size: 18, color: palette.muted),
                           ],
                         ),
@@ -292,7 +292,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                     border: Border.all(color: kPalette.line),
                     borderRadius: BorderRadius.circular(Radii.field),
                   ),
-                  child: Icon(Icons.calendar_month_outlined,
+                  child: Icon(Icons.calendar_month_rounded,
                       size: 18, color: kPalette.muted),
                 ),
               ),

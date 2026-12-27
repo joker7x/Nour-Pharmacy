@@ -50,7 +50,7 @@ class PlaceholderScreen extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.construction_outlined,
+                        Icon(Icons.construction_rounded,
                             size: 26, color: palette.muted),
                         const SizedBox(height: 8),
                         Text(

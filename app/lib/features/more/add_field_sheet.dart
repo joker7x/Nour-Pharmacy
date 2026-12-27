@@ -23,34 +23,34 @@ class AddFieldSheet extends StatelessWidget {
     final rows = <(AddFieldChoice, IconData, String, String)>[
       (
         AddFieldChoice.date,
-        Icons.event_outlined,
+        Icons.event_rounded,
         'تاريخ',
         itemExpiry.isEmpty
             ? 'تكتبه بنفسك'
             : 'من الصنف ($itemExpiry) أو تكتبه بنفسك',
       ),
-      (AddFieldChoice.price, Icons.sell_outlined, 'السعر', 'سعر الصنف'),
+      (AddFieldChoice.price, Icons.sell_rounded, 'السعر', 'سعر الصنف'),
       (
         AddFieldChoice.itemName,
-        Icons.inventory_2_outlined,
+        Icons.inventory_2_rounded,
         'اسم الصنف',
         'نسخة تانية من الاسم في مكان تاني',
       ),
       (
         AddFieldChoice.pharmacy,
-        Icons.storefront_outlined,
+        Icons.storefront_rounded,
         'اسم الصيدلية',
         'نسخة تانية من اسم الصيدلية',
       ),
       (
         AddFieldChoice.batch,
-        Icons.confirmation_number_outlined,
+        Icons.confirmation_number_rounded,
         'رقم التشغيلة',
         'رقم التشغيلة اللي في الفاتورة',
       ),
       (
         AddFieldChoice.freeText,
-        Icons.text_fields,
+        Icons.text_fields_rounded,
         'سطر حر',
         'أي كلمة تكتبها',
       ),

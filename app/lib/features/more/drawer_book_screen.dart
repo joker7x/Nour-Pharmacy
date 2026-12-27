@@ -497,7 +497,7 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
                 height: 50,
                 child: OutlinedButton.icon(
                   onPressed: _saving ? null : _addLine,
-                  icon: Icon(Icons.add, size: 20, color: palette.ink),
+                  icon: Icon(Icons.add_rounded, size: 20, color: palette.ink),
                   label: Text('سطر جديد: داخل / خارج',
                       style: TextStyle(
                           fontSize: 15,
@@ -515,7 +515,7 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
                 label: page == null || page.closed
                     ? '${_shift.name} مقفول'
                     : 'اقفل ${_shift.name} على ${page.expected.grouped}',
-                icon: Icons.lock_outline,
+                icon: Icons.lock_rounded,
                 onPressed: page == null || page.closed || _saving
                     ? null
                     : () => _close(page),

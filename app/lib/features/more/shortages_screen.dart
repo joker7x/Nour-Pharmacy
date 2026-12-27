@@ -163,7 +163,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
                   ? '${kItems.of(notes.length)} في صفحة $_dayLabel'
                   : '${kItems.of(short.length)} تحت حد الطلب',
               subtitle: 'دفتر النواقص',
-              actionIcon: Icons.local_shipping_outlined,
+              actionIcon: Icons.local_shipping_rounded,
               onAction: () => context.go('/purchase'),
               tabs: [
                 'الدفتر ${notes.length}',
@@ -192,7 +192,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
             children: [
               IconButton(
                 onPressed: () => _step(-1),
-                icon: Icon(Icons.chevron_right, color: palette.ink),
+                icon: Icon(Icons.chevron_right_rounded, color: palette.ink),
                 tooltip: 'اليوم اللي قبله',
               ),
               Expanded(
@@ -212,7 +212,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
               ),
               IconButton(
                 onPressed: isToday ? null : () => _step(1),
-                icon: Icon(Icons.chevron_left,
+                icon: Icon(Icons.chevron_left_rounded,
                     color: isToday ? palette.line : palette.ink),
                 tooltip: 'اليوم اللي بعده',
               ),
@@ -223,7 +223,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
         Expanded(
           child: notes.isEmpty
               ? EmptyState(
-                  icon: Icons.edit_note,
+                  icon: Icons.edit_note_rounded,
                   title: 'مفيش ملاحظات على اليوم ده',
                   reason: 'اكتب الصنف اللي خلص تحت، وهو بيتسجل على اليوم',
                 )
@@ -267,7 +267,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Row(
           children: [
-            Icon(Icons.delete_outline, size: 18, color: palette.onHot),
+            Icon(Icons.delete_rounded, size: 18, color: palette.onHot),
             const SizedBox(width: 6),
             Text('امسح', style: TextStyle(fontSize: 12, color: palette.onHot)),
           ],
@@ -349,7 +349,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
                           textAlign: TextAlign.end,
                           style: TextStyle(fontSize: 13, color: palette.ink)),
                     ),
-                    _round(palette, Icons.remove,
+                    _round(palette, Icons.remove_rounded,
                         quantity > 1 ? () => setSheet(() => quantity--) : null),
                     Container(
                       constraints: const BoxConstraints(minWidth: 56),
@@ -361,7 +361,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
                               color: palette.ink)),
                     ),
                     _round(
-                        palette, Icons.add, () => setSheet(() => quantity++)),
+                        palette, Icons.add_rounded, () => setSheet(() => quantity++)),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -439,7 +439,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
     final palette = kPalette;
     if (short.isEmpty) {
       return const EmptyState(
-        icon: Icons.check_circle_outline,
+        icon: Icons.check_circle_rounded,
         title: 'مفيش أصناف تحت الحد',
         reason: 'كل صنف عنده رصيد فوق حد الطلب بتاعه',
       );
@@ -549,7 +549,7 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
             height: 48,
             child: FilledButton.icon(
               onPressed: () => _add(_name.text),
-              icon: const Icon(Icons.add, size: 18),
+              icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text('إضافة'),
             ),
           ),

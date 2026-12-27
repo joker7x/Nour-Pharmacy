@@ -458,7 +458,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
           title: 'كشف الخزنة',
           subtitle:
               '${arabicDate(DateTime.now()).split(' ').skip(1).join(' ')} · وردية $shift',
-          actionIcon: Icons.payments_outlined,
+          actionIcon: Icons.payments_rounded,
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             children: [
@@ -497,7 +497,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 10),
                         child: EmptyState(
-                          icon: Icons.payments_outlined,
+                          icon: Icons.payments_rounded,
                           title: 'مفيش حركة على الدرج النهاردة',
                           reason: 'أول بيع أو مصروف هيتسجل هنا',
                         ),

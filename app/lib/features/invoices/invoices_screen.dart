@@ -233,7 +233,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                             const Spacer(),
                             OutlinedButton.icon(
                               onPressed: _openFilter,
-                              icon: const Icon(Icons.tune, size: 16),
+                              icon: const Icon(Icons.tune_rounded, size: 16),
                               label: Text(
                                   _filterWords.isEmpty ? 'فلتر' : 'مفلتر',
                                   style: const TextStyle(fontSize: 12.5)),
@@ -247,7 +247,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                       ),
                       Expanded(
                         child: EmptyState(
-                    icon: Icons.receipt_long_outlined,
+                    icon: Icons.receipt_long_rounded,
                     title: 'مفيش فواتير هنا',
                     reason: _filterWords,
                     actionLabel: _filterWords.isEmpty ? 'بيع جديد' : 'امسح الفلتر',
@@ -301,7 +301,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(Icons.close,
+                                          Icon(Icons.close_rounded,
                                               size: 14,
                                               color: palette.onHot),
                                           const SizedBox(width: 6),
@@ -317,7 +317,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                                   const Spacer(),
                                   TextButton.icon(
                                     onPressed: _openFilter,
-                                    icon: const Icon(Icons.tune, size: 16),
+                                    icon: const Icon(Icons.tune_rounded, size: 16),
                                     label: const Text('الفلتر',
                                         style: TextStyle(fontSize: 12.5)),
                                   ),
@@ -355,13 +355,13 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                             _wherePill('${groupDigits(_index + 1)} / '
                                 '${groupDigits(total)}'),
                             const SizedBox(height: 12),
-                            Icon(Icons.keyboard_arrow_up,
+                            Icon(Icons.keyboard_arrow_up_rounded,
                                 size: 18, color: palette.line),
                             const SizedBox(height: 4),
                             Container(
                                 width: 3, height: 26, color: palette.accent),
                             const SizedBox(height: 4),
-                            Icon(Icons.keyboard_arrow_down,
+                            Icon(Icons.keyboard_arrow_down_rounded,
                                 size: 18, color: palette.line),
                           ],
                         ),
@@ -402,7 +402,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                   onTap: () => Navigator.of(context).maybePop(),
                   borderRadius: BorderRadius.circular(22),
                   child: Center(
-                    child: Icon(Icons.arrow_back_ios_new,
+                    child: Icon(Icons.arrow_back_ios_new_rounded,
                         size: 17, color: palette.ink),
                   ),
                 ),
@@ -431,7 +431,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                   borderRadius: BorderRadius.circular(22),
                   child: Center(
                     child:
-                        Icon(Icons.more_vert, size: 20, color: palette.ink),
+                        Icon(Icons.more_vert_rounded, size: 20, color: palette.ink),
                   ),
                 ),
               ),
@@ -609,13 +609,13 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
         );
     return Row(
       children: [
-        button('طباعة', Icons.print_outlined,
+        button('طباعة', Icons.print_rounded,
             ticket == null ? null : () => _printTicket(ticket)),
         const SizedBox(width: 8),
-        button('مشاركة', Icons.ios_share,
+        button('مشاركة', Icons.ios_share_rounded,
             ticket == null ? null : () => _shareTicket(ticket)),
         const SizedBox(width: 8),
-        button('صورة', Icons.image_outlined,
+        button('صورة', Icons.image_rounded,
             ticket == null ? null : () => _shareTicketImage(ticket)),
       ],
     );

@@ -97,7 +97,7 @@ void main() {
 
   testWidgets('filtered to a section, from the filter sheet', (tester) async {
     await mount(tester);
-    await tester.tap(find.byIcon(Icons.filter_list));
+    await tester.tap(find.byIcon(Icons.filter_list_rounded));
     await tester.pumpAndSettle();
     await tester.tap(find.text('مستحضرات وعناية'));
     await tester.pumpAndSettle();
@@ -126,7 +126,7 @@ void main() {
 
   testWidgets('filtered to a state, from the filter sheet', (tester) async {
     await mount(tester);
-    await tester.tap(find.byIcon(Icons.filter_list));
+    await tester.tap(find.byIcon(Icons.filter_list_rounded));
     await tester.pumpAndSettle();
     await shot(tester, 'stock-state-sheet');
     await tester.tap(find.text('راجع عدد العلبة').last);

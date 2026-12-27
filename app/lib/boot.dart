@@ -616,7 +616,7 @@ class _BootState extends State<Boot> {
             height: Sizes.button,
             child: FilledButton.icon(
               onPressed: _restoreFromBackup,
-              icon: const Icon(Icons.settings_backup_restore, size: 18),
+              icon: const Icon(Icons.settings_backup_restore_rounded, size: 18),
               label: const Text('رجّع نسخة'),
             ),
           ),

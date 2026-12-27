@@ -134,7 +134,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
                 color: palette.tint,
                 borderRadius: BorderRadius.circular(22),
               ),
-              child: Icon(Icons.cloud_download_outlined,
+              child: Icon(Icons.cloud_download_rounded,
                   size: 32, color: palette.accent),
             ),
           ),
@@ -295,7 +295,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
   Widget _pulling(Palette palette) => Column(
         children: [
           const Spacer(flex: 2),
-          Center(child: _brand(Icons.sync)),
+          Center(child: _brand(Icons.sync_rounded)),
           const SizedBox(height: 14),
           _title('بننزّل داتا الصيدلية', 'سيب التطبيق مفتوح لحد ما يخلص.'),
           const Spacer(flex: 3),
@@ -418,7 +418,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         children: [
           const Spacer(flex: 2),
           Center(
-              child: _brand(Icons.cloud_off_outlined,
+              child: _brand(Icons.cloud_off_rounded,
                   bg: palette.warm, fg: palette.onWarm)),
           const SizedBox(height: 14),
           _title('مفيش داتا على السيرفر للصيدلية دي',
@@ -438,7 +438,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         children: [
           const Spacer(flex: 2),
           Center(
-              child: _brand(Icons.cloud_off_outlined,
+              child: _brand(Icons.cloud_off_rounded,
                   bg: palette.warm, fg: palette.onWarm)),
           const SizedBox(height: 14),
           _title('مقدرناش ننزّل دلوقتي', _error.isEmpty ? 'النت مش راضي' : _error),

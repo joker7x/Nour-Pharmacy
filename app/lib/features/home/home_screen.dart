@@ -206,7 +206,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.error_outline,
+                              Icon(Icons.error_rounded,
                                   size: 16,
                                   color: (s?.lowStock ?? 0) > 0
                                       ? palette.onHot
@@ -261,7 +261,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       SectionTitle('محتاج تصرف',
                           trailing: const SizedBox.shrink()),
                       _TodayRow(
-                        icon: Icons.error_outline,
+                        icon: Icons.error_rounded,
                         title: 'نواقص محتاجة طلب',
                         note: 'تحت حد الطلب',
                         value: '${s?.lowStock ?? 0}',
@@ -269,7 +269,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         onTap: () => context.push('/shortages'),
                       ),
                       _TodayRow(
-                        icon: Icons.schedule,
+                        icon: Icons.schedule_rounded,
                         title: 'بتنتهي خلال 30 يوم',
                         note: 'خلال 30 يوم',
                         value: '${s?.expiring ?? 0}',
@@ -424,7 +424,7 @@ class _SellBar extends StatelessWidget {
           child: const Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.shopping_cart_outlined, size: 18),
+              Icon(Icons.shopping_cart_rounded, size: 18),
               SizedBox(width: 8),
               Text('بيع جديد'),
             ],
@@ -502,7 +502,7 @@ class _TodayRow extends StatelessWidget {
                     color: alert ? palette.warn : palette.ink,
                     letterSpacing: -0.4)),
             const SizedBox(width: 6),
-            Icon(Icons.chevron_left, size: 18, color: palette.muted),
+            Icon(Icons.chevron_left_rounded, size: 18, color: palette.muted),
           ],
         ),
       ),

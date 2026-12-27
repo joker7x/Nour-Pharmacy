@@ -122,7 +122,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
           title: '${kCustomers.of(all.length)} · '
               '${thisMonth <= 1 ? 'زار الشهر' : 'زاروا الشهر'} $thisMonth',
           subtitle: 'العملاء',
-          actionIcon: Icons.add,
+          actionIcon: Icons.add_rounded,
           onAction: () => _openForm(null),
           tabs: [
             'الكل ${all.length}',
@@ -145,7 +145,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
               Expanded(
                 child: rows.isEmpty
                     ? EmptyState(
-                        icon: Icons.people_outline,
+                        icon: Icons.people_rounded,
                         title: 'مفيش عملاء مسجلين لسه',
                         reason: _tab == 1 ? 'النهاردة' : null,
                       )
@@ -180,7 +180,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
           ),
           footer: PageAction(
             label: 'عميل جديد',
-            icon: Icons.add,
+            icon: Icons.add_rounded,
             onPressed: () => _openForm(null),
           ),
         );

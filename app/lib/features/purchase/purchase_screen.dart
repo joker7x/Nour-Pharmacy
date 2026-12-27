@@ -247,7 +247,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(4),
                       child:
-                          Icon(Icons.more_vert, size: 22, color: palette.ink),
+                          Icon(Icons.more_vert_rounded, size: 22, color: palette.ink),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -256,7 +256,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                     borderRadius: BorderRadius.circular(8),
                     child: Padding(
                       padding: const EdgeInsets.all(4),
-                      child: Icon(Icons.history, size: 22, color: palette.ink),
+                      child: Icon(Icons.history_rounded, size: 22, color: palette.ink),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -267,7 +267,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                     borderRadius: BorderRadius.circular(8),
                     child: Padding(
                       padding: const EdgeInsets.all(4),
-                      child: Icon(Icons.print_outlined,
+                      child: Icon(Icons.print_rounded,
                           size: 22, color: palette.ink),
                     ),
                   ),
@@ -324,7 +324,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                       decoration: const InputDecoration(
                         isDense: true,
                         hintText: 'أضف صنف بالاسم أو الباركود',
-                        prefixIcon: Icon(Icons.search, size: 20),
+                        prefixIcon: Icon(Icons.search_rounded, size: 20),
                         contentPadding:
                             EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       ),
@@ -341,7 +341,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                         color: palette.tint,
                         borderRadius: BorderRadius.circular(Radii.field),
                       ),
-                      child: Icon(Icons.qr_code_scanner,
+                      child: Icon(Icons.qr_code_scanner_rounded,
                           size: 22, color: palette.ink),
                     ),
                   ),
@@ -369,7 +369,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                               horizontal: 12, vertical: 10),
                           child: Row(
                             children: [
-                              Icon(Icons.add_circle,
+                              Icon(Icons.add_circle_rounded,
                                   size: 20, color: palette.accent),
                               const SizedBox(width: 10),
                               Expanded(
@@ -485,7 +485,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.check, size: 20),
+                          : const Icon(Icons.check_rounded, size: 20),
                       label: Text(
                           '${ref.read(purchaseControllerProvider.notifier).editingId == null ? 'حفظ الفاتورة' : 'حفظ التعديل'} · ${state.total.grouped}'),
                     ),
@@ -816,7 +816,7 @@ class _InvoiceOptionsSheetState extends ConsumerState<_InvoiceOptionsSheet> {
             decoration: const InputDecoration(
               isDense: true,
               hintText: 'اكتب اسم المورد أو رقمه',
-              prefixIcon: Icon(Icons.search, size: 18),
+              prefixIcon: Icon(Icons.search_rounded, size: 18),
             ),
           ),
           const SizedBox(height: 8),
@@ -851,7 +851,7 @@ class _InvoiceOptionsSheetState extends ConsumerState<_InvoiceOptionsSheet> {
                         ),
                       ActionChip(
                         avatar:
-                            Icon(Icons.add, size: 16, color: palette.accent),
+                            Icon(Icons.add_rounded, size: 16, color: palette.accent),
                         label: Text('مورد جديد',
                             style: TextStyle(
                                 color: palette.accent,
@@ -904,7 +904,7 @@ class _InvoiceOptionsSheetState extends ConsumerState<_InvoiceOptionsSheet> {
                 }
                 Navigator.of(context).pop();
               },
-              icon: Icon(Icons.delete_outline, color: palette.onHot),
+              icon: Icon(Icons.delete_rounded, color: palette.onHot),
               label: Text('مسح أصناف الفاتورة',
                   style: TextStyle(color: palette.onHot)),
             ),

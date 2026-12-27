@@ -66,7 +66,7 @@ class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
         return SubPage(
           title: '${kItems.of(soon.length)} · ${kBoxes.of(packs)} · ${value.grouped}',
           subtitle: 'أصناف بتنتهي قريب',
-          actionIcon: Icons.filter_list,
+          actionIcon: Icons.filter_list_rounded,
           tabs: [
             'خلال 90 يوم ${soon.length}',
             'خلال 30 يوم ${month.length}',
@@ -76,7 +76,7 @@ class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
           onTab: (value) => setState(() => _tab = value),
           body: rows.isEmpty
               ? EmptyState(
-                  icon: Icons.event_busy_outlined,
+                  icon: Icons.event_busy_rounded,
                   title: 'مفيش أصناف في الفترة دي',
                   reason: const ['خلال 90 يوم', 'خلال 30 يوم', 'منتهية'][_tab],
                   actionLabel: _tab == 0 ? null : 'خلال 90 يوم',
@@ -103,7 +103,7 @@ class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
                 ),
           footer: PageAction(
             label: 'خصم على القريب · ${kItems.of(soon.length)}',
-            icon: Icons.sell_outlined,
+            icon: Icons.sell_rounded,
             onPressed: soon.isEmpty
                 ? null
                 : () => showDiscountSheet(

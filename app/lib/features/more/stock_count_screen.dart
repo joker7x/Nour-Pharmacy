@@ -216,7 +216,7 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
                 isDense: true,
                 hintText: 'اسم الصنف أو الباركود',
                 hintStyle: TextStyle(fontSize: 13, color: palette.muted),
-                prefixIcon: const Icon(Icons.qr_code_scanner, size: 20),
+                prefixIcon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
                 suffixIcon: _searching
                     ? const SizedBox(
                         width: 16,
@@ -274,7 +274,7 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.add, size: 18, color: palette.accent),
+                          Icon(Icons.add_rounded, size: 18, color: palette.accent),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(item.name,
@@ -343,7 +343,7 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
                   _counted.remove(row.item.id);
                   _fields.remove(row.item.id)?.dispose();
                 }),
-                icon: Icon(Icons.close, size: 18, color: palette.muted),
+                icon: Icon(Icons.close_rounded, size: 18, color: palette.muted),
                 visualDensity: VisualDensity.compact,
               ),
               Expanded(

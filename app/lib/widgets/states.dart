@@ -96,7 +96,7 @@ class ErrorCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.error_outline, size: 18, color: palette.onHot),
+          Icon(Icons.error_rounded, size: 18, color: palette.onHot),
           const SizedBox(width: 10),
           Expanded(
             child: Text(message,
@@ -151,8 +151,8 @@ class StatusStrip extends StatelessWidget {
             children: [
               Icon(
                   tone == StatusTone.hot
-                      ? Icons.error_outline
-                      : Icons.cloud_off_outlined,
+                      ? Icons.error_rounded
+                      : Icons.cloud_off_rounded,
                   size: 16,
                   color: fg),
               const SizedBox(width: 8),

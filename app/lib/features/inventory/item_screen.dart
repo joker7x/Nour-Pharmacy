@@ -290,11 +290,11 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       back: '/inventory',
       // Three controls, not five: print (the thing he does from here all day)
       // and one menu for everything else.
-      actionIcon: Icons.print_outlined,
+      actionIcon: Icons.print_rounded,
       onAction: _printLabel,
       extraActions: [
         PopupMenuButton<int>(
-          icon: Icon(Icons.more_vert, size: 20, color: palette.ink),
+          icon: Icon(Icons.more_vert_rounded, size: 20, color: palette.ink),
           onSelected: (choice) {
             switch (choice) {
               case 0:
@@ -326,7 +326,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       ],
       footer: PageAction(
         label: 'طلب من المورد · ${_item.costPrice.grouped}',
-        icon: Icons.local_shipping_outlined,
+        icon: Icons.local_shipping_rounded,
         onPressed: _order,
       ),
       body: ListView(
@@ -414,7 +414,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                 return const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: EmptyState(
-                    icon: Icons.timeline,
+                    icon: Icons.timeline_rounded,
                     title: 'مفيش حركة على الصنف',
                     reason: 'لسه محصلش بيع ولا شراء ولا جرد للصنف ده',
                   ),

@@ -51,7 +51,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
           final rows = snapshot.data ?? const <PosTicket>[];
           if (rows.isEmpty) {
             return EmptyState(
-              icon: Icons.undo,
+              icon: Icons.undo_rounded,
               title: 'مفيش مرتجعات لسه',
               reason: 'لما ترجّع فاتورة من الأرشيف، هتلاقيها هنا باللي خرج من الدرج',
               actionLabel: 'افتح الأرشيف',

@@ -115,7 +115,7 @@ class _FastMoversScreenState extends ConsumerState<FastMoversScreen> {
                 ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
                 : _ranked.isEmpty
                     ? EmptyState(
-                        icon: Icons.insights,
+                        icon: Icons.insights_rounded,
                         title: 'مفيش مبيعات في الفترة دي',
                         reason: 'الفترة المختارة',
                       )

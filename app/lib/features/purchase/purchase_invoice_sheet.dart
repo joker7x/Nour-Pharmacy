@@ -48,7 +48,7 @@ class _InvoiceSheet extends StatelessWidget {
                 Navigator.of(context).pop();
                 context.push('/invoice-labels', extra: invoice);
               },
-              icon: const Icon(Icons.print_outlined, size: 18),
+              icon: const Icon(Icons.print_rounded, size: 18),
               label: const Text('لواصق الفاتورة',
                   style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
             ),
@@ -62,7 +62,7 @@ class _InvoiceSheet extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).pop('edit'),
-                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    icon: const Icon(Icons.edit_rounded, size: 18),
                     label: const Text('تعديل الفاتورة',
                         style: TextStyle(
                             fontSize: 13, fontWeight: FontWeight.w700)),
@@ -73,7 +73,7 @@ class _InvoiceSheet extends StatelessWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).pop('print'),
-                  icon: const Icon(Icons.print_outlined, size: 18),
+                  icon: const Icon(Icons.print_rounded, size: 18),
                   label: const Text('طباعة الفاتورة',
                       style: TextStyle(
                           fontSize: 13, fontWeight: FontWeight.w700)),
@@ -92,7 +92,7 @@ class _InvoiceSheet extends StatelessWidget {
               const Spacer(),
               IconButton(
                 tooltip: 'إغلاق',
-                icon: Icon(Icons.close, size: 20, color: palette.muted),
+                icon: Icon(Icons.close_rounded, size: 20, color: palette.muted),
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ],

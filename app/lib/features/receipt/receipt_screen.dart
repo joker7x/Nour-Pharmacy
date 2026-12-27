@@ -382,7 +382,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                 children: [
                   IconButton(
                     onPressed: () => context.go('/home'),
-                    icon: const Icon(Icons.arrow_forward_ios, size: 18),
+                    icon: const Icon(Icons.arrow_forward_ios_rounded, size: 18),
                     color: palette.ink,
                   ),
                   const Spacer(),
@@ -413,7 +413,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                         onTap: _actions,
                         borderRadius: BorderRadius.circular(22),
                         child: Center(
-                          child: Icon(Icons.more_vert,
+                          child: Icon(Icons.more_vert_rounded,
                               size: 20, color: palette.ink),
                         ),
                       ),
@@ -577,7 +577,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: _print,
-                      icon: const Icon(Icons.print_outlined, size: 18),
+                      icon: const Icon(Icons.print_rounded, size: 18),
                       label: const Text('طباعة'),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(Sizes.ghostButton),
@@ -593,7 +593,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: _share,
-                      icon: const Icon(Icons.ios_share, size: 18),
+                      icon: const Icon(Icons.ios_share_rounded, size: 18),
                       label: const Text('مشاركة'),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(Sizes.ghostButton),
@@ -610,7 +610,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: _shareImage,
-                      icon: const Icon(Icons.image_outlined, size: 18),
+                      icon: const Icon(Icons.image_rounded, size: 18),
                       label: const Text('صورة'),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(Sizes.ghostButton),

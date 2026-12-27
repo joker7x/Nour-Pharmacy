@@ -49,7 +49,7 @@ class _DeadScreenState extends ConsumerState<DeadScreen> {
         return SubPage(
           title: '${kItems.of(stats?.dead ?? 0)} · ${total.grouped} واقف',
           subtitle: 'أصناف واقفة',
-          actionIcon: Icons.sort,
+          actionIcon: Icons.sort_rounded,
           tabs: [
             'الكل ${stats?.dead ?? 0}',
             'فوق 90 يوم',
@@ -59,7 +59,7 @@ class _DeadScreenState extends ConsumerState<DeadScreen> {
           onTab: (value) => setState(() => _tab = value),
           body: rows.isEmpty
               ? EmptyState(
-                  icon: Icons.inventory_2_outlined,
+                  icon: Icons.inventory_2_rounded,
                   title: 'مفيش أصناف واقفة',
                   reason: const ['الكل', 'فوق 90 يوم', 'أعلى قيمة'][_tab],
                   actionLabel: _tab == 0 ? null : 'الكل',
@@ -87,7 +87,7 @@ class _DeadScreenState extends ConsumerState<DeadScreen> {
                 ),
           footer: PageAction(
             label: 'تخفيض على ${kItems.of(rows.length)}',
-            icon: Icons.sell_outlined,
+            icon: Icons.sell_rounded,
             onPressed: rows.isEmpty
                 ? null
                 : () => showDiscountSheet(

@@ -93,7 +93,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     return SubPage(
       title: 'المزامنة',
       subtitle: 'اللي على الموبايل واللي على السيرفر، جنب بعض',
-      actionIcon: Icons.sync,
+      actionIcon: Icons.sync_rounded,
       body: FutureBuilder(
         future: _state,
         builder: (context, snapshot) {

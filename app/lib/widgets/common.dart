@@ -179,7 +179,7 @@ class QtyStepper extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        button(Icons.remove, -1),
+        button(Icons.remove_rounded, -1),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Text(
@@ -192,7 +192,7 @@ class QtyStepper extends StatelessWidget {
             ),
           ),
         ),
-        button(Icons.add, 1),
+        button(Icons.add_rounded, 1),
       ],
     );
   }

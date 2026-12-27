@@ -97,7 +97,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
         return SubPage(
           title: '${kSuppliers.of(vendors.length)} · ${month.grouped} الشهر',
           subtitle: 'الموردون',
-          actionIcon: Icons.add,
+          actionIcon: Icons.add_rounded,
           onAction: _addVendor,
           tabs: [
             'الموردون ${vendors.length}',
@@ -119,7 +119,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
                     hintText: 'ابحث باسم المورد أو رقمه',
                     hintStyle: TextStyle(fontSize: 13, color: palette.muted),
                     prefixIcon:
-                        Icon(Icons.search, size: 18, color: palette.muted),
+                        Icon(Icons.search_rounded, size: 18, color: palette.muted),
                     filled: true,
                     fillColor: palette.surface,
                     contentPadding: const EdgeInsets.symmetric(vertical: 13),
@@ -134,7 +134,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
               Expanded(
                 child: rows.isEmpty
                     ? EmptyState(
-                        icon: Icons.local_shipping_outlined,
+                        icon: Icons.local_shipping_rounded,
                         title: 'مفيش ${kSuppliers.many} لسه',
                         reason: needle.trim().isEmpty
                             ? null
@@ -185,7 +185,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
           ),
           footer: PageAction(
             label: 'مورد جديد',
-            icon: Icons.add,
+            icon: Icons.add_rounded,
             onPressed: _addVendor,
           ),
         );

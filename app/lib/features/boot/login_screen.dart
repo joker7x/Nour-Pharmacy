@@ -173,7 +173,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           borderRadius: BorderRadius.circular(8),
                           child: Padding(
                             padding: const EdgeInsets.all(6),
-                            child: Icon(Icons.arrow_forward_ios,
+                            child: Icon(Icons.arrow_forward_ios_rounded,
                                 size: 18, color: palette.ink),
                           ),
                         ),
@@ -195,7 +195,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         color: palette.tint,
                         borderRadius: BorderRadius.circular(22),
                       ),
-                      child: Icon(Icons.storefront_outlined,
+                      child: Icon(Icons.storefront_rounded,
                           size: 32, color: palette.accent),
                     ),
                   ),

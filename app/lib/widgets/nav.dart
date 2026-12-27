@@ -14,13 +14,13 @@ class NavDest {
 }
 
 const List<NavDest> kNavDests = [
-  NavDest('/home', 'نقطة البيع', Icons.shopping_cart_outlined,
+  NavDest('/home', 'نقطة البيع', Icons.shopping_cart_rounded,
       Icons.shopping_cart_rounded),
-  NavDest('/invoices', 'الفواتير', Icons.receipt_long_outlined,
+  NavDest('/invoices', 'الفواتير', Icons.receipt_long_rounded,
       Icons.receipt_long_rounded),
-  NavDest('/inventory', 'المخزون', Icons.inventory_2_outlined,
+  NavDest('/inventory', 'المخزون', Icons.inventory_2_rounded,
       Icons.inventory_2_rounded),
-  NavDest('/purchase', 'المشتريات', Icons.local_shipping_outlined,
+  NavDest('/purchase', 'المشتريات', Icons.local_shipping_rounded,
       Icons.local_shipping_rounded),
   NavDest('/more', 'المزيد', Icons.more_horiz_rounded, Icons.more_horiz_rounded),
 ];

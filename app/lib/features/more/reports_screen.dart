@@ -161,7 +161,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.event,
+            Icon(Icons.event_rounded,
                 size: 14, color: on ? palette.accent : palette.muted),
             const SizedBox(width: 4),
             Text(_rangeLabel(),
@@ -196,7 +196,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         return SubPage(
           title: _title,
           subtitle: '$_range · التقارير والأرباح',
-          actionIcon: Icons.calendar_today_outlined,
+          actionIcon: Icons.calendar_today_rounded,
           tabs: _periods,
           tab: _tab,
           onTab: (value) {
@@ -227,7 +227,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                         borderRadius: BorderRadius.circular(8),
                         child: Padding(
                           padding: const EdgeInsets.all(6),
-                          child: Icon(Icons.close,
+                          child: Icon(Icons.close_rounded,
                               size: 16, color: palette.muted),
                         ),
                       ),
@@ -302,7 +302,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ),
           footer: PageAction(
             label: 'مشاركة التقرير',
-            icon: Icons.insights,
+            icon: Icons.insights_rounded,
             onPressed: () async {
               final text = [
                 'تقرير ${_periods[_tab]} · $_range',

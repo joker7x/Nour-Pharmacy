@@ -190,11 +190,11 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                 isDense: true,
                 hintText: 'رقم الفاتورة أو المورد أو الصنف',
                 hintStyle: TextStyle(fontSize: 13, color: palette.muted),
-                prefixIcon: Icon(Icons.search, size: 20, color: palette.muted),
+                prefixIcon: Icon(Icons.search_rounded, size: 20, color: palette.muted),
                 suffixIcon: _filter.query.isEmpty
                     ? null
                     : IconButton(
-                        icon: Icon(Icons.close, size: 18, color: palette.muted),
+                        icon: Icon(Icons.close_rounded, size: 18, color: palette.muted),
                         onPressed: () {
                           _query.clear();
                           _filter = _filter.copyWith(query: '');
@@ -265,7 +265,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                 ? const ListSkeleton(rows: 7, height: 66)
                 : _rows.isEmpty
                     ? EmptyState(
-                        icon: Icons.receipt_long_outlined,
+                        icon: Icons.receipt_long_rounded,
                         title: _summary.count == 0 && narrowed == 0
                             ? 'لسه مفيش فواتير مشتريات'
                             : 'مفيش فاتورة بالشكل ده',
@@ -420,7 +420,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.filter_list,
+            Icon(Icons.filter_list_rounded,
                 size: 14, color: on ? palette.accent : palette.muted),
             const SizedBox(width: 4),
             Text(on ? 'فلتر $narrowed' : 'فلتر',
@@ -448,7 +448,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.close, size: 13, color: palette.onHot),
+            Icon(Icons.close_rounded, size: 13, color: palette.onHot),
             const SizedBox(width: 3),
             Text('مسح', style: TextStyle(fontSize: 12, color: palette.onHot)),
           ],
@@ -645,7 +645,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.medication_outlined,
+            Icon(Icons.medication_rounded,
                 size: 14, color: on ? palette.accent : palette.muted),
             const SizedBox(width: 4),
             ConstrainedBox(
@@ -662,7 +662,7 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
             ),
             if (on) ...[
               const SizedBox(width: 4),
-              Icon(Icons.close, size: 14, color: palette.accent),
+              Icon(Icons.close_rounded, size: 14, color: palette.accent),
             ],
           ],
         ),
@@ -736,7 +736,7 @@ class _ItemPickerSheetState extends State<_ItemPickerSheet> {
                 isDense: true,
                 hintText: 'اسم الصنف أو الكود',
                 hintStyle: TextStyle(fontSize: 13, color: palette.muted),
-                prefixIcon: Icon(Icons.search, size: 20, color: palette.muted),
+                prefixIcon: Icon(Icons.search_rounded, size: 20, color: palette.muted),
               ),
             ),
             const SizedBox(height: 8),

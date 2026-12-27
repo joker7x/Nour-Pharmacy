@@ -135,7 +135,7 @@ class _InvoiceLabelsScreenState extends ConsumerState<InvoiceLabelsScreen> {
           ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
           : invoice == null
               ? EmptyState(
-                  icon: Icons.print_outlined,
+                  icon: Icons.print_rounded,
                   title: 'مفيش فاتورة مشتريات',
                   reason: 'سجّل فاتورة مشتريات الأول، وبعدها كل صنف فيها بياخد ليبل من هنا',
                   actionLabel: 'افتح المشتريات',
@@ -233,7 +233,7 @@ class _InvoiceLabelsScreenState extends ConsumerState<InvoiceLabelsScreen> {
             onTap: row.copies > 1
                 ? () => setState(() => row.copies--)
                 : null,
-            child: Icon(Icons.remove_circle_outline,
+            child: Icon(Icons.remove_circle_rounded,
                 size: 22, color: row.copies > 1 ? palette.ink : palette.line),
           ),
           SizedBox(
@@ -247,7 +247,7 @@ class _InvoiceLabelsScreenState extends ConsumerState<InvoiceLabelsScreen> {
           ),
           InkWell(
             onTap: row.copies < 99 ? () => setState(() => row.copies++) : null,
-            child: Icon(Icons.add_circle_outline,
+            child: Icon(Icons.add_circle_rounded,
                 size: 22, color: row.copies < 99 ? palette.ink : palette.line),
           ),
         ],
