@@ -7,6 +7,7 @@ import '../../data/providers.dart';
 import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show invoicesWord, todayKey;
+import '../../widgets/notice.dart';
 import '../../widgets/sub_page.dart';
 import '../../widgets/range_sheet.dart';
 
@@ -41,6 +42,13 @@ class _Report {
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   late Future<_Report> _totals;
   int _tab = 0;
+  final NoticeController _notice = NoticeController();
+
+  @override
+  void dispose() {
+    _notice.dispose();
+    super.dispose();
+  }
 
   /// A period he picks himself, on top of the four tabs. Set means the tabs
   /// step aside and the report counts his own two dates.
@@ -194,6 +202,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             : '${(totals.profit.piasters * 1000 / totals.net.piasters).round() / 10}%';
 
         return SubPage(
+          notice: NoticeLine(controller: _notice),
           title: _title,
           subtitle: '$_range · التقارير والأرباح',
           actionIcon: Icons.calendar_today_rounded,
@@ -306,18 +315,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             onPressed: () async {
               final text = [
                 'تقرير ${_periods[_tab]} · $_range',
-                'المبيعات: ${totals.net.grouped}',
-                'التكلفة: ${totals.cost.grouped}',
-                'المرتجعات: ${totals.returns.grouped}',
-                'المصاريف: ${expenses.grouped}',
-                'الربح: ${totals.profit.grouped}',
+                'المبيعات: ${totals.net.grouped} $kCurrency',
+                'التكلفة: ${totals.cost.grouped} $kCurrency',
+                'المرتجعات: ${totals.returns.grouped} $kCurrency',
+                'المصاريف: ${expenses.grouped} $kCurrency',
+                'الربح: ${totals.profit.grouped} $kCurrency',
                 'الفواتير: ${totals.ticketCount}',
               ].join('\n');
               await Clipboard.setData(ClipboardData(text: text));
               if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('اتنسخ التقرير')),
-              );
+              _notice.say('اتنسخ التقرير — جاهز للّزق في واتساب');
             },
           ),
         );
