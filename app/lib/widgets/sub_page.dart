@@ -21,6 +21,7 @@ class SubPage extends StatelessWidget {
     this.tab = 0,
     this.onTab,
     this.footer,
+    this.notice,
     this.back = '/more',
   });
 
@@ -36,6 +37,9 @@ class SubPage extends StatelessWidget {
   final int tab;
   final ValueChanged<int>? onTab;
   final Widget? footer;
+
+  /// What the page has to tell him, said inside the page rather than over it.
+  final Widget? notice;
   final String back;
 
   @override
@@ -141,6 +145,7 @@ class SubPage extends StatelessWidget {
                   ],
                 ),
               ),
+            if (notice != null) notice!,
             Expanded(child: body),
             if (footer != null)
               Container(

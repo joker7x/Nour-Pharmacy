@@ -7,6 +7,7 @@ import '../../data/providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
+import '../../widgets/notice.dart';
 import '../../widgets/sub_page.dart';
 
 /// 08 — إضافة صنف / تعديل صنف: one page for a new item on the shelf and for
@@ -58,8 +59,11 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
     _stock = TextEditingController(text: '0');
   }
 
+  final NoticeController _notice = NoticeController();
+
   @override
   void dispose() {
+    _notice.dispose();
     for (final controller in [
       _code,
       _name,
@@ -281,13 +285,8 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
   }
 
   void _toast(String message, Palette palette) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    if (!mounted) return;
+    _notice.say(message);
   }
 
   @override
@@ -296,6 +295,7 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
     return SubPage(
       title: _isNew ? 'إضافة صنف' : 'تعديل الصنف',
       subtitle: _isNew ? 'صنف جديد للمخزن' : _name.text.trim(),
+      notice: NoticeLine(controller: _notice),
       back: '/inventory',
       footer: Column(
         mainAxisSize: MainAxisSize.min,

@@ -11,6 +11,7 @@ import '../../data/backup_files.dart';
 import '../../data/label_template.dart';
 import '../../data/providers.dart';
 import '../../data/revision.dart';
+import '../../widgets/notice.dart';
 import '../../data/sync/sync_providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
@@ -218,6 +219,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return LabelTemplate.shipped;
   }
 
+  /// What this page has to tell him. It lives in the page, under the header,
+  /// not over the footer he is about to tap.
+  final NoticeController _notice = NoticeController();
+
+  @override
+  void dispose() {
+    _notice.dispose();
+    super.dispose();
+  }
+
   String get _labelSize =>
       '\u2066${_labelTemplate.widthMm} × ${_labelTemplate.heightMm}\u2069 مم';
 
@@ -227,6 +238,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return SubPage(
       title: 'الإعدادات',
       subtitle: _shop,
+      notice: NoticeLine(controller: _notice),
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
@@ -484,15 +496,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   void _say(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(
-        content: Text(message,
-            textDirection: TextDirection.rtl,
-            style: const TextStyle(fontSize: 13)),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: kPalette.ink,
-      ));
+    _notice.say(message);
   }
 
   /// A copy of the database beside the original, with the day in its name, so
@@ -514,15 +518,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       message = 'مقدرتش أعمل نسخة — ${plainError(error)}';
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(
-        content: Text(message,
-            textDirection: TextDirection.rtl,
-            style: const TextStyle(fontSize: 13)),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: kPalette.ink,
-      ));
+    _say(message);
   }
 
   Widget _section(Palette palette, String title) => Padding(

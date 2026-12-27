@@ -6,6 +6,7 @@ import '../../data/providers.dart';
 import '../../data/shop_stats.dart' show liveTickets;
 import '../../widgets/common.dart' show invoicesWord;
 import '../../theme/tokens.dart';
+import '../../widgets/notice.dart';
 import '../../widgets/sub_page.dart';
 
 /// دفتر الدرج — the drawer as the notebook he already keeps, one page per
@@ -159,6 +160,13 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
   late Future<BookPage> _page;
   late ShiftWindow _shift;
   bool _saving = false;
+  final NoticeController _notice = NoticeController();
+
+  @override
+  void dispose() {
+    _notice.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -352,12 +360,9 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
       _saving = false;
       _page = _load();
     });
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(intoDrawer
-          ? 'اتسجل داخل ${typed.grouped}'
-          : 'اتسجل خارج ${typed.grouped}'),
-      behavior: SnackBarBehavior.floating,
-    ));
+    _notice.say(intoDrawer
+        ? 'اتسجل داخل ${typed.grouped}'
+        : 'اتسجل خارج ${typed.grouped}');
   }
 
   /// Closing asks first, in words, with the figure in the question. Nothing is
@@ -450,12 +455,9 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
       _saving = false;
       _page = _load();
     });
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(wrote
-          ? 'اتقفل ${_shift.name} على ${typed.grouped}'
-          : '${_shift.name} متقفل قبل كده'),
-      behavior: SnackBarBehavior.floating,
-    ));
+    _notice.say(wrote
+        ? 'اتقفل ${_shift.name} على ${typed.grouped}'
+        : '${_shift.name} متقفل قبل كده');
   }
 
   Widget _direction({
@@ -491,6 +493,7 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
         return SubPage(
           title: _shift.title,
           subtitle: 'دفتر الدرج · ${_shift.dayLabel}',
+          notice: NoticeLine(controller: _notice),
           back: '/more',
           footer: Column(
             mainAxisSize: MainAxisSize.min,

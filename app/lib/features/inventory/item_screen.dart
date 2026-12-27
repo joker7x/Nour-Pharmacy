@@ -12,6 +12,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/states.dart';
 import '../../widgets/common.dart';
+import '../../widgets/notice.dart';
 import '../../widgets/sub_page.dart';
 import '../purchase/purchase_controller.dart';
 
@@ -30,6 +31,13 @@ class ItemScreen extends ConsumerStatefulWidget {
 class _ItemScreenState extends ConsumerState<ItemScreen> {
   late Item _item;
   late Future<List<StockMovement>> _movements;
+  final NoticeController _notice = NoticeController();
+
+  @override
+  void dispose() {
+    _notice.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -69,9 +77,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       if (fresh != null) _item = fresh;
     });
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('الكود $code — اطبع الليبل من هنا')),
-    );
+    _notice.say('الكود $code — اطبع الليبل من هنا');
   }
 
   /// Hides the item from the shelf and from selling, without touching its
@@ -149,12 +155,9 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       allowNoBar: noBar,
     );
     if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(SnackBar(
-      content: Text(result.ok
-          ? (result.note ?? 'الليبل طلع على ${result.device}')
-          : (result.message ?? '')),
-    ));
+    _notice.say(result.ok
+        ? (result.note ?? 'الليبل طلع على ${result.device}')
+        : (result.message ?? 'الليبل مطلعش'));
   }
 
   /// «سجّل باركود العلبة» — scanned off the box or typed, saved to the one
@@ -285,6 +288,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
     ].join(' · ');
 
     return SubPage(
+      notice: NoticeLine(controller: _notice),
       title: _item.name,
       subtitle: _itemHeadline(_item),
       back: '/inventory',

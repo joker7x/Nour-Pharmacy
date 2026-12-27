@@ -136,7 +136,7 @@ class _ItemHistoryScreenState extends ConsumerState<ItemHistoryScreen> {
                       '${kTimes.of(_realSales.length)} · ${kBoxes.of(_boxesSold)}'),
                   _stat(
                       palette,
-                      'آخر سعر بيع',
+                      'آخر سعر بيع · ج.م',
                       _lastSalePrice == null
                           ? 'لسه ما اتباعش'
                           : _lastSalePrice!.grouped),

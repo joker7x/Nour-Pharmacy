@@ -177,8 +177,14 @@ void main() {
     expect(find.text('اتبيع'), findsOneWidget);
     expect(find.textContaining('علب'), findsWidgets);
     expect(find.text('فاتورة 49244'), findsOneWidget);
-    expect(find.text('آخر سعر بيع'), findsOneWidget);
-    expect(find.text('87.50 جم'), findsOneWidget);
+    expect(find.text('آخر سعر بيع · ج.م'), findsOneWidget);
+    // The unit is written once, on the label, and the figures under it are
+    // bare - so the two prices line up and nothing repeats.
+    expect(find.text('87.50'), findsWidgets);
+    expect(find.text('آخر سعر بيع · ج.م'), findsOneWidget);
+    // One unit on the page, and it is on the label. (The item's own name ends
+    // in «جم» for grams, which is not the unit and must not be counted.)
+    expect(find.textContaining('ج.م'), findsOneWidget);
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('screens/item-history.png'));
   });
