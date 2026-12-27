@@ -542,7 +542,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   ),
                 ),
                 Expanded(
-                  child: rows.isEmpty && !_loading
+                  child: _loading && rows.isEmpty
+                      // The shelf opens on its own shape, not on a white page
+                      // that fills a moment later.
+                      ? const ListSkeleton(rows: 8, height: 58)
+                      : rows.isEmpty && !_loading
                       ? EmptyState(
                           icon: Icons.inventory_2_rounded,
                           title: _query.trim().isEmpty
