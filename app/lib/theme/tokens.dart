@@ -165,3 +165,8 @@ class Sizes {
   static const double navBar = 66;
   static const double separatorInset = 16;
 }
+
+
+/// The unit money is shown in. It is written once per screen, beside the
+/// heading that says what the figure is - not after every number.
+const String kCurrency = 'ج.م';

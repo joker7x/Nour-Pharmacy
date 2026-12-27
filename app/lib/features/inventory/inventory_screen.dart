@@ -728,14 +728,14 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           style:
                               TextStyle(fontSize: 11.5, color: palette.muted)),
                       const Spacer(),
-                      Text('جملتهم ${value?.grouped ?? '—'} ج',
+                      Text('جملتهم ${value?.grouped ?? '—'} $kCurrency',
                           textDirection: TextDirection.ltr,
                           style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w800,
                               color: palette.ink)),
                       const SizedBox(width: 10),
-                      Text('تكلفة ${cost?.grouped ?? '—'}',
+                      Text('تكلفة ${cost?.grouped ?? '—'} $kCurrency',
                           textDirection: TextDirection.ltr,
                           style:
                               TextStyle(fontSize: 10.5, color: palette.muted)),

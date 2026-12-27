@@ -139,14 +139,14 @@ class _ItemHistoryScreenState extends ConsumerState<ItemHistoryScreen> {
                       'آخر سعر بيع',
                       _lastSalePrice == null
                           ? 'لسه ما اتباعش'
-                          : '${_lastSalePrice!.grouped} جم'),
+                          : _lastSalePrice!.grouped),
                   _stat(palette, 'اتشرى', kTimes.of(_buys.length)),
                   _stat(
                       palette,
                       'آخر سعر شراء',
                       _lastBuyPrice == null
                           ? 'لسه ما اتشراش'
-                          : '${_lastBuyPrice!.grouped} جم'),
+                          : _lastBuyPrice!.grouped),
                   _stat(palette, 'آخر حركة',
                       _lastMoved.isEmpty ? 'مفيش حركة' : _lastMoved),
                   if (_returns.isNotEmpty)

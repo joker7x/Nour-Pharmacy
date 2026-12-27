@@ -336,7 +336,7 @@ class _Money extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text('صافي مبيعات اليوم',
+          Text('صافي مبيعات اليوم · $kCurrency',
               style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,

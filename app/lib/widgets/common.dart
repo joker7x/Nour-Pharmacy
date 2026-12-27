@@ -42,7 +42,12 @@ class MoneyText extends StatelessWidget {
     this.size = 15,
     this.weight = FontWeight.w600,
     this.color,
+    this.unit = false,
   });
+
+  /// Draw the unit after the figure. Used once per screen, on the figure the
+  /// screen is about - every other figure on it is bare.
+  final bool unit;
 
   final Money money;
   final double size;
@@ -52,7 +57,7 @@ class MoneyText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      money.grouped,
+      unit ? '${money.grouped} $kCurrency' : money.grouped,
       style: TextStyle(
         fontSize: size,
         fontWeight: weight,

@@ -518,7 +518,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                                       fontWeight: FontWeight.w700,
                                       color: palette.ink)),
                               const Spacer(),
-                              MoneyText(state.grandTotal, size: 22),
+                              MoneyText(state.grandTotal, size: 22, unit: true),
                             ],
                           ),
                         ],
