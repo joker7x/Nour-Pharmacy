@@ -104,13 +104,16 @@ void main() {
     controller.setDiscount(1, 1000);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('الدفع · '));
+    // What was handed over is typed behind «المدفوع» now; the bar's button
+    // names the act only, because the amount is on the bar above it.
+    await tester.tap(find.text('المدفوع'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('100'));
+    await tester.enterText(
+        find.descendant(
+            of: find.byType(AlertDialog), matching: find.byType(TextField)),
+        '250.00');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('100'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('50'));
+    await tester.tap(find.text('تمام'));
     await tester.pumpAndSettle();
 
     final boundary =
