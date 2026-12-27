@@ -17,6 +17,7 @@ import 'purchase_line_sheet.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
+import '../../widgets/states.dart';
 import '../../widgets/nav.dart';
 import 'purchase_controller.dart';
 import 'purchase_pdf.dart';
@@ -37,6 +38,10 @@ class PurchaseScreen extends ConsumerStatefulWidget {
 }
 
 class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
+  /// The last failure on this invoice, kept on the screen until it is dealt
+  /// with. A save that did not land is not a four-second message.
+  String? _error;
+
   final TextEditingController _search = TextEditingController();
   List<Item> _results = const [];
   List<Vendor> _vendors = const [];
@@ -89,11 +94,10 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     final item = await itemForScan(ref.read(storeProvider), code);
     if (!mounted) return;
     if (item == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('مفيش صنف بالباركود $code')),
-      );
+      setState(() => _error = 'مفيش صنف بالباركود $code');
       return;
     }
+    setState(() => _error = null);
     ref.read(purchaseControllerProvider.notifier).addItem(item);
   }
 
@@ -141,10 +145,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     if (!mounted) return;
     if (invoice == null) {
       final error = ref.read(purchaseControllerProvider).error;
-      if (error != null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error)));
-      }
+      if (error != null) setState(() => _error = error);
       return;
     }
     final below = ref.read(purchaseControllerProvider).belowMinimum;
@@ -179,9 +180,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
   Future<void> _printDraft() async {
     final state = ref.read(purchaseControllerProvider);
     if (state.lines.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الفاتورة فاضية')),
-      );
+      setState(() => _error = 'الفاتورة فاضية — ضيف صنف قبل الطباعة');
       return;
     }
     final now = DateTime.now();
@@ -233,6 +232,11 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
         bottom: false,
         child: Column(
           children: [
+            if (_error != null)
+              ErrorCard(
+                message: _error!,
+                onRetry: () => setState(() => _error = null),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
               child: Row(

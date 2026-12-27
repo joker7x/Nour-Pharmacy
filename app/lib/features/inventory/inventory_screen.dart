@@ -816,10 +816,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     final item = await itemForScan(ref.read(storeProvider), code);
     if (!mounted) return;
     if (item == null) {
+      // The empty state under the list says it, with the code in the box and a
+      // button that clears it. A second copy in a bar was saying it twice.
+      _searchCtl.text = code;
       setState(() => _query = code);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('مفيش صنف بالباركود $code')),
-      );
       return;
     }
     await context.push<void>('/item', extra: item);

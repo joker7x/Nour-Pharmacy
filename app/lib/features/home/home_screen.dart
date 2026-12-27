@@ -23,6 +23,7 @@ class _DaySummary {
     required this.lowStock,
     required this.expiring,
     required this.items,
+    this.yesterday,
   });
 
   final Money total;
@@ -31,6 +32,11 @@ class _DaySummary {
   final int lowStock;
   final int expiring;
   final int items;
+
+  /// Yesterday's takings, when there were any. Null on a shop that did not
+  /// trade yesterday, so the screen says nothing rather than showing a rise
+  /// from nothing.
+  final Money? yesterday;
 
   Money get average => count == 0 ? Money.zero : Money(total.piasters ~/ count);
 }
@@ -120,6 +126,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final itemsInStock = await store.itemsInStockCount();
     final short = await store.shortageCount();
     final expiring = await store.expiringCount();
+    // Yesterday, for one honest line under the figure: a day that is up or
+    // down against the day before is what he actually wants to know.
+    final yesterdayRows =
+        await store.ticketsForDate(todayKey(now.subtract(const Duration(days: 1))));
+    final yesterday = liveTickets(yesterdayRows).fold(
+        Money.zero, (Money sum, PosTicket ticket) => sum + ticket.grandTotal);
     final total = tickets.fold(
         Money.zero, (Money sum, PosTicket ticket) => sum + ticket.grandTotal);
     return _DaySummary(
@@ -130,6 +142,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       expiring: expiring,
       // The same shelf المخزون opens on, from the same count.
       items: itemsInStock,
+      yesterday: yesterday.isZero ? null : yesterday,
     );
   }
 
@@ -363,6 +376,11 @@ class _Money extends StatelessWidget {
                       fontFeatures: const [FontFeature.tabularFigures()])),
             ],
           ),
+          if ((summary?.yesterday) != null) ...[
+            const SizedBox(height: 4),
+            Text(_againstYesterday(total, summary!.yesterday!),
+                style: TextStyle(fontSize: 11, color: palette.muted)),
+          ],
         ],
       ),
     );
@@ -371,6 +389,19 @@ class _Money extends StatelessWidget {
 
 /// The pinned strip under the list: the till, and nothing else competing
 /// with it.
+/// How today stands against yesterday, in one neutral line. Not green and not
+/// red: a day up is not a win and a day down is not a loss, and colour that
+/// means something is spent on things that need action.
+String _againstYesterday(Money today, Money yesterday) {
+  final diff = today.piasters - yesterday.piasters;
+  final percent = yesterday.piasters == 0
+      ? 0
+      : ((diff.abs() * 100) / yesterday.piasters).round();
+  if (diff == 0) return 'زي أمس بالظبط';
+  final word = diff > 0 ? 'أعلى' : 'أقل';
+  return '$word $percent% عن أمس · أمس ${yesterday.grouped}';
+}
+
 class _SellBar extends StatelessWidget {
   const _SellBar({required this.onSell});
 

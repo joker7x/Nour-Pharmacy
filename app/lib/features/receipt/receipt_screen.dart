@@ -9,6 +9,7 @@ import '../../data/arabic_counts.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
+import '../../widgets/states.dart';
 import '../../data/doc_barcode.dart';
 import 'receipt_pdf.dart';
 import 'receipt_png.dart';
@@ -35,6 +36,10 @@ class ReceiptScreen extends ConsumerStatefulWidget {
 }
 
 class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
+  /// A refusal that stays on the screen: he tried to return an invoice that
+  /// was already returned, and nothing changed.
+  String? _notice;
+
   /// The receipt as a picture: the 80 mm sheet is drawn off the side of the
   /// screen and taken with toImage, so the PNG is the same receipt as the
   /// paper, not a screenshot of the app.
@@ -293,9 +298,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
           await ref.read(returnSaleProvider)(ticket.id);
         } on StateError {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('الفاتورة دي مرتجعة قبل كده')),
-          );
+          setState(() => _notice = 'الفاتورة دي مرتجعة قبل كده — مفيش حاجة اتغيرت');
         }
       case 'void':
         final ok = await _confirm(
@@ -368,6 +371,11 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
           SafeArea(
         child: Column(
           children: [
+            if (_notice != null)
+              ErrorCard(
+                message: _notice!,
+                onRetry: () => setState(() => _notice = null),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Row(

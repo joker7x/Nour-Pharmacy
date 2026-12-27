@@ -30,6 +30,9 @@ class SaleScreen extends ConsumerStatefulWidget {
 }
 
 class _SaleScreenState extends ConsumerState<SaleScreen> {
+  /// The last thing the scanner could not do, under the search box.
+  String? _notice;
+
   final TextEditingController _search = TextEditingController();
   List<Item> _results = const [];
 
@@ -219,11 +222,13 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     final item = await itemForScan(ref.read(storeProvider), code);
     if (!mounted) return;
     if (item == null || item.hidden) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('مفيش صنف بالباركود $code')),
-      );
+      // Stays on the screen under the box he scanned into, with the code he
+      // scanned, until the next scan or a tap. A bar at the bottom was gone
+      // before he looked up from the scanner.
+      setState(() => _notice = 'مفيش صنف بالباركود $code');
       return;
     }
+    setState(() => _notice = null);
     ref.read(saleControllerProvider.notifier).scan(item);
   }
 
@@ -291,6 +296,11 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                 ],
               ),
             ),
+            if (_notice != null)
+              ErrorCard(
+                message: _notice!,
+                onRetry: () => setState(() => _notice = null),
+              ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
