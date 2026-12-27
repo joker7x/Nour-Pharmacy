@@ -178,9 +178,8 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('ماحصلش المشاركة — ${plainError(error)}')),
-      );
+      setState(() =>
+          _notice = 'ماحصلش المشاركة — ${plainError(error)}');
     }
   }
 
