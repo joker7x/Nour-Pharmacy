@@ -11,6 +11,7 @@ import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show arabicDate, todayKey;
 import '../../widgets/sub_page.dart';
+import '../../widgets/states.dart';
 
 /// الورديات والخزينة — page 16. What the drawer should hold, what was counted,
 /// and the difference between them. Closing the shift is the one write that
@@ -493,11 +494,13 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                     const SizedBox(height: 10),
                     Divider(height: 1, color: palette.line),
                     if (rows.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 22),
-                        child: Text('مفيش حركة على الدرج النهاردة',
-                            style:
-                                TextStyle(fontSize: 13, color: palette.muted)),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 10),
+                        child: EmptyState(
+                          icon: Icons.payments_outlined,
+                          title: 'مفيش حركة على الدرج النهاردة',
+                          reason: 'أول بيع أو مصروف هيتسجل هنا',
+                        ),
                       )
                     else
                       ...rows,

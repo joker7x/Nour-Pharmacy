@@ -9,6 +9,7 @@ import '../../data/revision.dart';
 import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
+import '../../widgets/states.dart';
 import 'purchase_invoice_sheet.dart';
 import 'purchase_pdf.dart';
 import '../invoices/filter_sheet.dart';
@@ -270,13 +271,18 @@ class _PurchaseArchiveScreenState extends ConsumerState<PurchaseArchiveScreen> {
                     ),
                   )
                 : _rows.isEmpty
-                    ? Center(
-                        child: Text(
-                          _summary.count == 0 && narrowed == 0
-                              ? 'لسه مفيش فواتير محفوظة'
-                              : 'مفيش فاتورة بالشكل ده',
-                          style: TextStyle(fontSize: 13, color: palette.muted),
-                        ),
+                    ? EmptyState(
+                        icon: Icons.receipt_long_outlined,
+                        title: _summary.count == 0 && narrowed == 0
+                            ? 'لسه مفيش فواتير مشتريات'
+                            : 'مفيش فاتورة بالشكل ده',
+                        reason: narrowed == 0
+                            ? 'أول ما تسجّل فاتورة مشتريات هتلاقيها هنا'
+                            : _query.text.trim().isEmpty
+                                ? 'الفلتر شغّال'
+                                : 'بحث «${_query.text.trim()}»',
+                        actionLabel: narrowed == 0 ? null : 'امسح الفلتر',
+                        onAction: narrowed == 0 ? null : _clearFilter,
                       )
                     : NotificationListener<ScrollNotification>(
                         onNotification: (note) {

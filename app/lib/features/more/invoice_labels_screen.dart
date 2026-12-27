@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
@@ -6,6 +7,7 @@ import '../../data/label_printer.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
+import '../../widgets/states.dart';
 
 /// لواصق الفاتورة — every sticker a supplier invoice needs, in one go.
 ///
@@ -132,15 +134,12 @@ class _InvoiceLabelsScreenState extends ConsumerState<InvoiceLabelsScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
           : invoice == null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'سجّل فاتورة مشتريات الأول، وبعدها كل صنف فيها بياخد ليبل من هنا.',
-                      textAlign: TextAlign.end,
-                      style: TextStyle(fontSize: 13, color: palette.muted),
-                    ),
-                  ),
+              ? EmptyState(
+                  icon: Icons.print_outlined,
+                  title: 'مفيش فاتورة مشتريات',
+                  reason: 'سجّل فاتورة مشتريات الأول، وبعدها كل صنف فيها بياخد ليبل من هنا',
+                  actionLabel: 'افتح المشتريات',
+                  onAction: () => context.go('/purchase'),
                 )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
