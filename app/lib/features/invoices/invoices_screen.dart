@@ -271,6 +271,56 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                     children: [
                       Column(
                         children: [
+                          // The filter stays visible while it is on: a sheet
+                          // that closes and leaves no trace made the archive
+                          // look empty for no reason.
+                          if (_filterWords.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                              child: Row(
+                                children: [
+                                  InkWell(
+                                    onTap: () {
+                                      setState(() =>
+                                          _filter = const InvoiceFilter());
+                                      _reload();
+                                    },
+                                    borderRadius:
+                                        BorderRadius.circular(Radii.pill),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: palette.hot,
+                                        borderRadius:
+                                            BorderRadius.circular(Radii.pill),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.close,
+                                              size: 14,
+                                              color: palette.onHot),
+                                          const SizedBox(width: 6),
+                                          Text(_filterWords,
+                                              style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: palette.onHot)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  TextButton.icon(
+                                    onPressed: _openFilter,
+                                    icon: const Icon(Icons.tune, size: 16),
+                                    label: const Text('الفلتر',
+                                        style: TextStyle(fontSize: 12.5)),
+                                  ),
+                                ],
+                              ),
+                            ),
                           Expanded(
                             child: PageView.builder(
                               controller: _pager,
