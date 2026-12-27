@@ -8,6 +8,7 @@ import '../../data/invoice_filter.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
+import '../../widgets/states.dart';
 import '../../widgets/sub_page.dart';
 
 /// حركة الصنف — every invoice the item was on, buying and selling, newest
@@ -127,7 +128,12 @@ class _ItemHistoryScreenState extends ConsumerState<ItemHistoryScreen> {
       title: 'حركة الصنف',
       subtitle: item.name,
       body: _loading
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+          // The page opens on the shape of what is coming: the stat card and
+          // the list under it, not a spinner in the middle of nothing.
+          ? const Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: ListSkeleton(rows: 5, height: 54),
+            )
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               children: [
