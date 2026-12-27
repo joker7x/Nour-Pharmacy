@@ -33,6 +33,10 @@ class InvoicesScreen extends ConsumerStatefulWidget {
 }
 
 class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
+  /// The last thing this screen could not do, kept above the reel until he
+  /// dismisses it.
+  String? _notice;
+
   /// What he is looking at: a stretch of days, a number, a state, an item.
   late InvoiceFilter _filter = widget.initialFilter ?? const InvoiceFilter();
 
@@ -264,6 +268,12 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                     children: [
                       Column(
                         children: [
+                          if (_notice != null)
+                            ErrorCard(
+                              message: _notice!,
+                              onRetry: () =>
+                                  setState(() => _notice = null),
+                            ),
                           // The filter stays visible while it is on: a sheet
                           // that closes and leaves no trace made the archive
                           // look empty for no reason.
@@ -662,9 +672,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('ماحصلش المشاركة — ${plainError(error)}')),
-      );
+      setState(() => _notice = 'ماحصلش المشاركة — ${plainError(error)}');
     }
   }
 
@@ -868,9 +876,8 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       await ref.read(returnSaleProvider)(ticket.id);
     } on StateError {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الفاتورة دي مرتجعة قبل كده')),
-      );
+      setState(() =>
+          _notice = 'الفاتورة دي مرتجعة قبل كده — مفيش حاجة اتغيرت');
       _reload(focusId: ticket.id);
       return;
     }
