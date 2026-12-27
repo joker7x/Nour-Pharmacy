@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
@@ -225,10 +226,16 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
       // Stays on the screen under the box he scanned into, with the code he
       // scanned, until the next scan or a tap. A bar at the bottom was gone
       // before he looked up from the scanner.
+      // A different answer for a miss, so he knows without looking down.
+      HapticFeedback.heavyImpact();
       setState(() => _notice = 'مفيش صنف بالباركود $code');
       return;
     }
     setState(() => _notice = null);
+    // The scanner is in his hand and the item is behind it: the phone answers
+    // before the line appears, so he is not waiting to know if it read.
+    HapticFeedback.selectionClick();
+    SystemSound.play(SystemSoundType.click);
     ref.read(saleControllerProvider.notifier).scan(item);
   }
 
@@ -403,6 +410,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                             trailing:
                                 Icon(Icons.add_circle, color: palette.accent),
                             onTap: () {
+                              HapticFeedback.selectionClick();
                               controller.scan(item);
                               _search.clear();
                               setState(() => _results = const []);
