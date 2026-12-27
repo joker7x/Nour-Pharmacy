@@ -1500,6 +1500,18 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
 
+  @override
+  Future<int> unreadableOutboxCount() async {
+    final rows = await db.select(db.syncOutbox).get();
+    var count = 0;
+    for (final row in rows) {
+      if (syncEntityFromWire(row.entity) != null) continue;
+      if (await _entityOfId(row.entityId) != null) continue;
+      count++;
+    }
+    return count;
+  }
+
   /// Which table an outbox row belongs to, asked of this phone's own data.
   Future<SyncEntity?> _entityOfId(String id) async {
     if (await ticketById(id) != null) return SyncEntity.ticket;

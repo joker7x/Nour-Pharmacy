@@ -701,6 +701,9 @@ class MemoryPharmacyStore implements PharmacyStore {
       .toSet();
 
   @override
+  Future<int> unreadableOutboxCount() async => 0;
+
+  @override
   Future<void> enqueue(SyncOutboxEntry entry) async {
     _outbox.add(SyncOutboxEntry(
       id: ++_outboxSequence,

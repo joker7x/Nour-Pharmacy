@@ -256,6 +256,12 @@ abstract class PharmacyStore {
   Future<void> enqueue(SyncOutboxEntry entry);
   Future<List<SyncOutboxEntry>> pendingOutbox();
 
+  /// Rows in the queue whose name this build cannot read and whose record it
+  /// cannot find on the phone. They stay where they are: he is the one who
+  /// decides what to do with them, so the screen says how many there are
+  /// instead of the number quietly shrinking.
+  Future<int> unreadableOutboxCount();
+
   /// Takes a row out of the queue once the server has it. The queue is the
   /// only thing that knows what still needs to go up, so a row leaves it only
   /// when the server said yes.

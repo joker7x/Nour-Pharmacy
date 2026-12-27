@@ -39,6 +39,11 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   /// throws. Empty means it has not stopped.
   String? _pushError;
 
+  /// Rows in the queue this build cannot name and cannot place. They stay in
+  /// the queue: he decides what happens to them, so the screen counts them
+  /// instead of the number quietly going down.
+  int _unreadable = 0;
+
 
   @override
   void initState() {
@@ -50,6 +55,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
       _load() async {
     final store = ref.read(storeProvider);
     _pushError = await store.syncValue('sync.push.error');
+    _unreadable = await store.unreadableOutboxCount();
     final totals = await store.importTotals();
     final items = (await store.allItems()).length;
     final local =
@@ -142,6 +148,38 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                         fontWeight: FontWeight.w600,
                         color: state.$3)),
               ),
+              // Only when there is something to say: a zero is not news, and
+              // this line is about rows that are stuck, not a statistic.
+              if (_unreadable > 0) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: palette.warm,
+                    borderRadius: BorderRadius.circular(Radii.card),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.report_gmailerrorred_rounded,
+                          size: 16, color: palette.onWarm),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${groupDigits(_unreadable)} سطر في الطابور محتاج '
+                          'مراجعة — سايبناه زي ما هو ومش هيتشال لوحده.',
+                          textDirection: TextDirection.rtl,
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.35,
+                              fontWeight: FontWeight.w600,
+                              color: palette.onWarm),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           );
         },
