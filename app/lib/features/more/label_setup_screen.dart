@@ -21,6 +21,7 @@ import '../../data/providers.dart';
 import '../../data/revision.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
+import '../../widgets/notice.dart';
 import '../../widgets/swipe_back.dart';
 import 'add_field_sheet.dart';
 import 'sticker_drag_layer.dart';
@@ -76,7 +77,13 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
   }
 
   @override
+  /// What went right, said in the page: the sticker sheet is long and a bar at
+  /// the bottom would cover the very buttons he is pressing.
+  final NoticeController _line = NoticeController();
+
+  @override
   void dispose() {
+    _line.dispose();
     _shopName.dispose();
     _expiry.dispose();
     _docCustom.dispose();
@@ -365,8 +372,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
               mimeType: 'text/plain', name: name)
           .saveTo(where.path);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('اتصدّر: ${where.path.split('/').last}')));
+      _line.say('اتصدّر: ${where.path.split('/').last}');
     } catch (error) {
       if (!mounted) return;
       setState(() => _notice = 'مقدرتش أصدّر — ${plainError(error)}');
@@ -388,9 +394,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     if (!mounted) return;
     setState(() => _saved = list);
     if (quiet) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('اتحفظ — وهيتطبق على كل الأصناف')),
-    );
+    _line.say('اتحفظ — وهيتطبق على كل الأصناف');
   }
 
   Future<void> _pickItem() async {
@@ -452,9 +456,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     setState(() => _item = fresh.copyWith(itemCode: free));
     await _draw();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('اتعمل كود للصنف: $free — واتحفظ في الصنف')),
-    );
+    _line.say('اتعمل كود للصنف: $free — واتحفظ في الصنف');
   }
 
   bool get _itemHasCode {
@@ -477,13 +479,9 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     );
     if (!mounted) return;
     setState(() => _printing = false);
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(
-        content: Text(result.ok
-            ? 'اتبعت للطابعة: $_copies ليبل'
-            : (result.message ?? 'مفيش رد من الطابعة')),
-      ));
+    _line.say(result.ok
+        ? 'اتبعت للطابعة: $_copies ليبل'
+        : (result.message ?? 'مفيش رد من الطابعة'));
   }
 
   @override
@@ -501,6 +499,7 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
                   message: _notice!,
                   onRetry: () => setState(() => _notice = null),
                 ),
+              NoticeLine(controller: _line),
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
