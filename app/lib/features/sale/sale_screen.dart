@@ -292,39 +292,23 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _search,
-                      textInputAction: TextInputAction.search,
-                      onChanged: _searchItems,
-                      decoration: const InputDecoration(
-                        hintText: 'ابحث بالاسم أو الباركود',
-                        prefixIcon: Icon(Icons.search, size: 20),
-                      ),
-                    ),
+              child: TextField(
+                controller: _search,
+                textInputAction: TextInputAction.search,
+                onChanged: _searchItems,
+                // One field does both: typing finds the item, and the scanner
+                // is the same box's other half. The big blue button that used
+                // to sit beside it was a second primary action on a screen
+                // that only needs one.
+                decoration: InputDecoration(
+                  hintText: 'ابحث بالاسم أو الباركود',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  suffixIcon: IconButton(
+                    tooltip: 'سكان الباركود',
+                    onPressed: _addByBarcode,
+                    icon: const Icon(Icons.qr_code_scanner, size: 22),
                   ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    height: 52,
-                    child: FilledButton(
-                      onPressed: _addByBarcode,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(96, 52),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.qr_code_scanner, size: 20),
-                          SizedBox(width: 6),
-                          Text('سكان'),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
             // The customer, when he names one: a sale to a name is still
