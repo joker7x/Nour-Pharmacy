@@ -8,6 +8,7 @@ import '../../data/arabic_counts.dart';
 import '../../data/shortages.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart';
+import '../../widgets/states.dart';
 import '../../widgets/sub_page.dart';
 
 /// نواقص الأدوية — his paper notebook, on the phone. Every day is its own
@@ -442,9 +443,10 @@ class _ShortagesScreenState extends ConsumerState<ShortagesScreen> {
   Widget _underLimit(List<Item> short) {
     final palette = kPalette;
     if (short.isEmpty) {
-      return Center(
-        child: Text('مفيش أصناف تحت الحد',
-            style: TextStyle(fontSize: 14, color: palette.muted)),
+      return const EmptyState(
+        icon: Icons.check_circle_outline,
+        title: 'مفيش أصناف تحت الحد',
+        reason: 'كل صنف عنده رصيد فوق حد الطلب بتاعه',
       );
     }
     return ListView.separated(

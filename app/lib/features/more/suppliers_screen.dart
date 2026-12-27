@@ -9,6 +9,7 @@ import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show todayKey;
 import '../../widgets/sub_page.dart';
+import '../../widgets/states.dart';
 
 /// الموردون — page 11. The suppliers on file with what each one took this
 /// month, all of it cash.
@@ -132,10 +133,13 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
               ),
               Expanded(
                 child: rows.isEmpty
-                    ? Center(
-                        child: Text('مفيش ${kSuppliers.many} لسه',
-                            style:
-                                TextStyle(fontSize: 14, color: palette.muted)))
+                    ? EmptyState(
+                        icon: Icons.local_shipping_outlined,
+                        title: 'مفيش ${kSuppliers.many} لسه',
+                        reason: needle.trim().isEmpty
+                            ? null
+                            : 'بحث «${needle.trim()}»',
+                      )
                     : ListView.builder(
                         padding: EdgeInsets.zero,
                         itemCount: rows.length + (firstCold > 0 ? 1 : 0),

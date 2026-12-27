@@ -9,6 +9,7 @@ import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show todayKey;
 import '../../widgets/sub_page.dart';
+import '../../widgets/states.dart';
 
 /// العملاء — page 14. A record of who buys, not a ledger of who owes: every
 /// sale is cash, so there is no balance and no account to settle.
@@ -143,10 +144,11 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
               ),
               Expanded(
                 child: rows.isEmpty
-                    ? Center(
-                        child: Text('مفيش عملاء مسجلين لسه',
-                            style: TextStyle(
-                                fontSize: 14, color: palette.muted)))
+                    ? EmptyState(
+                        icon: Icons.people_outline,
+                        title: 'مفيش عملاء مسجلين لسه',
+                        reason: _tab == 1 ? 'النهاردة' : null,
+                      )
                     : ListView.builder(
                         padding: EdgeInsets.zero,
                         itemCount: rows.length,
