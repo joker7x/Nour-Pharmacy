@@ -212,7 +212,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: ListView(
                     padding: EdgeInsets.zero,
                     children: [
-                      SectionTitle('النهاردة',
+                      // What wants him now, first: the two counts that mean
+                      // work to do. The day's money and its average are on the
+                      // tiles above - the same numbers twice made the screen
+                      // read as a report instead of a counter.
+                      SectionTitle('محتاج تصرف',
                           trailing: const SizedBox.shrink()),
                       _TodayRow(
                         icon: Icons.error_outline,
@@ -229,27 +233,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         value: '${s?.expiring ?? 0}',
                         alert: (s?.expiring ?? 0) > 0,
                         onTap: () => context.go('/more'),
-                      ),
-                      _TodayRow(
-                        icon: Icons.payments_outlined,
-                        title: 'مبيعات نقدية',
-                        note:
-                            'كل البيع كاش · ${s?.count ?? 0} ${invoicesWord(s?.count ?? 0)}',
-                        value: (s?.total ?? Money.zero).grouped,
-                        onTap: () => context.go('/invoices'),
-                      ),
-                      _TodayRow(
-                        icon: Icons.receipt_long_outlined,
-                        title: 'متوسط الفاتورة',
-                        note: 'اليوم',
-                        value: (s?.average ?? Money.zero).grouped,
-                        onTap: () => context.go('/invoices'),
                         last: true,
                       ),
                       SectionTitle('آخر الفواتير',
                           trailing: Text('اليوم',
                               style: TextStyle(
-                                  fontSize: 12, color: palette.accent))),
+                                  fontSize: 12, color: palette.muted))),
                       if ((s?.tickets ?? const []).isEmpty)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
@@ -418,7 +407,9 @@ class _TodayRow extends StatelessWidget {
                 style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: alert ? palette.danger : palette.ink,
+                    // Amber, not red: a shortage and a near expiry are
+                    // work to do, not damage. Red is kept for danger.
+                    color: alert ? palette.warn : palette.ink,
                     letterSpacing: -0.4)),
             const SizedBox(width: 6),
             Icon(Icons.chevron_left, size: 18, color: palette.muted),

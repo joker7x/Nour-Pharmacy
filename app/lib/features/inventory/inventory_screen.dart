@@ -550,6 +550,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                 balance.negative || item.stockPacks <= 0;
                             return RepaintBoundary(
                                 child: InkWell(
+                              // Everything the three dots held lives here now:
+                              // a row carries one chevron, and no function left
+                              // with the dots.
+                              onLongPress: () => _rowActions(item),
                               onTap: () async {
                                 final saved = await context.push<Item>('/item',
                                     extra: item);
@@ -666,41 +670,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                                 fontSize: 11.5,
                                                 color: palette.muted)),
                                       ),
-                                    // The row's own menu: everything he can do
-                                    // to this item without leaving the page.
-                                    PopupMenuButton<String>(
-                                      padding: EdgeInsets.zero,
-                                      icon: Icon(Icons.more_vert,
-                                          size: 18, color: palette.muted),
-                                      onSelected: (what) async {
-                                        switch (what) {
-                                          case 'open':
-                                            await context.push<Item>('/item',
-                                                extra: item);
-                                          case 'edit':
-                                            await context.push<Item>(
-                                                '/item-edit',
-                                                extra: item);
-                                          case 'history':
-                                            await context.push<void>(
-                                                '/item-history',
-                                                extra: item);
-                                        }
-                                        if (!mounted) return;
-                                        _loadProgressive();
-                                      },
-                                      itemBuilder: (_) => const [
-                                        PopupMenuItem(
-                                            value: 'open',
-                                            child: Text('افتح الصنف')),
-                                        PopupMenuItem(
-                                            value: 'edit',
-                                            child: Text('عدّل الصنف')),
-                                        PopupMenuItem(
-                                            value: 'history',
-                                            child: Text('حركة الصنف')),
-                                      ],
-                                    ),
+                                    // One chevron, pointing into the page:
+                                    // the row opens the item. The three
+                                    // actions are on a long press.
+                                    Icon(Icons.chevron_left,
+                                        size: 18, color: palette.muted),
                                   ],
                                 ),
                               ),
@@ -830,6 +804,50 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     _loadProgressive();
   }
 
+  /// The row's own menu, on a long press: everything he can do to this item
+  /// without leaving the page. The three dots are gone from the row - one
+  /// chevron is all a row wears now - so this is where those functions live.
+  Future<void> _rowActions(Item item) async {
+    final palette = kPalette;
+    final what = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: palette.surface,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(Icons.open_in_new, size: 20, color: palette.ink),
+              title: const Text('افتح الصنف'),
+              onTap: () => Navigator.of(sheet).pop('open'),
+            ),
+            ListTile(
+              leading: Icon(Icons.edit_outlined, size: 20, color: palette.ink),
+              title: const Text('عدّل الصنف'),
+              onTap: () => Navigator.of(sheet).pop('edit'),
+            ),
+            ListTile(
+              leading: Icon(Icons.history, size: 20, color: palette.ink),
+              title: const Text('حركة الصنف'),
+              onTap: () => Navigator.of(sheet).pop('history'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || what == null) return;
+    switch (what) {
+      case 'open':
+        await context.push<Item>('/item', extra: item);
+      case 'edit':
+        await context.push<Item>('/item-edit', extra: item);
+      case 'history':
+        await context.push<void>('/item-history', extra: item);
+    }
+    if (!mounted) return;
+    _loadProgressive();
+  }
+
   /// One filter chip: the name, and the number of rows under it when it has
   /// one. It shrinks its own label before it lets the row wrap.
   /// The two things that tell two same-name boxes apart: the company and the
@@ -851,14 +869,14 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     final palette = kPalette;
     if (item.stockPacks <= 0) return ('خلص', palette.danger);
     if (isShortage(item, moved)) {
-      return ('قرب يخلص', const Color(0xFF9A6200));
+      return ('قرب يخلص', palette.warn);
     }
     final days = daysToExpiry(item.expiryDate, now);
     if (days <= 90) {
       final date = item.expiryDate ?? '';
       final month = date.length >= 7 ? date.substring(5, 7) : '';
       final year = date.length >= 4 ? date.substring(2, 4) : '';
-      return ('ينتهي $month/$year', palette.accent);
+      return ('ينتهي $month/$year', palette.warn);
     }
     return ('تمام', palette.muted);
   }
