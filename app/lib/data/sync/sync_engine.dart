@@ -146,14 +146,14 @@ class SyncEngine {
       final ops = <Map<String, dynamic>>[];
       final byId = <String, SyncOutboxEntry>{};
       for (final entry in slice) {
-        final opId =
-            '$device:${entry.entity.name}:${entry.entityId}:${entry.rev}';
+        final opId = '$device:${syncEntityWire(entry.entity)}:'
+            '${entry.entityId}:${entry.rev}';
         byId[opId] = entry;
         ops.add({
           'id': opId,
-          'entity': entry.entity.name,
+          'entity': syncEntityWire(entry.entity),
           'entityId': entry.entityId,
-          'action': entry.action.name,
+          'action': syncActionWire(entry.action),
           'rev': entry.rev,
           'payload': jsonDecode(entry.payload),
           'at': entry.createdAt,

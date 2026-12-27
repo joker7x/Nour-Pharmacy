@@ -1455,9 +1455,9 @@ class DriftPharmacyStore implements PharmacyStore {
   Future<void> enqueue(SyncOutboxEntry entry) async {
     await db.into(db.syncOutbox).insert(
           SyncOutboxCompanion.insert(
-            entity: entry.entity.name,
+            entity: syncEntityWire(entry.entity),
             entityId: entry.entityId,
-            action: entry.action.name,
+            action: syncActionWire(entry.action),
             payload: entry.payload,
             createdAt: entry.createdAt,
             attempts: Value(entry.attempts),
@@ -1500,23 +1500,45 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
 
+  /// Which table an outbox row belongs to, asked of this phone's own data.
+  Future<SyncEntity?> _entityOfId(String id) async {
+    if (await ticketById(id) != null) return SyncEntity.ticket;
+    if (await purchaseById(id) != null) return SyncEntity.purchase;
+    if (await itemById(int.tryParse(id) ?? -1) != null) return SyncEntity.item;
+    if (await vendorById(int.tryParse(id) ?? -1) != null) {
+      return SyncEntity.vendor;
+    }
+    return null;
+  }
+
   @override
   Future<List<SyncOutboxEntry>> pendingOutbox() async {
     final rows = await (db.select(db.syncOutbox)
           ..orderBy([(t) => OrderingTerm(expression: t.id)]))
         .get();
-    return rows
-        .map((row) => SyncOutboxEntry(
-              id: row.id,
-              entity: SyncEntity.values.byName(row.entity),
-              entityId: row.entityId,
-              action: SyncAction.values.byName(row.action),
-              payload: row.payload,
-              createdAt: row.createdAt,
-              attempts: row.attempts,
-              lastError: row.lastError,
-              rev: row.rev,
-            ))
-        .toList();
+    final entries = <SyncOutboxEntry>[];
+    for (final row in rows) {
+      final action = syncActionFromWire(row.action) ?? SyncAction.upsert;
+      // A row written by a build that named things differently (an obfuscated
+      // release) carries a name this build cannot read. The record it points at
+      // is still in this phone's own tables, so the queue is repaired from the
+      // id rather than the row being thrown away: a sale he rang up must reach
+      // the server.
+      final entity = syncEntityFromWire(row.entity) ??
+          await _entityOfId(row.entityId);
+      if (entity == null) continue;
+      entries.add(SyncOutboxEntry(
+        id: row.id,
+        entity: entity,
+        entityId: row.entityId,
+        action: action,
+        payload: row.payload,
+        createdAt: row.createdAt,
+        attempts: row.attempts,
+        lastError: row.lastError,
+        rev: row.rev,
+      ));
+    }
+    return entries;
   }
 }

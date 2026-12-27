@@ -98,7 +98,8 @@ void main() {
   testWidgets('a phone ahead of the server says how much is left',
       (tester) async {
     await open(tester, await shop(tickets: 5), client: _Client(tickets: 3));
-    expect(find.text('فاضل 2 فاتورة تطلع للسيرفر.'), findsOneWidget);
+    // Two takes the dual: «فاضل 2 فاتورتين».
+    expect(find.text('فاضل 2 فاتورتين تطلع للسيرفر.'), findsOneWidget);
   });
 
   testWidgets('an unlinked phone says so instead of showing zeros',
