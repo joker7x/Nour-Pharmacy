@@ -8,6 +8,7 @@ import '../../data/shop_stats.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show invoicesWord, todayKey;
 import '../../widgets/notice.dart';
+import '../../widgets/states.dart';
 import '../../widgets/sub_page.dart';
 import '../../widgets/range_sheet.dart';
 
@@ -200,6 +201,31 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         final rate = totals.net.piasters == 0
             ? '0.0%'
             : '${(totals.profit.piasters * 1000 / totals.net.piasters).round() / 10}%';
+
+        // Nothing has arrived yet: the page shows its own shape instead of a
+        // report full of zeros, which he could read as a real day.
+        if (!snapshot.hasData &&
+            snapshot.connectionState == ConnectionState.waiting) {
+          return SubPage(
+            notice: NoticeLine(controller: _notice),
+            title: _title,
+            subtitle: '$_range · التقارير والأرباح',
+            tabs: _periods,
+            tab: _tab,
+            onTab: (value) {
+              setState(() {
+                _tab = value;
+                _from = null;
+                _to = null;
+                _totals = _load(value);
+              });
+            },
+            body: const Padding(
+              padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: ListSkeleton(rows: 6, height: 62),
+            ),
+          );
+        }
 
         return SubPage(
           notice: NoticeLine(controller: _notice),
