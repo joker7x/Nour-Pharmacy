@@ -6,6 +6,7 @@ import '../../data/providers.dart';
 import '../../data/sales_ranking.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
+import '../../widgets/states.dart';
 
 /// الأصناف اللي بتتحرك — what his own till sold, most moved first.
 ///
@@ -113,16 +114,10 @@ class _FastMoversScreenState extends ConsumerState<FastMoversScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
                 : _ranked.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            'مفيش مبيعات في الفترة دي.',
-                            textAlign: TextAlign.end,
-                            style:
-                                TextStyle(fontSize: 13, color: palette.muted),
-                          ),
-                        ),
+                    ? EmptyState(
+                        icon: Icons.insights,
+                        title: 'مفيش مبيعات في الفترة دي',
+                        reason: 'الفترة المختارة',
                       )
                     : ListView.separated(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

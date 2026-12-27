@@ -7,6 +7,7 @@ import '../../data/arabic_counts.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common.dart' show daysToExpiry;
 import '../../widgets/sub_page.dart';
+import '../../widgets/states.dart';
 import 'discount_sheet.dart';
 
 /// أصناف بتنتهي قريب — page 12. The shelf by expiry date, the nearest first,
@@ -74,9 +75,13 @@ class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
           tab: _tab,
           onTab: (value) => setState(() => _tab = value),
           body: rows.isEmpty
-              ? Center(
-                  child: Text('مفيش أصناف في الفترة دي',
-                      style: TextStyle(fontSize: 14, color: palette.muted)))
+              ? EmptyState(
+                  icon: Icons.event_busy_outlined,
+                  title: 'مفيش أصناف في الفترة دي',
+                  reason: const ['خلال 90 يوم', 'خلال 30 يوم', 'منتهية'][_tab],
+                  actionLabel: _tab == 0 ? null : 'خلال 90 يوم',
+                  onAction: _tab == 0 ? null : () => setState(() => _tab = 0),
+                )
               : ListView.builder(
                   padding: EdgeInsets.zero,
                   itemCount: rows.length,

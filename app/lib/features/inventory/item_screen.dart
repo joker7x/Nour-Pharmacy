@@ -10,6 +10,7 @@ import '../../data/generated_code.dart';
 import '../../data/balance_text.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
+import '../../widgets/states.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sub_page.dart';
 import '../purchase/purchase_controller.dart';
@@ -400,12 +401,15 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                 return const SizedBox(height: 60);
               }
               if (rows.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Center(
-                    child: Text('مفيش حركة على الصنف',
-                        style:
-                            TextStyle(fontSize: 13, color: palette.muted)),
+                // Nothing to filter here and nothing to undo: the item simply
+                // has not moved yet, and the card says so instead of leaving a
+                // grey sentence in the middle of the page.
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: EmptyState(
+                    icon: Icons.timeline,
+                    title: 'مفيش حركة على الصنف',
+                    reason: 'لسه محصلش بيع ولا شراء ولا جرد للصنف ده',
                   ),
                 );
               }
