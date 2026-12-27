@@ -338,7 +338,10 @@ class _DrawerBookScreenState extends ConsumerState<DrawerBookScreen> {
     await store.insertExpenseIfAbsent(Expense(
       id: 'drawer-${_shift.date}-$stamp-${typed.piasters}-'
           '${intoDrawer ? 'in' : 'out'}',
-      date: _keyOf(now),
+      // The line belongs to the page he is writing it on, not to whatever
+      // today happens to be: a shift page opened later must still land its
+      // own day, or the day's drawer total will not tie.
+      date: _shift.date,
       time: stamp,
       amount: typed,
       kind: intoDrawer ? kDrawerInKind : 'general',
