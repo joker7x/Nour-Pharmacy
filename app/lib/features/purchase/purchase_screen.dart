@@ -17,6 +17,7 @@ import 'purchase_line_sheet.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
+import '../../widgets/notice.dart';
 import '../../widgets/states.dart';
 import '../../widgets/nav.dart';
 import 'purchase_controller.dart';
@@ -71,9 +72,12 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     }
   }
 
+  final NoticeController _notice = NoticeController();
+
   @override
   void dispose() {
     invoiceOpen.value = false;
+    _notice.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -151,13 +155,9 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     final below = ref.read(purchaseControllerProvider).belowMinimum;
     _search.clear();
     setState(() => _results = const []);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(below
-            ? 'تم حفظ الفاتورة ${invoice.grandTotal.grouped} — أقل من الحد الأدنى'
-            : 'تم حفظ الفاتورة ${invoice.grandTotal.grouped}'),
-      ),
-    );
+    _notice.say(below
+        ? 'تم حفظ الفاتورة ${invoice.grandTotal.grouped} — أقل من الحد الأدنى'
+        : 'تم حفظ الفاتورة ${invoice.grandTotal.grouped}');
   }
 
   /// The vendor, the supplier's invoice number and clearing the lines all live
@@ -237,6 +237,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                 message: _error!,
                 onRetry: () => setState(() => _error = null),
               ),
+            NoticeLine(controller: _notice),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
               child: Row(
