@@ -345,9 +345,17 @@ class StateTag extends StatelessWidget {
             decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
           ),
           const SizedBox(width: 4),
-          Text(label,
+          // A long state word in a narrow column shrinks instead of pushing
+          // the row past its edge.
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                  fontSize: 9.5, fontWeight: FontWeight.w700, color: fg)),
+                  fontSize: 9.5, fontWeight: FontWeight.w700, color: fg),
+            ),
+          ),
         ],
       ),
     );
