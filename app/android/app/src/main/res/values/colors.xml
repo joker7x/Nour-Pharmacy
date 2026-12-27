@@ -3,4 +3,7 @@
     <!-- The app's own background, so the window before the first frame is the
          pharmacy's colour and not a white page with Flutter's logo on it. -->
     <color name="launch_background">#E8ECF1</color>
+    <!-- The adaptive icon's back layer. The mark itself is the designer's
+         foreground, kept inside the safe circle on every mask. -->
+    <color name="ic_launcher_background">#1F2630</color>
 </resources>
