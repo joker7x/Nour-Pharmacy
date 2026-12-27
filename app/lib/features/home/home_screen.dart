@@ -207,7 +207,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ],
                   ),
                 ),
-                _Tiles(summary: s),
+                _Money(summary: s),
                 Expanded(
                   child: ListView(
                     padding: EdgeInsets.zero,
@@ -249,25 +249,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       for (final ticket
                           in (s?.tickets ?? const <PosTicket>[]).take(5))
                         _TicketRow(ticket: ticket),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-                        child: FilledButton(
-                          onPressed: () async {
-                            await context.push('/sale');
-                            _reload();
-                          },
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.shopping_cart_outlined, size: 18),
-                              SizedBox(width: 8),
-                              Text('بيع جديد'),
-                            ],
-                          ),
-                        ),
-                      ),
                     ],
                   ),
+                ),
+                // The till is one tap from anywhere on this screen and it
+                // never scrolls away: the action is pinned under the list, so
+                // the screen has no dead space above a button he has to hunt
+                // for after scrolling.
+                _SellBar(
+                  onSell: () async {
+                    await context.push('/sale');
+                    _reload();
+                  },
                 ),
               ],
             );
@@ -278,67 +271,104 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-class _Tiles extends StatelessWidget {
-  const _Tiles({this.summary});
+/// The day in one number. The three tiles that used to sit here said the
+/// same thing three ways - the net, the count and the average - and the list
+/// under them said two of them again. What is left is the figure he actually
+/// watches, and one thin line that says how it was made.
+class _Money extends StatelessWidget {
+  const _Money({this.summary});
 
   final _DaySummary? summary;
 
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
+    final total = summary?.total ?? Money.zero;
+    final count = summary?.count ?? 0;
     return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
       decoration: BoxDecoration(
-        border: Border.symmetric(
-          horizontal: BorderSide(color: palette.line),
-        ),
+        border: Border(bottom: BorderSide(color: palette.line)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          _tile(
-              palette,
-              'صافي مبيعات اليوم',
-              (summary?.total ?? Money.zero).grouped,
-              '${summary?.count ?? 0} ${invoicesWord(summary?.count ?? 0)}'),
-          _tile(palette, 'أصناف بالمخزن', '${summary?.items ?? 0}',
-              '${summary?.lowStock ?? 0} ناقص'),
-          _tile(palette, 'متوسط الفاتورة',
-              (summary?.average ?? Money.zero).grouped, 'اليوم'),
+          Text('صافي مبيعات اليوم',
+              style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: palette.muted)),
+          const SizedBox(height: 2),
+          Text(
+            total.grouped,
+            maxLines: 1,
+            style: TextStyle(
+                fontSize: 38,
+                height: 1.1,
+                fontWeight: FontWeight.w800,
+                color: palette.ink,
+                letterSpacing: -1.4),
+          ),
+          const SizedBox(height: 8),
+          // One line, not a bar of invented categories: every sale this till
+          // takes is cash, and the count is what tells him how the day went.
+          Container(
+            height: 4,
+            decoration: BoxDecoration(
+              color: count > 0 ? palette.accent : palette.line,
+              borderRadius: BorderRadius.circular(Radii.pill),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Text('كل البيع كاش',
+                  style: TextStyle(fontSize: 11, color: palette.muted)),
+              const Spacer(),
+              Text('$count ${invoicesWord(count)}',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: palette.ink,
+                      fontFeatures: const [FontFeature.tabularFigures()])),
+            ],
+          ),
         ],
       ),
     );
   }
+}
 
-  Widget _tile(Palette palette, String label, String value, String hint) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: BoxDecoration(
-          border: Border(
-            right: BorderSide(color: palette.line),
+/// The pinned strip under the list: the till, and nothing else competing
+/// with it.
+class _SellBar extends StatelessWidget {
+  const _SellBar({required this.onSell});
+
+  final Future<void> Function() onSell;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        border: Border(top: BorderSide(color: palette.line)),
+      ),
+      child: SizedBox(
+        height: Sizes.button,
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: onSell,
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.shopping_cart_outlined, size: 18),
+              SizedBox(width: 8),
+              Text('بيع جديد'),
+            ],
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: palette.muted)),
-            const SizedBox(height: 2),
-            Text(value,
-                maxLines: 1,
-                style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    color: palette.ink,
-                    letterSpacing: -0.8)),
-            Text(hint,
-                maxLines: 1,
-                style: TextStyle(fontSize: 9.5, color: palette.muted)),
-          ],
         ),
       ),
     );
