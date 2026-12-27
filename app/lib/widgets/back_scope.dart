@@ -7,6 +7,7 @@ import '../features/purchase/purchase_controller.dart';
 import '../features/sale/sale_controller.dart';
 import '../data/arabic_counts.dart';
 import '../theme/tokens.dart';
+import 'notice.dart';
 
 /// One place that decides what the phone's back button does, so no screen can
 /// answer it differently:
@@ -30,6 +31,16 @@ class BackScope extends ConsumerStatefulWidget {
 class _BackScopeState extends ConsumerState<BackScope> {
   DateTime? _lastPress;
 
+  /// «اضغط رجوع تاني للخروج» — said in the app, above the bottom bar, instead
+  /// of a bar that covers the nav he is aiming at.
+  final NoticeController _hint = NoticeController();
+
+  @override
+  void dispose() {
+    _hint.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final path = GoRouterState.of(context).uri.path;
@@ -39,7 +50,46 @@ class _BackScopeState extends ConsumerState<BackScope> {
         if (didPop) return;
         await _handle(path);
       },
-      child: widget.child,
+      child: Stack(
+        children: [
+          widget.child,
+          // The hint sits over the page, just above the bottom bar, and takes
+          // no space and no taps when there is nothing to say.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 78,
+            child: IgnorePointer(
+              child: Center(
+                child: AnimatedBuilder(
+                  animation: _hint,
+                  builder: (context, _) {
+                    final text = _hint.text;
+                    if (text == null) return const SizedBox.shrink();
+                    return Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 24),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: kPalette.ink,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        text,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: kPalette.surface),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -131,13 +181,5 @@ class _BackScopeState extends ConsumerState<BackScope> {
     return answer ?? false;
   }
 
-  void _toast(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
+  void _toast(String message) => _hint.say(message);
 }
