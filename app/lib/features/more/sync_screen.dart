@@ -44,6 +44,12 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   /// instead of the number quietly going down.
   int _unreadable = 0;
 
+  /// Set while the background sync is running, and how long the last one took.
+  /// The push happens behind the counter now, so the screen is the only place
+  /// that can say it is working rather than stopped.
+  String _busy = '';
+  int _lastMs = 0;
+
 
   @override
   void initState() {
@@ -56,6 +62,8 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     final store = ref.read(storeProvider);
     _pushError = await store.syncValue('sync.push.error');
     _unreadable = await store.unreadableOutboxCount();
+    _busy = (await store.syncValue('sync.busy') ?? '').trim();
+    _lastMs = int.tryParse(await store.syncValue('sync.last') ?? '') ?? 0;
     final totals = await store.importTotals();
     final items = (await store.allItems()).length;
     final local =
@@ -147,6 +155,33 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: state.$3)),
+              ),
+              // The push runs behind the counter now: say so here, or a screen
+              // that is waiting looks like a screen that has stopped.
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(
+                      _busy.isNotEmpty
+                          ? Icons.sync_rounded
+                          : Icons.check_circle_outline_rounded,
+                      size: 15,
+                      color: palette.muted),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _busy.isNotEmpty
+                          ? 'المزامنة بتشتغل في الخلفية دلوقتي — تقدر تبيع عادي.'
+                          : (_lastMs > 0
+                              ? 'آخر مزامنة خدت '
+                                  '${(_lastMs / 1000).toStringAsFixed(1)} ثانية.'
+                              : 'المزامنة بتشتغل بعد ما التطبيق يفتح.'),
+                      textDirection: TextDirection.rtl,
+                      style:
+                          TextStyle(fontSize: 11.5, color: palette.muted),
+                    ),
+                  ),
+                ],
               ),
               // Only when there is something to say: a zero is not news, and
               // this line is about rows that are stuck, not a statistic.

@@ -230,7 +230,7 @@ class _BootState extends State<Boot> {
   /// again - and this time he can see which one it is instead of watching a
   /// bar that does not move.
   Future<void> _maintain(PharmacyStore store) async {
-    const total = 6;
+    const total = 5;
     var done = 0;
     final marks = <String, int>{};
     Future<void> step(String label, Future<void> Function() work) async {
@@ -285,54 +285,6 @@ class _BootState extends State<Boot> {
         });
       });
       await step('بنعمل نسخة احتياطية', () => _backupToday(store));
-      // Last, and only when this phone has enrolled: push whatever the queue
-      // still holds, then take the catalogue from the server. On a phone that
-      // was wiped this is the way its shelf comes back. It never blocks the
-      // counter and it never touches a sale in progress.
-      await step('بنزامن مع السيرفر', () async {
-        final engine = SyncEngine(store, SyncClient());
-        try {
-          final token = await engine.token();
-          if (token == null || token.isEmpty) return;
-          await engine.drain();
-          // A shop signed in on a phone that has been selling sends what it
-          // has up, once, behind the counter: items first, then the history a
-          // page at a time, resuming where it stopped if this is cut short.
-          // The first launch after linking sends everything once. Every later
-          // launch asks one cheap question — is there anything new — and does
-          // nothing at all when the answer is no.
-          if (await engine.hasNewHistory()) {
-            // Never on the first frame: the counter comes first, and the
-            // upload waits until the screen has been open and quiet for a
-            // moment. One burst, then it stops and the next launch or the
-            // next idle moment continues from the stored offset.
-            await Future<void>.delayed(const Duration(seconds: 6));
-            if (!mounted) return;
-            await engine.pushHistory(
-                maxOps: 150,
-                // He is selling or writing an invoice: stop between pages and
-                // let the next launch carry on from the cursor.
-                mayContinue: () => !invoiceOpen.value,
-                onProgress: (what, done, total) {
-                  if (!mounted) return;
-                  setState(() => _stepLabel =
-                      'بنرفع $what${total > 0 ? ' $done من $total' : ''}');
-                });
-          } else {
-            await engine.pullCatalog();
-          }
-        } catch (error) {
-          // No network, the server is down, or the server refused a batch: the
-          // queue keeps its rows and the next launch tries again — but the
-          // reason is written down, so the mirror can say it instead of the
-          // upload simply stopping.
-          try {
-            final text = plainError(error);
-            await store.setSyncValue(
-                'sync.push.error', '${DateTime.now().toIso8601String()} $text');
-          } catch (_) {}
-        }
-      });
       final diag = {
         'open': _opened,
         'total': _clock.elapsedMilliseconds,
@@ -372,6 +324,54 @@ class _BootState extends State<Boot> {
           _stepDone = total;
         });
       }
+      // The shop is his the moment the counter is down. The sync is the one
+      // step that talks to a network for twenty seconds, and it used to hold
+      // the counter up while it did: he read that as the app freezing. It runs
+      // now with nothing in front of it, and the sync screen says so.
+      unawaited(_syncBehindTheCounter(store));
+    }
+  }
+
+  /// Everything that talks to the server, run after the counter is gone.
+  ///
+  /// One burst per launch: it stops when the budget runs out or when he starts
+  /// selling, keeps its cursor, and the next launch carries on from there. No
+  /// step here is allowed to put a counter back on the glass.
+  Future<void> _syncBehindTheCounter(PharmacyStore store) async {
+    final watch = Stopwatch()..start();
+    try {
+      final engine = SyncEngine(store, SyncClient());
+      final token = await engine.token();
+      if (token == null || token.isEmpty) return;
+      // A breath after the counter: the first screen paints, then this starts.
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      await store.setSyncValue('sync.busy', DateTime.now().toIso8601String());
+      await engine.drain();
+      if (await engine.hasNewHistory()) {
+        await engine.pushHistory(
+            maxOps: 150,
+            // He is selling or writing an invoice: stop between pages and let
+            // the next launch carry on from the cursor.
+            mayContinue: () => !invoiceOpen.value);
+      } else {
+        await engine.pullCatalog();
+      }
+    } catch (error) {
+      // No network, the server is down, or the server refused a batch: the
+      // queue keeps its rows and the next launch tries again — but the reason
+      // is written down, so the mirror can say it instead of the upload simply
+      // stopping.
+      try {
+        final text = plainError(error);
+        await store.setSyncValue(
+            'sync.push.error', '${DateTime.now().toIso8601String()} $text');
+      } catch (_) {}
+    } finally {
+      watch.stop();
+      try {
+        await store.setSyncValue('sync.busy', '');
+        await store.setSyncValue('sync.last', '${watch.elapsedMilliseconds}');
+      } catch (_) {}
     }
   }
 
