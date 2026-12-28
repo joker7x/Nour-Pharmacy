@@ -230,11 +230,14 @@ Rect _paintBars(Canvas canvas, LabelDesignElement element, LabelValues values,
   // The fitter reserves the quiet zone itself, so the room it is given is the
   // whole span between the columns, not the span less white again.
   final room = (rightEdge - leftEdge).round();
+  // Two dots a module is what reads best, but it is not worth losing the bar
+  // over: a 13-digit code between the price and the expiry columns does not
+  // fit at two, so it is drawn at one rather than not drawn at all.
   final fit = fitBarcode(payload,
       room: room,
       quiet: 4,
       asked: element.symbology,
-      minModule: 2,
+      minModule: 1,
       maxModule: 2);
   if (fit == null) return Rect.zero;
   final drawn = fit.dots.toDouble();

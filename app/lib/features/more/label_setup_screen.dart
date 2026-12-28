@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
@@ -366,13 +367,17 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
     }
     final name = '${design.name.isEmpty ? 'label' : design.name}.fld';
     try {
-      final where = await getSaveLocation(suggestedName: name);
-      if (where == null) return;
-      await XFile.fromData(utf8.encode(design.toFld()),
-              mimeType: 'text/plain', name: name)
-          .saveTo(where.path);
+      // Android has no «save as» dialog: the file is written into the app's
+      // own folder and handed to the share sheet, which is how he sends it to
+      // anyone - WhatsApp, Drive, a colleague.
+      // Android has no «save as» dialog, so the folder picker is the way out:
+      // the file is written where he points, and it is his to send from there.
+      final dir = await getDirectoryPath(confirmButtonText: 'احفظ هنا');
+      if (dir == null) return;
+      final path = '$dir/$name';
+      await File(path).writeAsBytes(utf8.encode(design.toFld()), flush: true);
       if (!mounted) return;
-      _line.say('اتصدّر: ${where.path.split('/').last}');
+      _line.say('اتصدّر: $name');
     } catch (error) {
       if (!mounted) return;
       setState(() => _notice = 'مقدرتش أصدّر — ${plainError(error)}');

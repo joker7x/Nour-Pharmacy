@@ -53,6 +53,11 @@ class _BootState extends State<Boot> {
   bool _slow = false;
   Timer? _watchdog;
 
+  /// The queue is watched while the app is open, so a row saved at nine in the
+  /// morning does not wait for the next launch to reach the server.
+  Timer? _pusher;
+  bool _pushing = false;
+
   /// What the app is doing behind the open counter, and how far along it is.
   bool _maintaining = false;
   String _stepLabel = '';
@@ -80,6 +85,7 @@ class _BootState extends State<Boot> {
 
   @override
   void dispose() {
+    _pusher?.cancel();
     _watchdog?.cancel();
     super.dispose();
   }
@@ -329,6 +335,23 @@ class _BootState extends State<Boot> {
       // the counter up while it did: he read that as the app freezing. It runs
       // now with nothing in front of it, and the sync screen says so.
       unawaited(_syncBehindTheCounter(store));
+      _pusher = Timer.periodic(const Duration(seconds: 5), (_) => _pushQueue(store));
+    }
+  }
+
+  Future<void> _pushQueue(PharmacyStore store) async {
+    if (_pushing) return;
+    _pushing = true;
+    try {
+      final engine = SyncEngine(store, SyncClient());
+      final token = await engine.token();
+      if (token == null || token.isEmpty) return;
+      if (await store.pendingOutbox().then((rows) => rows.isEmpty)) return;
+      await engine.drain();
+    } catch (_) {
+      // The queue keeps its rows; the next tick tries again.
+    } finally {
+      _pushing = false;
     }
   }
 
@@ -347,15 +370,20 @@ class _BootState extends State<Boot> {
       await Future<void>.delayed(const Duration(milliseconds: 600));
       await store.setSyncValue('sync.busy', DateTime.now().toIso8601String());
       await engine.drain();
-      if (await engine.hasNewHistory()) {
-        await engine.pushHistory(
-            maxOps: 150,
-            // He is selling or writing an invoice: stop between pages and let
-            // the next launch carry on from the cursor.
-            mayContinue: () => !invoiceOpen.value);
-      } else {
-        await engine.pullCatalog();
+      // The history goes up in the same launch, page after page, until it is
+      // done: a cap of 150 operations a launch left the queue growing all day
+      // and one supplier invoice never arriving. It still stops the moment he
+      // opens an invoice to write, and picks up where it stopped.
+      var pushedAny = false;
+      for (var round = 0; round < 40; round++) {
+        if (!await engine.hasNewHistory()) break;
+        if (invoiceOpen.value) break;
+        final report = await engine.pushHistory(
+            maxOps: 500, mayContinue: () => !invoiceOpen.value);
+        if (report.pushed > 0 || report.duplicates > 0) pushedAny = true;
+        if (report.pushed == 0 && report.duplicates == 0) break;
       }
+      if (!pushedAny) await engine.pullCatalog();
     } catch (error) {
       // No network, the server is down, or the server refused a batch: the
       // queue keeps its rows and the next launch tries again — but the reason

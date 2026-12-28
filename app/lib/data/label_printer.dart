@@ -195,8 +195,13 @@ class LabelPrinter {
         template: chosen,
         pages: pages,
         pageWidthMm: design.pageWidthCm * 10,
-        pageHeightMm: design.pageHeightCm * 10,
-        cellDots: ((chosen.heightMm + chosen.gapMm) * 8).round(),
+        // The page is two labels of the roll's own pitch, nothing more: the
+        // file's 2.8 cm page carries the desktop software's margins, and the
+        // paper the printer actually feeds moves one label height at a time.
+        // Printing the file's page height here put the second sticker 1.5 mm
+        // low, and its last line landed on the edge.
+        pageHeightMm: chosen.heightMm * 2,
+        cellDots: (chosen.heightMm * 8).round(),
         leftDots: (design.leftMarginCm * 80).round(),
         cells: 2,
       );
@@ -206,8 +211,8 @@ class LabelPrinter {
           template: chosen,
           pages: 1,
           pageWidthMm: design.pageWidthCm * 10,
-          pageHeightMm: design.pageHeightCm * 10,
-          cellDots: ((chosen.heightMm + chosen.gapMm) * 8).round(),
+          pageHeightMm: chosen.heightMm * 2,
+          cellDots: (chosen.heightMm * 8).round(),
           leftDots: (design.leftMarginCm * 80).round(),
           cells: 1,
         );
@@ -326,9 +331,16 @@ class LabelPrinter {
     final saved = LabelTemplate.decodeAll(settings['label.templates'] ?? '');
     final wanted = settings['label.default'] ?? '';
     final chosen = saved.where((t) => t.name == wanted);
+    // His imported design wins over the app's own layout whenever the saved
+    // default does not name one of his templates: a sticker printed with the
+    // shipped 38 x 25 geometry on a 12.5 mm roll is the wrong label, and the
+    // design he imported is the one he asked for.
+    final designed = saved.where((t) => t.design != null);
     final base = chosen.isNotEmpty
         ? chosen.first
-        : (saved.isNotEmpty ? saved.first : LabelTemplate.shipped);
+        : designed.isNotEmpty
+            ? designed.first
+            : (saved.isNotEmpty ? saved.first : LabelTemplate.shipped);
     return base.copyWith(
         rotation: int.tryParse(settings['printer.rotation'] ?? '') ?? base.rotation);
   }
