@@ -214,7 +214,10 @@ void _paintText(Canvas canvas, String text, double x, double y, double size,
   // A line the file put close to the bottom edge, and that cannot shrink any
   // further, is lifted until it sits whole inside the sticker. Printing a name
   // with its feet cut off is worse than printing it a millimetre higher.
-  final highest = height - painter.height - 1;
+  // A millimetre and a half of white under the last line, so a line that
+  // lands near the edge still sits whole inside the sticker: on his roll the
+  // name was printed with its feet on the cut.
+  final highest = height - painter.height - 12;
   final bottom = y > highest ? highest : y;
   painter.paint(canvas, Offset(left, bottom < 0 ? 0 : bottom));
 }
@@ -240,7 +243,11 @@ Rect _paintBars(Canvas canvas, LabelDesignElement element, LabelValues values,
       minModule: 1,
       maxModule: 2);
   if (fit == null) return Rect.zero;
-  final drawn = fit.dots.toDouble();
+  // The bars fill the space between the two turned columns, whatever the
+  // module works out to: a code that fits at 112 dots inside 150 dots is
+  // drawn across the 150, at 1.34 dots a module, instead of printing small
+  // and thin in the middle of the sticker with air on both sides.
+  final drawn = (room - 8).clamp(1, room).toDouble();
   final span = rightEdge - leftEdge;
   final left = leftEdge + (span - drawn) / 2;
   final type = switch (fit.symbology) {
