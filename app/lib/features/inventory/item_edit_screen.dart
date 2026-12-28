@@ -37,6 +37,12 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
   late final TextEditingController _limit;
   late final TextEditingController _expiry;
   late final TextEditingController _stock;
+
+  /// Every barcode the box carries. The first is the one the item prints; the
+  /// rest resolve to the same item on a scan. A code may belong to one item
+  /// only, so a code already on another item is refused here, by name.
+  late final List<String> _barcodes;
+  late final TextEditingController _newBarcode;
   bool _saving = false;
 
   /// What is missing, said on the page next to the button that refused. A
@@ -59,7 +65,57 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
     _limit = TextEditingController(text: '${item?.minStockAlert ?? 10}');
     _expiry = TextEditingController(text: _monthYear(item?.expiryDate ?? ''));
     _stock = TextEditingController(text: '0');
+    final codes = <String>[];
+    for (final code in item?.barcodes ?? const <String>[]) {
+      final trimmed = code.trim();
+      if (trimmed.isNotEmpty && !codes.contains(trimmed)) codes.add(trimmed);
+    }
+    final own = (item?.itemCode ?? '').trim();
+    if (own.isNotEmpty && !codes.contains(own)) codes.insert(0, own);
+    _barcodes = codes;
+    _newBarcode = TextEditingController();
   }
+
+  /// Adds a barcode to this item, unless another item already answers to it.
+  Future<void> _addBarcode() async {
+    final palette = kPalette;
+    final code = _newBarcode.text.trim();
+    if (code.isEmpty) return;
+    if (_barcodes.contains(code)) {
+      _refuse('الباركود ده على الصنف ده بالفعل', palette);
+      return;
+    }
+    final owner = await _ownerOf(code);
+    if (owner != null) {
+      _refuse(_takenMessage(owner, code), palette);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _barcodes.add(code);
+      _newBarcode.clear();
+      _error = null;
+    });
+  }
+
+  /// The other item that already answers to [code], if there is one.
+  Future<Item?> _ownerOf(String code) async {
+    final mine = widget.item?.id;
+    final all = await ref.read(storeProvider).allItems();
+    for (final item in all) {
+      if (item.id == mine) continue;
+      if (item.itemCode.trim() == code ||
+          item.barcode == code ||
+          item.barcodes.contains(code)) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  String _takenMessage(Item owner, String code) =>
+      'الباركود $code مسجّل على «${owner.name}» (كود ${owner.itemCode}) — '
+      'احذفه من الصنف التاني الأول، وبعدين ضيفه هنا';
 
   final NoticeController _notice = NoticeController();
 
@@ -77,6 +133,7 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
       _limit,
       _expiry,
       _stock,
+      _newBarcode,
     ]) {
       controller.dispose();
     }
@@ -251,17 +308,27 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
       id = maxId + 1;
     }
     // No code is invented here. A new item starts with none, and «اعمل كود»
-    // on the item page makes one on his tap. What he types in this field is
-    // the item's barcode, in the one place that applies to every item.
+    // on the item page makes one on his tap.
     final typed = _code.text.trim();
     final existingCode = (existing?.itemCode ?? '').trim();
     final code = typed.isNotEmpty ? typed : existingCode;
-    // Keeping the code that was already there leaves the item's other
-    // barcodes alone; a genuinely new code becomes the barcode, in the one
-    // field that applies to every item.
-    final barcodes = typed.isEmpty || typed == existingCode
-        ? (base?.barcodes ?? const <String>[])
-        : <String>[typed];
+    // The list he edited, and nothing else. Checked once more against every
+    // other item here, because another page may have taken a code since the
+    // page opened: a barcode that answers to two products is a wrong sale
+    // waiting at the scanner.
+    final barcodes = <String>[
+      for (final entry in _barcodes)
+        if (entry.trim().isNotEmpty) entry.trim(),
+    ];
+    for (final entry in barcodes) {
+      final owner = await _ownerOf(entry);
+      if (owner != null) {
+        if (!mounted) return;
+        setState(() => _saving = false);
+        _refuse(_takenMessage(owner, entry), palette);
+        return;
+      }
+    }
     // Everything this page does not show is carried over from the row as it
     // is: the barcodes, the English and Arabic names, the company, the active
     // substance, the form, whether it is hidden. Editing a price used to write
@@ -414,6 +481,93 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
               ],
             ),
           ),
+          // Every code the box carries, each one removable, and one field to
+          // add another. A code that already answers to another product is
+          // refused here by name, before anything is written.
+          if (!_isNew) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              decoration: BoxDecoration(
+                color: palette.surface,
+                borderRadius: BorderRadius.circular(Radii.card),
+                border: Border.all(color: palette.line),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('باركودات الصنف (${_barcodes.length})',
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink)),
+                  const SizedBox(height: 4),
+                  for (final entry in List<String>.from(_barcodes))
+                    Row(
+                      children: [
+                        InkWell(
+                          onTap: () => setState(() {
+                            _barcodes.remove(entry);
+                            _error = null;
+                          }),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Icon(Icons.close_rounded,
+                                size: 16, color: palette.danger),
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(entry,
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                                fontSize: 13,
+                                color: palette.ink,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ])),
+                        const SizedBox(width: 6),
+                        if (entry == _barcodes.first)
+                          Text('أساسي',
+                              textDirection: TextDirection.rtl,
+                              style: TextStyle(
+                                  fontSize: 10.5, color: palette.muted)),
+                      ],
+                    ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 84,
+                        height: 38,
+                        child: FilledButton(
+                          onPressed: _addBarcode,
+                          child: const Text('أضف',
+                              style: TextStyle(fontSize: 12.5)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _newBarcode,
+                          textDirection: TextDirection.ltr,
+                          keyboardType: TextInputType.number,
+                          onSubmitted: (_) => _addBarcode(),
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            hintText: 'باركود جديد',
+                            border: OutlineInputBorder(),
+                          ),
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           InsetList(
             children: [

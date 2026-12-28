@@ -45,6 +45,7 @@ class PurchaseLineInput {
       );
 
   PurchaseLineInput copyWith({
+    Item? item,
     int? packs,
     int? bonus,
     Money? publicPrice,
@@ -54,7 +55,7 @@ class PurchaseLineInput {
     String? expiryDate,
   }) {
     return PurchaseLineInput(
-      item: item,
+      item: item ?? this.item,
       packs: packs ?? this.packs,
       bonus: bonus ?? this.bonus,
       publicPrice: publicPrice ?? this.publicPrice,

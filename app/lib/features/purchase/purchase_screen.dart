@@ -567,12 +567,21 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
     final expiry =
         input.expiryDate.isEmpty ? input.item.expiryDate : input.expiryDate;
 
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: palette.line)),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(
+    return GestureDetector(
+      // A long press on the line opens the item itself: its barcodes, its
+      // price, its name. The line keeps the price he typed - only the next
+      // line for this item picks up the new one.
+      onLongPress: () async {
+        final saved = await context.push<Item>('/item-edit', extra: input.item);
+        if (saved == null || !mounted) return;
+        controller.update(widget.index, (line) => line.copyWith(item: saved));
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: palette.line)),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -644,7 +653,8 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
               _discountChip(),
             ],
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
