@@ -21,7 +21,20 @@ import '../../widgets/sub_page.dart';
 /// does a single field change. What the file does not know about is never
 /// touched.
 class MergeScreen extends ConsumerStatefulWidget {
-  const MergeScreen({super.key});
+  const MergeScreen({
+    super.key,
+    this.debugPlan,
+    this.debugBackupPath,
+    this.debugWritten,
+  });
+
+  /// Lets a render test show the numbers without the phone's file picker.
+  @visibleForTesting
+  final MergePlan? debugPlan;
+  @visibleForTesting
+  final String? debugBackupPath;
+  @visibleForTesting
+  final int? debugWritten;
 
   @override
   ConsumerState<MergeScreen> createState() => _MergeScreenState();
@@ -37,6 +50,18 @@ class _MergeScreenState extends ConsumerState<MergeScreen> {
   String _backupPath = '';
   String? _error;
   int _written = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final plan = widget.debugPlan;
+    if (plan != null) {
+      _plan = plan;
+      _fileName = 'drug-list.csv';
+    }
+    _backupPath = widget.debugBackupPath ?? '';
+    _written = widget.debugWritten ?? 0;
+  }
 
   @override
   void dispose() {
@@ -228,12 +253,16 @@ class _MergeScreenState extends ConsumerState<MergeScreen> {
   Widget _line(Palette palette, String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
+          // The label hugs the right edge and the number the left, so a long
+          // label and its number never run into each other.
+          textDirection: TextDirection.rtl,
           children: [
             Expanded(
               child: Text(label,
                   textDirection: TextDirection.rtl,
                   style: TextStyle(fontSize: 12.5, color: palette.muted)),
             ),
+            const SizedBox(width: 14),
             Text(value,
                 style: TextStyle(
                     fontSize: 13,
