@@ -32,8 +32,10 @@ class PurchaseLineInput {
         packs: packs,
         bonus: bonus,
         salesPrice: publicPrice ?? item.salesPrice,
-        // The line's money is built on سعر الجمهور: سعر الصيدلي is that price
-        // less the line's percent, and is never a separate input.
+        // The line's money is built on سعر الجمهور, and on nothing else: سعر
+        // الصيدلي is that price less the line's percent, worked out once. The
+        // item's stored cost is what he paid last time - using it as the base
+        // charged the supplier's discount twice.
         costPrice: publicPrice ?? item.salesPrice,
         discount: discount,
         // A date he typed is the line's date, as he typed it. An untouched
@@ -89,7 +91,9 @@ class PurchaseState {
             packs: line.packs,
             bonus: line.bonus,
             salesPrice: line.publicPrice,
-            costPrice: line.pharmacistPrice,
+            // Always the public price: the percent is applied to it here, and
+            // only here, so no path can discount the discount.
+            costPrice: line.publicPrice ?? line.item.salesPrice,
             discount: line.discount,
             expiryDate: line.expiryDate.isEmpty ? null : line.expiryDate,
           ))
@@ -208,9 +212,11 @@ class PurchaseController extends Notifier<PurchaseState> {
       lines.add(PurchaseLineInput(
         item: item,
         publicPrice: item.salesPrice,
-        // What he pays the supplier is the cost on the item, not the patient
-        // price: ordering from the item page must not book the box over cost.
-        pharmacistPrice: item.costPrice,
+        // The supplier's paper prints سعر الجمهور and a percent off it, so the
+        // line opens on the public price. What he paid for the last box lives
+        // on the item, not here: seeding it as the base charged the percent
+        // twice (150 -> 100.50 -> 70.35 instead of 105.00).
+        pharmacistPrice: item.salesPrice,
       ));
     }
     state = state.copyWith(lines: lines, clearError: true);

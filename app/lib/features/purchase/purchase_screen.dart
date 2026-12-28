@@ -557,7 +557,10 @@ class _PurchaseLineState extends ConsumerState<_PurchaseLine> {
       packs: input.packs,
       bonus: input.bonus,
       salesPrice: input.publicPrice,
-      costPrice: input.pharmacistPrice,
+      // One base for the whole invoice: سعر الجمهور. The percent comes off it
+      // once, in PurchaseLine.price, so the row, the sheet and the footer can
+      // never disagree.
+      costPrice: input.publicPrice ?? input.item.salesPrice,
       discount: input.discount,
       expiryDate: input.expiryDate.isEmpty ? null : input.expiryDate,
     );
