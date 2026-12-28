@@ -38,6 +38,7 @@ class _InvoiceLabelsScreenState extends ConsumerState<InvoiceLabelsScreen> {
   bool _loading = true;
   bool _printing = false;
   String? _outcome;
+  String _pageMode = 'sticker';
 
   int get _total => _lines.where((l) => l.on).fold(0, (sum, l) => sum + l.copies);
 
@@ -49,6 +50,7 @@ class _InvoiceLabelsScreenState extends ConsumerState<InvoiceLabelsScreen> {
 
   Future<void> _load() async {
     final store = ref.read(storeProvider);
+    final mode = await pageModeOf(store);
     var invoice = widget.invoice;
     if (invoice == null) {
       final recent = await store.purchasesMatching(limit: 1);
@@ -61,6 +63,7 @@ class _InvoiceLabelsScreenState extends ConsumerState<InvoiceLabelsScreen> {
         for (final line in invoice?.lines ?? const <PurchaseLine>[])
           _Line(line, line.packs < 1 ? 1 : line.packs),
       ];
+      _pageMode = mode;
       _loading = false;
     });
   }
@@ -164,6 +167,37 @@ class _InvoiceLabelsScreenState extends ConsumerState<InvoiceLabelsScreen> {
                                     ? palette.ink
                                     : palette.onHot)),
                       ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        textDirection: TextDirection.rtl,
+                        children: [
+                          Text('صفحة الطابعة',
+                              style: TextStyle(
+                                  fontSize: 11.5, color: palette.muted)),
+                          const SizedBox(width: 8),
+                          for (final option in const [
+                            ('page28', '28 مم · اتنين'),
+                            ('page25', '25 مم · اتنين'),
+                            ('sticker', '12.5 مم · واحد'),
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: ChoiceChip(
+                                label: Text(option.$2,
+                                    style: const TextStyle(fontSize: 11.5)),
+                                selected: _pageMode == option.$1,
+                                onSelected: (_) async {
+                                  setState(() => _pageMode = option.$1);
+                                  await ref
+                                      .read(storeProvider)
+                                      .setAppSetting(kLabelPageKey, option.$1);
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                     for (final row in _lines)
                       Container(
                         margin: const EdgeInsets.only(bottom: 8),

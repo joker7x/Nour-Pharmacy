@@ -33,6 +33,30 @@ class LabelPrintResult {
   bool get ok => message == null;
 }
 
+/// Pages a batch of copies becomes. Two stickers a page in the two-up modes,
+/// one in the single mode; the last page of an odd batch carries one sticker
+/// and leaves its second cell empty instead of printing a blank label. The
+/// stickers that come out are always exactly `copies`.
+({int full, int tail}) labelPageSplit(int copies, {required bool twoUp}) {
+  final count = copies < 1 ? 1 : copies;
+  if (!twoUp) return (full: count, tail: 0);
+  return (full: count ~/ 2, tail: count.isOdd ? 1 : 0);
+}
+
+/// The page height he settled on for his roll, by wire name so an obfuscated
+/// build reads back what the previous one wrote. Absent or unrecognised means
+/// one sticker a page: a page exactly one label tall leaves the printer no
+/// blank to skip over, which is the fault he reported on the two-up page.
+Future<String> pageModeOf(PharmacyStore store) async {
+  final raw = (await store.appSettings())[kLabelPageKey];
+  return raw == 'sticker' || raw == 'page25' || raw == 'page28'
+      ? raw!
+      : 'sticker';
+}
+
+/// Stored name of the page-height setting.
+const String kLabelPageKey = 'label.page';
+
 /// Prints a label on the USB printer, with no dialog and no choice of device.
 ///
 /// The device he printed on last time is remembered and used again whenever it
@@ -185,21 +209,48 @@ class LabelPrinter {
     var job = Uint8List(0);
     final int pages;
     if (design != null && !chosen.blindFeed) {
-      // One sticker per page: the printer indexes the gap on his roll and
-      // advances one label per page, so a page carrying two stickers printed
-      // its second half onto the next label - the item's name came out twice
-      // in a row and every other sticker came out blank.
-      pages = count;
-      job = labelPageJob(
-        sticker: sticker,
-        template: chosen,
-        pages: pages,
-        pageWidthMm: design.pageWidthCm * 10,
-        pageHeightMm: chosen.heightMm,
-        cellDots: (chosen.heightMm * 8).round(),
-        leftDots: (design.leftMarginCm * 80).round(),
-        cells: 1,
-      );
+      // How tall the page the printer indexes is: his paper decides, not the
+      // app. A page height that is not the roll's own is exactly what makes a
+      // printer print one sticker and skip the next, so it is a setting he can
+      // settle on his roll without waiting for a new build:
+      //   12.5 mm  one sticker a page
+      //   25 mm    two stickers a page
+      //   28 mm    two stickers a page, the height of his own design file
+      final mode = await pageModeOf(store);
+      final twoUp = mode != 'sticker';
+      final heightMm = mode == 'sticker'
+          ? chosen.heightMm
+          : mode == 'page25'
+              ? 25.0
+              : design.pageHeightCm * 10;
+      final split = labelPageSplit(count, twoUp: twoUp);
+      final buffer = BytesBuilder(copy: false);
+      if (split.full > 0) {
+        buffer.add(labelPageJob(
+          sticker: sticker,
+          template: chosen,
+          pages: split.full,
+          pageWidthMm: design.pageWidthCm * 10,
+          pageHeightMm: heightMm,
+          cellDots: (chosen.heightMm * 8).round(),
+          leftDots: (design.leftMarginCm * 80).round(),
+          cells: 2,
+        ));
+      }
+      if (split.tail > 0) {
+        buffer.add(labelPageJob(
+          sticker: sticker,
+          template: chosen,
+          pages: split.tail,
+          pageWidthMm: design.pageWidthCm * 10,
+          pageHeightMm: heightMm,
+          cellDots: (chosen.heightMm * 8).round(),
+          leftDots: (design.leftMarginCm * 80).round(),
+          cells: 1,
+        ));
+      }
+      pages = split.full + split.tail;
+      job = buffer.toBytes();
     } else {
       pages = 0;
       job = labelJob(
@@ -226,7 +277,7 @@ class LabelPrinter {
         ok: last.ok,
         message: last.ok
             ? (pages > 0
-                ? '$count ليبل في $pages صفحة، اتنين في الصفحة'
+                ? '$count ليبل في $pages صفحة'
                 : '$count ليبل في مهمة واحدة')
             : (last.message ?? '')));
     if (last.ok) {
