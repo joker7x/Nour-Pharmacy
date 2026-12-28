@@ -12,7 +12,21 @@ import 'money.dart';
 import 'drug_list.dart';
 
 /// Why a row that looked like an item was still left alone.
-enum RefusalReason { strength, pack, code }
+enum RefusalReason {
+  strength,
+  pack,
+  code,
+
+  /// One side names a strength or a pack count and the other says nothing.
+  /// Under the strict rule that silence is a doubt, not a match.
+  missing,
+
+  /// The two names carry two different forms: a syrup is not a tablet.
+  form,
+
+  /// His barcode points at more than one row of the file, and they disagree.
+  barcode,
+}
 
 /// What the smart pass would do, before a single row is written.
 class SmartMergePlan {
@@ -54,6 +68,12 @@ class SmartMergePlan {
       refused.where((r) => r.reason == RefusalReason.pack).length;
   int get refusedCode =>
       refused.where((r) => r.reason == RefusalReason.code).length;
+  int get refusedMissing =>
+      refused.where((r) => r.reason == RefusalReason.missing).length;
+  int get refusedForm =>
+      refused.where((r) => r.reason == RefusalReason.form).length;
+  int get refusedBarcode =>
+      refused.where((r) => r.reason == RefusalReason.barcode).length;
   int get priceHigher => prices.where((p) => p.file.piasters > p.his.piasters).length;
   int get priceLower => prices.where((p) => p.file.piasters < p.his.piasters).length;
   int get priceEmpty => prices.where((p) => p.his.piasters == 0).length;
@@ -214,7 +234,20 @@ NameParts readName(String? raw) {
 
 /// Plans the smart pass. Pure: it reads the shelf and the file and returns what
 /// it would write.
-SmartMergePlan planSmartMerge(List<Item> items, List<DrugRow> rows) {
+/// How much doubt the pass tolerates.
+///
+/// [loose] takes a name match when one side simply does not name a strength or
+/// a pack. [strict] treats that silence as a doubt and leaves the item for him
+/// to look at: the point of the strict pass is that no wrong box is ever
+/// written, even at the cost of filling fewer.
+enum MergeStrictness { loose, strict }
+
+SmartMergePlan planSmartMerge(
+  List<Item> items,
+  List<DrugRow> rows, {
+  MergeStrictness strictness = MergeStrictness.loose,
+}) {
+  final strict = strictness == MergeStrictness.strict;
   final byCode = <String, List<DrugRow>>{};
   final byBase = <String, List<DrugRow>>{};
   for (final row in rows) {
@@ -241,13 +274,33 @@ SmartMergePlan planSmartMerge(List<Item> items, List<DrugRow> rows) {
 
   for (final item in items) {
     DrugRow? row;
+    SmartRefusal? codeRefusal;
     for (final code in item.barcodes) {
       final hit = byCode[code];
       if (hit != null && hit.isNotEmpty) {
+        if (strict && hit.length > 1 && !_rowsAgree(hit)) {
+          // His barcode sits on several rows of the file that say different
+          // things. Picking one would be a coin toss.
+          codeRefusal = SmartRefusal(
+            itemId: item.id,
+            reason: RefusalReason.barcode,
+            rowLine: hit.first.line,
+            rowName: hit.first.englishName,
+            hisStrength: readName(item.name).strength,
+            rowStrength: readName(hit.first.englishName).strength,
+            hisPack: readName(item.name).pack,
+            rowPack: readName(hit.first.englishName).pack,
+          );
+          break;
+        }
         row = hit.first;
         byBarcode++;
         break;
       }
+    }
+    if (codeRefusal != null) {
+      refused.add(codeRefusal);
+      continue;
     }
 
     if (row == null) {
@@ -274,6 +327,51 @@ SmartMergePlan planSmartMerge(List<Item> items, List<DrugRow> rows) {
               rowPack: theirs.pack,
             );
             continue;
+          }
+          if (strict && mine.hasStrength != theirs.hasStrength) {
+            refusal ??= SmartRefusal(
+              itemId: item.id,
+              reason: RefusalReason.missing,
+              rowLine: candidate.line,
+              rowName: candidate.englishName,
+              hisStrength: mine.strength,
+              rowStrength: theirs.strength,
+              hisPack: mine.pack,
+              rowPack: theirs.pack,
+            );
+            continue;
+          }
+          if (strict && mine.hasPack != theirs.hasPack) {
+            refusal ??= SmartRefusal(
+              itemId: item.id,
+              reason: RefusalReason.missing,
+              rowLine: candidate.line,
+              rowName: candidate.englishName,
+              hisStrength: mine.strength,
+              rowStrength: theirs.strength,
+              hisPack: mine.pack,
+              rowPack: theirs.pack,
+            );
+            continue;
+          }
+          if (strict) {
+            final myForm = foldForm(item.form);
+            final theirForm = foldForm(candidate.form);
+            if (myForm.isNotEmpty &&
+                theirForm.isNotEmpty &&
+                myForm != theirForm) {
+              refusal ??= SmartRefusal(
+                itemId: item.id,
+                reason: RefusalReason.form,
+                rowLine: candidate.line,
+                rowName: candidate.englishName,
+                hisStrength: mine.strength,
+                rowStrength: theirs.strength,
+                hisPack: mine.pack,
+                rowPack: theirs.pack,
+              );
+              continue;
+            }
           }
           final strengthClash = mine.hasStrength &&
               theirs.hasStrength &&
@@ -366,6 +464,46 @@ SmartMergePlan planSmartMerge(List<Item> items, List<DrugRow> rows) {
     matchedByName: byName,
     unmatchedItems: unmatched,
   );
+}
+
+/// The form, folded to one word per kind of thing: a syrup is never a tablet.
+String foldForm(String? raw) {
+  final text = foldName(raw ?? '');
+  if (text.isEmpty) return '';
+  for (final entry in _formWords.entries) {
+    if (entry.value.contains(text)) return entry.key;
+  }
+  return text;
+}
+
+const _formWords = {
+  'tablet': {'tab', 'tabs', 'tablet', 'tablets', 'fctab', 'f c tab', 'قرص', 'اقراص', 'أقراص'},
+  'capsule': {'cap', 'caps', 'capsule', 'capsules', 'كبسوله', 'كبسولات', 'كبسولة'},
+  'syrup': {'syrup', 'syp', 'syr', 'شراب'},
+  'suspension': {'susp', 'suspension', 'معلق'},
+  'drop': {'drop', 'drops', 'قطره', 'قطارة', 'نقط'},
+  'cream': {'cream', 'كريم'},
+  'ointment': {'oint', 'ointment', 'مرهم'},
+  'gel': {'gel', 'جل'},
+  'suppository': {'supp', 'suppository', 'لبوس'},
+  'ampoule': {'amp', 'amps', 'ampoule', 'امبول', 'امبولات'},
+  'sachet': {'sachet', 'sachets', 'كيس', 'اكياس'},
+  'spray': {'spray', 'بخاخ'},
+  'injection': {'vial', 'vials', 'inj', 'فيال', 'حقن'},
+  'solution': {'solution', 'sol', 'محلول'},
+};
+
+/// Whether every row the file gives one barcode says the same thing.
+bool _rowsAgree(List<DrugRow> rows) {
+  final first = rows.first;
+  for (final row in rows.skip(1)) {
+    if (row.englishName != first.englishName) return false;
+    if (row.arabicName != first.arabicName) return false;
+    if (row.activeSubstance != first.activeSubstance) return false;
+    if (row.company != first.company) return false;
+    if (row.form != first.form) return false;
+  }
+  return true;
 }
 
 Money? _priceOf(String raw) {

@@ -120,6 +120,52 @@ void main() {
     });
   });
 
+  group('the strict pass keeps a doubt out of the shelf', () {
+    test('a pack named on one side only is a doubt, not a match', () {
+      final loose = planSmartMerge(
+        [item(id: 1, name: 'PANADOL 500MG 20 TAB')],
+        [row(en: 'panadol 500mg')],
+      );
+      expect(loose.fills.single.itemId, 1);
+      final strict = planSmartMerge(
+        [item(id: 1, name: 'PANADOL 500MG 20 TAB')],
+        [row(en: 'panadol 500mg')],
+        strictness: MergeStrictness.strict,
+      );
+      expect(strict.fills, isEmpty);
+      expect(strict.refusedMissing, 1);
+    });
+
+    test('a syrup and a tablet are two different things', () {
+      final strict = planSmartMerge(
+        [item(id: 1, name: 'ZADITEN 1MG 30 ML', form: 'Syrup')],
+        [row(en: 'zaditen 1mg 30ml', ar: 'زاديتن 1 مجم 30 مل')],
+        strictness: MergeStrictness.strict,
+      );
+      expect(strict.fills, isEmpty);
+      expect(strict.refusedForm, 1);
+    });
+
+    test('a form written differently on the two sides still agrees', () {
+      expect(foldForm('Tab.'), foldForm('tablet'));
+      expect(foldForm('اقراص'), 'tablet');
+      expect(foldForm('Cream'), 'cream');
+    });
+
+    test('a barcode the file gives two disagreeing rows is refused', () {
+      final strict = planSmartMerge(
+        [item(id: 1, name: 'X 5MG 10 TAB', barcodes: ['999'])],
+        [
+          row(en: 'x 5mg 10 tab', barcode: '999'),
+          row(line: 3, en: 'y 5mg 10 tab', barcode: '999'),
+        ],
+        strictness: MergeStrictness.strict,
+      );
+      expect(strict.fills, isEmpty);
+      expect(strict.refusedBarcode, 1);
+    });
+  });
+
   group('the barcode', () {
     test('his own stays, the file code is added beside it', () {
       final plan = planSmartMerge(
