@@ -20,6 +20,7 @@ export 'src/models/shift.dart';
 export 'src/models/stock.dart';
 export 'src/models/sync.dart';
 export 'src/money.dart';
+export 'src/smart_merge.dart';
 export 'src/pricing.dart';
 export 'src/store/invoice_summary.dart';
 export 'src/store/memory_store.dart';
