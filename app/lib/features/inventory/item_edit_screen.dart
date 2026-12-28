@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../../data/error_text.dart';
@@ -362,6 +364,18 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
       rev: (base?.rev ?? 0) + 1,
     );
     await store.upsertItem(saved);
+    // An item he edits is an item the server has not been told about. Until
+    // now only a sale or a purchase put one in the queue, so a name or a price
+    // changed from this screen waited for the next full walk of the shelf.
+    await store.enqueue(SyncOutboxEntry(
+      id: 0,
+      entity: SyncEntity.item,
+      entityId: '${saved.id}',
+      action: SyncAction.upsert,
+      payload: jsonEncode(saved.toJson()),
+      createdAt: saved.updatedAt,
+      rev: saved.rev,
+    ));
     // The boxes he already has on the shelf are written into the ledger too,
     // as the opening balance, so the item's own history starts where the shelf
     // does instead of at zero.

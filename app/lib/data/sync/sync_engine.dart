@@ -316,8 +316,9 @@ class SyncEngine {
     // With a date cursor the window is small and starts again at its own
     // first row; an offset from an older, longer window would step over the
     // very rows the cursor was meant to find.
-    if (ticketFrom.isNotEmpty)
+    if (ticketFrom.isNotEmpty) {
       await store.setSyncValue('sync.hist.ticket', '0');
+    }
     await pages('ticket', 'الفواتير', totals.tickets, (offset, limit) async {
       final rows = await store.ticketsMatching(
           from: ticketFrom, limit: limit, offset: offset);
@@ -365,6 +366,58 @@ class SyncEngine {
       await store.setSyncValue(fullPushKey, '0');
       await store.setSyncValue('sync.push.error', '');
     }
+
+    // What the server holds, per entity, against what is on the phone. This
+    // is the check that was missing: a walk that resumes by offset over a list
+    // that changed steps over one row, saves an offset equal to the total, and
+    // never looks at that row again - which is exactly the one item and the one
+    // supplier invoice that stayed behind while everything else matched. The
+    // counts cannot drift: a shortfall rewinds that entity's cursor and the
+    // next round walks it again, which costs nothing, because every op id is
+    // derived from the row and the server drops a duplicate.
+    final shortEntities = <String>[];
+    try {
+      final summary = await client.summary(auth);
+      final onServer = <String, int>{
+        for (final row in (summary['entities'] as List? ?? const []))
+          if (row is Map)
+            '${row['entity']}': (row['n'] as num?)?.toInt() ?? 0,
+      };
+      final totalsLocal = await store.importTotals();
+      final here = <String, int>{
+        'item': items.length,
+        'vendor': totalsLocal.vendors,
+        'ticket': totalsLocal.tickets,
+        'purchase': totalsLocal.purchases,
+      };
+      final tries =
+          int.tryParse(await store.syncValue('sync.parity.tries') ?? '') ?? 0;
+      for (final entry in here.entries) {
+        final have = onServer[entry.key] ?? 0;
+        if (entry.value > have) {
+          shortEntities.add('${entry.key} ${entry.value}/$have');
+          // Three attempts, then it stops rewinding and says so instead of
+          // walking fourteen thousand items on every launch forever.
+          if (tries < 3) {
+            await store.setSyncValue('sync.hist.${entry.key}', '0');
+          }
+        }
+      }
+      if (shortEntities.isNotEmpty) {
+        await store.setSyncValue('sync.parity.tries', '${tries + 1}');
+        await store.setSyncValue(fullPushKey, tries < 3 ? '1' : '0');
+        await store.setSyncValue(
+            'sync.push.error',
+            '${DateTime.now().toIso8601String()} ناقص على السيرفر: '
+                '${shortEntities.join(' · ')}');
+      } else {
+        await store.setSyncValue('sync.parity.tries', '0');
+      }
+    } catch (_) {
+      // A summary that cannot be read is not a shortfall: the walk's own
+      // cursors still stand and the next launch asks again.
+    }
+
     return SyncReport(pushed: pushed, duplicates: duplicates, left: left);
   }
 
