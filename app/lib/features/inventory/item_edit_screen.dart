@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../data/error_text.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
@@ -200,6 +202,38 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
       _saving = true;
       _error = null;
     });
+    try {
+      await _write(
+        palette,
+        name: name,
+        sales: sales,
+        cost: cost,
+        parts: parts,
+        limit: limit,
+        expiry: expiry,
+        opening: opening,
+      );
+    } catch (error) {
+      // A save that fails for a reason that is not his typing - a locked
+      // database, a full disk - used to leave the button spinning forever with
+      // nothing said, and he read that as «الحفظ مش بيحصل» and backed out to
+      // the old values. It says what happened now, and the form stays his.
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _refuse('مقدرتش أحفظ — ${plainError(error)}', palette);
+    }
+  }
+
+  Future<void> _write(
+    Palette palette, {
+    required String name,
+    required Money sales,
+    required Money cost,
+    required int parts,
+    required int limit,
+    required String expiry,
+    required int opening,
+  }) async {
     final store = ref.read(storeProvider);
     final existing = widget.item;
     // The row as it stands right now, not as it stood when the page opened: a
@@ -253,7 +287,10 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
       stockPacks: base?.stockPacks ?? opening,
       stockUnits: base?.stockUnits ?? 0,
       minStockAlert: limit,
-      expiryDate: expiry,
+      // The page asks for a month. If the month is the one the row already
+      // carried, the day it was entered with stays: an edit to the price must
+      // not quietly move an expiry from the 28th to the first of the month.
+      expiryDate: _keepDay(expiry, base?.expiryDate),
       updatedAt: DateTime.now().toIso8601String(),
       rev: (base?.rev ?? 0) + 1,
     );
@@ -276,17 +313,16 @@ class _ItemEditScreenState extends ConsumerState<ItemEditScreen> {
       ]);
     }
     if (!mounted) return;
+    setState(() => _saving = false);
     Navigator.of(context).pop(saved);
   }
 
+  /// One message, in one place: under the button he just pressed, where he is
+  /// looking. Saying it twice - once there and once in a strip above - reads as
+  /// two problems.
   void _refuse(String message, Palette palette) {
-    setState(() => _error = message);
-    _toast(message, palette);
-  }
-
-  void _toast(String message, Palette palette) {
     if (!mounted) return;
-    _notice.say(message);
+    setState(() => _error = message);
   }
 
   @override
@@ -451,6 +487,15 @@ String _monthYear(String isoDate) {
 
 /// `09/2027` typed by the pharmacist becomes the first of that month, the
 /// same shape the supplier invoice writes. Empty means no expiry.
+/// The month he typed, keeping the day the row already had when it is the same
+/// month: «03/2027» over a row dated 2027-03-28 stays the 28th.
+String _keepDay(String month, String? previous) {
+  if (month.isEmpty || previous == null) return month;
+  if (!previous.startsWith('$month-')) return month;
+  final day = previous.length >= 10 ? previous.substring(8, 10) : '01';
+  return '$month-$day';
+}
+
 String? _isoMonth(String input) {
   final text = input.trim();
   if (text.isEmpty) return '';
