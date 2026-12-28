@@ -396,9 +396,13 @@ class SyncEngine {
     final purchases =
         int.tryParse(await store.syncValue('sync.hist.purchase') ?? '') ?? 0;
     if (totals.tickets > tickets || totals.purchases > purchases) return true;
-    final items =
-        int.tryParse(await store.syncValue('sync.hist.item') ?? '') ?? 0;
+    // A new item on the shelf is history the server has not been told about.
+    // It was not counted here before, so an item added between two sales sat
+    // on the phone alone until the next sale happened to trigger a push - and
+    // the sync screen showed a difference he could not clear.
+    final items = int.tryParse(await store.syncValue('sync.hist.item') ?? '') ?? 0;
     if (items == 0) return true;
+    if (await store.itemCount() > items) return true;
     return false;
   }
 

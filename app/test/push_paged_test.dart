@@ -120,6 +120,37 @@ void main() {
     expect(client.batches.length, afterFirst);
   });
 
+  test('an item added after the first push is new history too', () async {
+    final store = await shop(10);
+    final engine = SyncEngine(store, _Recorder());
+    await engine.pushHistory(batch: 200);
+    expect(await engine.hasNewHistory(), isFalse,
+        reason: 'nothing changed yet');
+
+    // He adds a box to the shelf and rings nothing up: the server still has to
+    // hear about it, or the sync screen shows a difference he cannot clear.
+    await store.upsertItem(Item(
+      id: 99,
+      itemCode: '9900',
+      name: 'صنف جديد',
+      parts: 1,
+      salesPrice: Money.parse('12.00'),
+      costPrice: Money.parse('9.00'),
+      stockPacks: 4,
+    ));
+    expect(await engine.hasNewHistory(), isTrue);
+
+    final client = _Recorder();
+    await SyncEngine(store, client).pushHistory(batch: 200);
+    final sent = client.batches
+        .expand((b) => b)
+        .where((id) => id.contains('item') && id.endsWith(':99'))
+        .toList();
+    expect(sent, isNotEmpty, reason: 'the new item went up');
+    expect(await engine.hasNewHistory(), isFalse,
+        reason: 'and now the phone and the server agree');
+  });
+
   test('a sale after the first push is the only thing that is new', () async {
     final store = await shop(10);
     final engine = SyncEngine(store, _Recorder());

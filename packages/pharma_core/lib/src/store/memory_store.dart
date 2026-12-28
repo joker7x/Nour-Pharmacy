@@ -701,6 +701,9 @@ class MemoryPharmacyStore implements PharmacyStore {
       .toSet();
 
   @override
+  Future<int> itemCount() async => _items.length;
+
+  @override
   Future<int> unreadableOutboxCount() async => 0;
 
   @override

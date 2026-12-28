@@ -240,8 +240,18 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
         palette.onWarm
       );
     }
+    // Name the difference, and only the difference: a banner that lists two
+    // things when one of them matches sends him looking in the wrong place.
+    final gaps = <String>[
+      if (local.items != server.items)
+        '${kItems.noun} ${groupDigits(local.items - server.items)}',
+      if (local.purchases != server.purchases)
+        'فواتير الموردين ${groupDigits(local.purchases - server.purchases)}',
+    ];
     return (
-      'فيه فرق في الأصناف أو فواتير الموردين.',
+      gaps.isEmpty
+          ? 'فيه فرق بين الموبايل والسيرفر.'
+          : 'فيه فرق: ${gaps.join(' · ')}.',
       palette.warm,
       palette.onWarm
     );

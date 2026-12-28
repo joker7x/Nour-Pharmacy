@@ -228,6 +228,13 @@ class DriftPharmacyStore implements PharmacyStore {
   }
 
   @override
+  Future<int> itemCount() async {
+    final count = db.items.id.count();
+    final row = await (db.selectOnly(db.items)..addColumns([count])).getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  @override
   Future<List<Item>> allItems() async =>
       (await db.select(db.items).get()).map(_item).toList();
 

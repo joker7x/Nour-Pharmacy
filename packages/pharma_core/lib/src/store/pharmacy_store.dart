@@ -253,6 +253,10 @@ abstract class PharmacyStore {
   /// this set, which is why it starts empty and fills as he works.
   Future<Set<int>> movedItemIds();
 
+  /// How many items are on this phone. A count, not a read: the launch asks
+  /// this every time it starts, and the shelf is 14,000 rows.
+  Future<int> itemCount();
+
   Future<void> enqueue(SyncOutboxEntry entry);
   Future<List<SyncOutboxEntry>> pendingOutbox();
 
