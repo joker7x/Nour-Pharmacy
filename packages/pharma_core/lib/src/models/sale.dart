@@ -83,8 +83,39 @@ class SaleLine {
       discount: discount,
       lineTotal: subtotal - discount,
       expiryDate: item.expiryDate,
-      costPrice: item.costPrice,
+      // An uncoded sale was never bought, so it is not given a purchase price
+      // it never had: the stored cost is the 80% of the price it sold at.
+      costPrice: (item.itemCode.trim() == SaleLine.uncodedCode ||
+              (item.nameAr ?? '').trim() == SaleLine.uncodedName ||
+              item.name.trim() == SaleLine.uncodedName)
+          ? Money(roundHalfAwayFromZero(
+              unitPrice.piasters * SaleLine.uncodedCostPercentOfPrice, 100))
+          : item.costPrice,
     );
+  }
+
+  /// The row he sells things that are not on the shelf under: «مبيعات غير
+  /// مكودة». It has no purchase price of its own, so its cost follows what it
+  /// sold for.
+  static const String uncodedCode = 'I1';
+  static const String uncodedName = 'مبيعات غير مكودة';
+
+  /// The margin the shop keeps on an uncoded sale: 20% of the price.
+  static const int uncodedCostPercentOfPrice = 80;
+
+  /// Whether this line is the uncoded-sales row.
+  bool get isUncoded =>
+      itemCode.trim() == uncodedCode || name.trim() == uncodedName;
+
+  /// What this line cost him. Every line carries the cost it was bought at,
+  /// except the uncoded row: it was never bought, so it costs 80% of what it
+  /// sold for and the shop keeps the other 20%.
+  Money get effectiveCost {
+    if (isUncoded) {
+      return Money(roundHalfAwayFromZero(
+          lineTotal.piasters * uncodedCostPercentOfPrice, 100));
+    }
+    return costPrice.times(packs) + stripsTotal(costPrice, parts, units);
   }
 
   final String id;
@@ -129,8 +160,7 @@ class SaleLine {
       );
 
   /// Profit on the line, cost at the price it was bought for.
-  Money get margin =>
-      lineTotal - costPrice.times(packs) - stripsTotal(costPrice, parts, units);
+  Money get margin => lineTotal - effectiveCost;
 
   double get discountPercent => discountBasisPoints / 100;
 
@@ -255,12 +285,8 @@ class PosTicket {
 
   int get stripsSold => lines.fold(0, (sum, line) => sum + line.units);
 
-  Money get cost => lines.fold(
-      Money.zero,
-      (sum, line) =>
-          sum +
-          line.costPrice.times(line.packs) +
-          stripsTotal(line.costPrice, line.parts, line.units));
+  Money get cost =>
+      lines.fold(Money.zero, (sum, line) => sum + line.effectiveCost);
 
   Money get profit => grandTotal - cost;
 
