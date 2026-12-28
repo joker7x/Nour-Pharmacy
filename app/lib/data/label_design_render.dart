@@ -180,6 +180,14 @@ double fitTypeSize(
   return size;
 }
 
+/// Which way a line of the sticker reads. A turned column always reads the
+/// way the canvas rotation was built for; the horizontal line follows its
+/// script, so a Latin name is cut at its end and the ellipsis lands there.
+TextDirection textDirectionFor({required bool turned, required String text}) =>
+    turned || RegExp(r'[\u0600-\u06ff]').hasMatch(text)
+        ? TextDirection.rtl
+        : TextDirection.ltr;
+
 void _paintText(Canvas canvas, String text, double x, double y, double size,
     LabelDesignElement element, double labelWidth, Offset origin,
     {required double height, double spanLeft = 0, double spanRight = -1}) {
@@ -196,11 +204,11 @@ void _paintText(Canvas canvas, String text, double x, double y, double size,
         color: const Color(0xFF000000),
       ),
     ),
-    // Latin names are cut at their end, Arabic names at their end too: the
-    // ellipsis belongs where the eye stops, not at the start of the word.
-    textDirection: RegExp(r'[\u0600-\u06ff]').hasMatch(text)
-        ? TextDirection.rtl
-        : TextDirection.ltr,
+    // The turned columns read bottom-to-top, which is the direction this
+    // canvas rotation was built for; giving them the script's direction turns
+    // the price and the expiry upside down. Only the horizontal line follows
+    // its script, so a Latin name is cut at its end with the ellipsis there.
+    textDirection: textDirectionFor(turned: element.turned, text: text),
     maxLines: 1,
     // A long name is cut, never allowed to run under the price: the room it
     // has is what the two turned columns leave, exactly like the bar.
