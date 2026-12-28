@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pharma_core/pharma_core.dart';
 
 import '../theme/tokens.dart';
 
@@ -308,6 +309,12 @@ class FilterLine extends StatelessWidget {
 /// A row's state in one shape everywhere: a dot in the tone's colour and the
 /// word he uses for it. The dot carries the meaning at a glance; the word
 /// carries it in full, so a man who cannot tell amber from red still reads it.
+/// What a row's state says on the page. A review mark is stored as a wire name
+/// (`review.form`) so an obfuscated build cannot lose it; here it is said in
+/// his own words, with the reason.
+String stateLabel(String state) =>
+    isReviewMark(state) ? 'محتاج مراجعة · ${reviewLabelAr(state)}' : state;
+
 class StateTag extends StatelessWidget {
   const StateTag({super.key, required this.label, this.tone});
 

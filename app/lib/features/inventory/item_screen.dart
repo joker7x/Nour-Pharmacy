@@ -336,6 +336,37 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
         children: [
+          // The merge leaves a doubt here rather than writing it: say so, in
+          // full, before anything else on the page.
+          if (isReviewMark(_item.matchState)) ...[
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              decoration: BoxDecoration(
+                color: palette.warm,
+                borderRadius: BorderRadius.circular(Radii.card),
+              ),
+              child: Row(
+                textDirection: TextDirection.rtl,
+                children: [
+                  Icon(Icons.flag_rounded, size: 18, color: palette.onWarm),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'الصنف ده محتاج مراجعة يدوية · '
+                      '${reviewLabelAr(_item.matchState!)}',
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.4,
+                          fontWeight: FontWeight.w700,
+                          color: palette.onWarm),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           Panel(
             tonal: true,
             child: Column(

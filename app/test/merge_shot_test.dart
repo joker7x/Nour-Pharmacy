@@ -45,18 +45,20 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
 
-    MergePlan? plan;
+    SmartMergePlan? plan;
     await tester.runAsync(() async {
       final db = PharmacyDatabase.open('/tmp/shotdb');
       final store = DriftPharmacyStore(db);
       final items = await store.allItems();
-      final text = File('/downloads/druglist-a41dbc4c-08098050.csv')
+      final text = File('/downloads/druglist-ad09c002-e4d38b4d.csv')
           .readAsStringSync();
-      plan = planDrugListMerge(items, parseDrugList(text));
+      plan = planSmartMerge(items, parseDrugList(text),
+          strictness: MergeStrictness.strict);
       print('PLAN rows=${plan!.rowsRead} code=${plan!.matchedByBarcode} '
-          'name=${plan!.matchedByName} amb=${plan!.ambiguous} '
+          'name=${plan!.matchedByName} refused=${plan!.refused.length} '
           'un=${plan!.unmatchedItems} touched=${plan!.itemsTouched} '
-          'fields=${plan!.fieldsFilled} byField=${plan!.byField}');
+          'fields=${plan!.fieldsFilled} prices=${plan!.priceHigher} '
+          'barcodes=${plan!.barcodes.length} byField=${plan!.byField}');
       await db.close();
     });
 

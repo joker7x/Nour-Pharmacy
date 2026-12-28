@@ -1177,9 +1177,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// Null when the row knows neither, so nothing empty is printed.
 
   Widget _stateChip(String state) {
-    final late = state.startsWith('راجع');
+    final late = state.startsWith('راجع') || isReviewMark(state);
     return StateTag(
-      label: state,
+      label: stateLabel(state),
       tone: state == 'مش متطابق'
           ? StatusTone.hot
           : late
@@ -1236,8 +1236,8 @@ class _StateSheet extends StatelessWidget {
                       0, (int sum, String state) => sum + (counts[state] ?? 0)),
                   selected == null),
               for (final state in states)
-                _row(context, state, 'state:$state', counts[state] ?? 0,
-                    selected == state),
+                _row(context, stateLabel(state), 'state:$state',
+                    counts[state] ?? 0, selected == state),
               if (sections.isNotEmpty) _head(palette, 'الأقسام'),
               if (sections.isNotEmpty)
                 _row(context, 'كل الأقسام', 'section:',

@@ -8,8 +8,8 @@ import 'package:pharma_core/pharma_core.dart';
 /// A 9.5 MB file is 27,026 rows, and planning them is a second of work: on the
 /// thread that draws the page that is a frozen screen. Everything heavy is
 /// here instead, so the spinner keeps turning while it thinks.
-Future<MergePlan> planMergeOffThread(String path, List<Item> items) =>
+Future<SmartMergePlan> planMergeOffThread(String path, List<Item> items) =>
     Isolate.run(() {
       final rows = parseDrugList(File(path).readAsStringSync());
-      return planDrugListMerge(items, rows);
+      return planSmartMerge(items, rows, strictness: MergeStrictness.strict);
     });

@@ -31,7 +31,7 @@ class MergeScreen extends ConsumerStatefulWidget {
 
   /// Lets a render test show the numbers without the phone's file picker.
   @visibleForTesting
-  final MergePlan? debugPlan;
+  final SmartMergePlan? debugPlan;
   @visibleForTesting
   final String? debugBackupPath;
   @visibleForTesting
@@ -47,10 +47,15 @@ class _MergeScreenState extends ConsumerState<MergeScreen> {
   String _fileName = '';
   bool _reading = false;
   bool _writing = false;
-  MergePlan? _plan;
+  SmartMergePlan? _plan;
   String _backupPath = '';
   String? _error;
+  int _filled = 0;
+  int _raised = 0;
+  int _marked = 0;
   int _written = 0;
+  int _writingTotal = 0;
+  int _writtenSoFar = 0;
 
   @override
   void initState() {
@@ -84,13 +89,14 @@ class _MergeScreenState extends ConsumerState<MergeScreen> {
     });
     try {
       final items = await ref.read(storeProvider).allItems();
-      MergePlan plan;
+      SmartMergePlan plan;
       try {
         plan = await planMergeOffThread(picked.path, items);
       } catch (_) {
         // No second thread to be had: do it here rather than fail the read.
         final text = await File(picked.path).readAsString();
-        plan = planDrugListMerge(items, parseDrugList(text));
+        plan = planSmartMerge(items, parseDrugList(text),
+            strictness: MergeStrictness.strict);
       }
       if (!mounted) return;
       setState(() {
@@ -108,10 +114,12 @@ class _MergeScreenState extends ConsumerState<MergeScreen> {
 
   Future<void> _merge() async {
     final plan = _plan;
-    if (plan == null || plan.fills.isEmpty) return;
+    if (plan == null || plan.fills.isEmpty && plan.refused.isEmpty) return;
     setState(() {
       _writing = true;
       _error = null;
+      _writtenSoFar = 0;
+      _writingTotal = 0;
     });
     final store = ref.read(storeProvider);
     try {
@@ -121,19 +129,29 @@ class _MergeScreenState extends ConsumerState<MergeScreen> {
       if (path == null) {
         throw StateError('مفيش مكان أكتب فيه النسخة');
       }
-      final items = {for (final item in await store.allItems()) item.id: item};
+      final items = await store.allItems();
+      final outcome = applySmartMerge(items, plan);
+      _writingTotal = outcome.changed.length;
       var written = 0;
-      for (final fill in plan.fills) {
-        final item = items[fill.itemId];
-        if (item == null) continue;
-        await store.upsertItem(applyMergeFill(item, fill));
+      for (final item in outcome.changed) {
+        await store.upsertItem(item);
         written++;
+        if (written % 200 == 0) {
+          // Between batches the frame loop gets the phone back: the page keeps
+          // drawing and the count keeps moving while the shelf is written.
+          if (mounted) setState(() => _writtenSoFar = written);
+          await Future<void>.delayed(Duration.zero);
+        }
       }
       if (!mounted) return;
       setState(() {
         _writing = false;
         _backupPath = path;
         _written = written;
+        _writtenSoFar = written;
+        _filled = outcome.filledItems;
+        _raised = outcome.pricesRaised;
+        _marked = outcome.reviewMarked;
       });
       _notice.say('خلص الدمج — اتملى $written صنف');
     } catch (error) {
@@ -192,15 +210,19 @@ class _MergeScreenState extends ConsumerState<MergeScreen> {
               _line(palette, 'صفوف في الملف', groupDigits(plan.rowsRead)),
               _line(palette, 'اتطابق بالباركود', groupDigits(plan.matchedByBarcode)),
               _line(palette, 'اتطابق بالاسم والتركيز', groupDigits(plan.matchedByName)),
-              _line(palette, 'محتاج مراجعتك (نفس الاسم، علبة مختلفة)',
-                  groupDigits(plan.ambiguous)),
+              _line(palette, 'هيتعلّم «محتاج مراجعة»', groupDigits(plan.refused.length)),
               _line(palette, 'مش لاقي له مقابل', groupDigits(plan.unmatchedItems)),
               const Divider(height: 18),
               _line(palette, 'هيتملى كام صنف', groupDigits(plan.itemsTouched)),
               _line(palette, 'كام حقل فيهم', groupDigits(plan.fieldsFilled)),
+              _line(palette, 'هيزيد سعره كام صنف', groupDigits(plan.priceHigher)),
+              _line(palette, 'هيتضاف كام باركود', groupDigits(plan.barcodes.length)),
             ]),
           ],
-          if (plan != null && plan.fills.isNotEmpty) ...[
+          if (plan != null &&
+              (plan.fills.isNotEmpty ||
+                  plan.refused.isNotEmpty ||
+                  plan.prices.isNotEmpty)) ...[
             const SizedBox(height: 12),
             SizedBox(
               height: 46,
@@ -212,7 +234,9 @@ class _MergeScreenState extends ConsumerState<MergeScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.merge_type_rounded, size: 18),
                 label: Text(_writing
-                    ? 'باخد نسخة وبدمج…'
+                    ? (_writingTotal > 0
+                        ? 'بيكتب $_writtenSoFar / $_writingTotal'
+                        : 'باخد نسخة…')
                     : 'ابدأ الدمج (بياخد نسخة الأول)'),
               ),
             ),
@@ -224,7 +248,10 @@ class _MergeScreenState extends ConsumerState<MergeScreen> {
                 Icon(Icons.check_circle_rounded, size: 18, color: palette.accent),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text('اتملى ${groupDigits(_written)} صنف',
+                  child: Text(
+                      'اتملى ${groupDigits(_filled)} صنف · '
+                      'اتغيّر سعر ${groupDigits(_raised)} · '
+                      'اتعلّم ${groupDigits(_marked)} للمراجعة',
                       textDirection: TextDirection.rtl,
                       style: TextStyle(
                           fontSize: 13.5,

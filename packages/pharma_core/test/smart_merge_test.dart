@@ -198,6 +198,95 @@ void main() {
     });
   });
 
+  group('what the shelf becomes', () {
+    test('stock, cost and code never move; the price only goes up', () {
+      final shelf = [
+        Item(
+          id: 1,
+          itemCode: 'c1',
+          name: 'PANADOL 500MG 20 TAB',
+          barcodes: const ['111'],
+          salesPrice: const Money(1000),
+          costPrice: const Money(700),
+          stockPacks: 4,
+          stockUnits: 3,
+          minStockAlert: 2,
+          parts: 10,
+        ),
+      ];
+      final plan = planSmartMerge(shelf, [row(en: 'panadol 500mg 20 tab', barcode: '222', price: '12.50')]);
+      final outcome = applySmartMerge(shelf, plan);
+      final after = outcome.changed.single;
+      expect(after.stockPacks, 4);
+      expect(after.stockUnits, 3);
+      expect(after.costPrice, const Money(700));
+      expect(after.itemCode, 'c1');
+      expect(after.salesPrice, const Money(1250));
+      expect(after.barcodes, ['111', '222']);
+      expect(outcome.pricesRaised, 1);
+    });
+
+    test('a lower file price is not written', () {
+      final shelf = [
+        Item(
+          id: 1,
+          itemCode: 'c1',
+          name: 'PANADOL 500MG 20 TAB',
+          salesPrice: const Money(2000),
+          costPrice: Money.zero,
+        ),
+      ];
+      final plan = planSmartMerge(shelf, [row(en: 'panadol 500mg 20 tab', price: '12.50')]);
+      final outcome = applySmartMerge(shelf, plan);
+      expect(outcome.pricesRaised, 0);
+      expect(outcome.changed.single.salesPrice, const Money(2000));
+    });
+
+    test('a refused item is marked with a wire name he can read back', () {
+      final shelf = [
+        Item(
+          id: 7,
+          itemCode: 'c7',
+          name: 'PANADOL 500MG 20 TAB',
+          salesPrice: Money.zero,
+          costPrice: Money.zero,
+        ),
+      ];
+      final plan = planSmartMerge(
+        shelf,
+        [row(en: 'panadol 1gm 20 tab')],
+        strictness: MergeStrictness.strict,
+      );
+      final outcome = applySmartMerge(shelf, plan);
+      expect(outcome.reviewMarked, 1);
+      expect(outcome.changed.single.matchState, 'review.strength');
+      expect(isReviewMark(outcome.changed.single.matchState), isTrue);
+      expect(reviewLabelAr('review.strength'), 'التركيز مختلف');
+    });
+
+    test('running it twice writes nothing the second time', () {
+      final shelf = [
+        Item(
+          id: 1,
+          itemCode: 'c1',
+          name: 'PANADOL 500MG 20 TAB',
+          salesPrice: Money.zero,
+          costPrice: Money.zero,
+        ),
+      ];
+      final rows = [row(en: 'panadol 500mg 20 tab', price: '5.00')];
+      final first = applySmartMerge(shelf, planSmartMerge(shelf, rows));
+      final second = applySmartMerge(first.changed, planSmartMerge(first.changed, rows));
+      expect(second.filledItems, 0);
+      expect(second.changed.every((i) => !isReviewMark(i.matchState)), isTrue);
+    });
+
+    test('the written name is one clean line', () {
+      expect(tidyEnglish('  augmentin   1gm\n20 tab '), 'AUGMENTIN 1GM 20 TAB');
+      expect(tidyText('  كتافلام   50  مجم '), 'كتافلام 50 مجم');
+    });
+  });
+
   group('the price', () {
     test('is reported, never written', () {
       final plan = planSmartMerge(

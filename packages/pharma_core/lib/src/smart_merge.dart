@@ -513,3 +513,146 @@ Money? _priceOf(String raw) {
   if (value == null || value <= 0) return null;
   return Money((value * 100).round());
 }
+
+
+/// The words a review mark is stored with.
+///
+/// Wire names, not enum names: an obfuscated build renames identifiers, and a
+/// mark written as `RefusalReason.missing` would read back as nothing at all.
+/// These strings are a protocol with his own shelf.
+const String reviewPrefix = 'review.';
+
+String reviewWire(RefusalReason reason) => switch (reason) {
+      RefusalReason.strength => 'review.strength',
+      RefusalReason.pack => 'review.pack',
+      RefusalReason.code => 'review.code',
+      RefusalReason.missing => 'review.missing',
+      RefusalReason.form => 'review.form',
+      RefusalReason.barcode => 'review.barcode',
+    };
+
+/// What the shelf says out loud for each mark.
+String reviewLabelAr(String wire) => switch (wire) {
+      'review.strength' => 'التركيز مختلف',
+      'review.pack' => 'عدد العلبة مختلف',
+      'review.code' => 'رقم في الاسم مختلف',
+      'review.missing' => 'طرف ناقص تركيز أو علبة',
+      'review.form' => 'الشكل مختلف',
+      'review.barcode' => 'باركود متعارض في الملف',
+      _ => 'محتاج مراجعة',
+    };
+
+bool isReviewMark(String? state) =>
+    state != null && state.startsWith(reviewPrefix);
+
+/// One space between words, nothing at the ends. Every field that comes from
+/// the file goes through this before it is written.
+String tidyText(String raw) =>
+    raw.replaceAll(RegExp(r'[\t\n\r]+'), ' ').replaceAll(RegExp(r' {2,}'), ' ').trim();
+
+/// English names are written the way his own shelf writes them: capitals.
+String tidyEnglish(String raw) => tidyText(raw).toUpperCase();
+
+/// What the shelf becomes. Pure, and it only ever moves a field from empty to
+/// known, a price up, or a mark on. Stock, cost, code and pack size are never
+/// touched by anything in this file.
+class SmartMergeOutcome {
+  const SmartMergeOutcome({
+    required this.changed,
+    required this.filledItems,
+    required this.barcodesAdded,
+    required this.pricesRaised,
+    required this.reviewMarked,
+  });
+  final List<Item> changed;
+  final int filledItems;
+  final int barcodesAdded;
+  final int pricesRaised;
+  final int reviewMarked;
+}
+
+SmartMergeOutcome applySmartMerge(List<Item> items, SmartMergePlan plan) {
+  final fills = {for (final f in plan.fills) f.itemId: f};
+  final codes = <int, List<String>>{};
+  for (final b in plan.barcodes) {
+    (codes[b.itemId] ??= []).add(b.code);
+  }
+  final raises = <int, Money>{};
+  for (final p in plan.prices) {
+    if (p.file.piasters > p.his.piasters) raises[p.itemId] = p.file;
+  }
+  final marks = <int, RefusalReason>{};
+  for (final r in plan.refused) {
+    marks[r.itemId] = r.reason;
+  }
+
+  final changed = <Item>[];
+  var filledItems = 0;
+  var barcodesAdded = 0;
+  var pricesRaised = 0;
+  var reviewMarked = 0;
+
+  for (final item in items) {
+    var next = item;
+    var touched = false;
+
+    final fill = fills[item.id];
+    if (fill != null) {
+      filledItems++;
+      touched = true;
+      for (final entry in fill.fields.entries) {
+        final value = entry.value;
+        switch (entry.key) {
+          case 'englishName':
+            next = next.copyWith(englishName: tidyEnglish(value));
+          case 'nameAr':
+            next = next.copyWith(nameAr: tidyText(value));
+          case 'activeSubstance':
+            next = next.copyWith(activeSubstance: tidyText(value));
+          case 'company':
+            next = next.copyWith(company: tidyText(value));
+          case 'form':
+            next = next.copyWith(form: tidyText(value));
+          case 'category':
+            next = next.copyWith(category: tidyText(value));
+        }
+      }
+    }
+
+    final add = codes[item.id];
+    if (add != null && add.isNotEmpty) {
+      barcodesAdded += add.length;
+      touched = true;
+      next = next.copyWith(barcodes: [...next.barcodes, ...add]);
+    }
+
+    final raise = raises[item.id];
+    if (raise != null) {
+      pricesRaised++;
+      touched = true;
+      next = next.copyWith(salesPrice: raise);
+    }
+
+    final mark = marks[item.id];
+    if (mark != null) {
+      reviewMarked++;
+      final wire = reviewWire(mark);
+      // Already marked with the same reason: nothing to write. A second run of
+      // the same file must not touch a single row.
+      if (next.matchState != wire) {
+        touched = true;
+        next = next.copyWith(matchState: wire);
+      }
+    }
+
+    if (touched) changed.add(next);
+  }
+
+  return SmartMergeOutcome(
+    changed: changed,
+    filledItems: filledItems,
+    barcodesAdded: barcodesAdded,
+    pricesRaised: pricesRaised,
+    reviewMarked: reviewMarked,
+  );
+}
