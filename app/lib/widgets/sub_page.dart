@@ -52,7 +52,7 @@ class SubPage extends StatelessWidget {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
               child: Row(
                 children: [
                   InkWell(
@@ -77,6 +77,9 @@ class SubPage extends StatelessWidget {
                             textAlign: TextAlign.end,
                             style: TextStyle(
                                 fontSize: 12, color: palette.muted)),
+                        // A hair of air, so the small line's tails never touch
+                        // the page name under it.
+                        const SizedBox(height: 3),
                         Text(title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

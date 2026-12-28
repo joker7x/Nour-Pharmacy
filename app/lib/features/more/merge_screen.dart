@@ -7,6 +7,7 @@ import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/arabic_counts.dart';
 import '../../data/backup.dart';
+import 'merge_plan_io.dart';
 import '../../data/error_text.dart';
 import '../../data/providers.dart';
 import '../../theme/tokens.dart';
@@ -82,10 +83,15 @@ class _MergeScreenState extends ConsumerState<MergeScreen> {
       _fileName = picked.name;
     });
     try {
-      final text = await File(picked.path).readAsString();
-      final rows = parseDrugList(text);
       final items = await ref.read(storeProvider).allItems();
-      final plan = planDrugListMerge(items, rows);
+      MergePlan plan;
+      try {
+        plan = await planMergeOffThread(picked.path, items);
+      } catch (_) {
+        // No second thread to be had: do it here rather than fail the read.
+        final text = await File(picked.path).readAsString();
+        plan = planDrugListMerge(items, parseDrugList(text));
+      }
       if (!mounted) return;
       setState(() {
         _plan = plan;
@@ -171,7 +177,11 @@ class _MergeScreenState extends ConsumerState<MergeScreen> {
                         width: 16, height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.upload_file_rounded, size: 18),
-                label: Text(_fileName.isEmpty ? 'اختار ملف الأدوية' : _fileName,
+                label: Text(_reading
+                    ? 'بيحسب…'
+                    : _fileName.isEmpty
+                        ? 'اختار ملف الأدوية'
+                        : _fileName,
                     maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
             ),

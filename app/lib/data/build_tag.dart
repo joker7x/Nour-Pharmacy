@@ -4,4 +4,4 @@
 ///
 /// `build_tag_test` reads `pubspec.yaml` and fails when the two drift apart,
 /// so this is never a number typed by hand that quietly goes stale.
-const String buildTag = '0.9.77+2137';
+const String buildTag = '0.9.78+2138';
