@@ -11,6 +11,7 @@ import 'features/inventory/item_screen.dart';
 import 'features/more/fast_movers_screen.dart';
 import 'features/more/invoice_labels_screen.dart';
 import 'features/more/label_setup_screen.dart';
+import 'features/more/merge_screen.dart';
 import 'features/more/stock_count_screen.dart';
 import 'features/more/returns_screen.dart';
 import 'features/more/customer_history_screen.dart';
@@ -252,6 +253,13 @@ GoRouter buildRouter({String initial = '/home'}) => GoRouter(
       builder: (_, __) => BackScope(
         back: '/more',
         child: const FastMoversScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/merge',
+      builder: (_, __) => BackScope(
+        back: '/more',
+        child: const MergeScreen(),
       ),
     ),
     GoRoute(

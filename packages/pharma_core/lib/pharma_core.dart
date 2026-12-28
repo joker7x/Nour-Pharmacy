@@ -4,6 +4,7 @@
 /// so the whole money path is testable on its own.
 library;
 
+export 'src/drug_list.dart';
 export 'src/expiry.dart';
 export 'src/ids.dart';
 export 'src/importer/tsv_stream.dart';

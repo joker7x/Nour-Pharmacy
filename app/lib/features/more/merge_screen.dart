@@ -1,0 +1,245 @@
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pharma_core/pharma_core.dart';
+
+import '../../data/arabic_counts.dart';
+import '../../data/backup.dart';
+import '../../data/error_text.dart';
+import '../../data/providers.dart';
+import '../../theme/tokens.dart';
+import '../../widgets/states.dart';
+import '../../widgets/notice.dart';
+import '../../widgets/sub_page.dart';
+
+/// Merging an outside drug list into his own shelf.
+///
+/// The order on this page is the promise: the file is read, the plan is shown
+/// before anything is written, a full copy of his books is taken, and only then
+/// does a single field change. What the file does not know about is never
+/// touched.
+class MergeScreen extends ConsumerStatefulWidget {
+  const MergeScreen({super.key});
+
+  @override
+  ConsumerState<MergeScreen> createState() => _MergeScreenState();
+}
+
+class _MergeScreenState extends ConsumerState<MergeScreen> {
+  final NoticeController _notice = NoticeController();
+
+  String _fileName = '';
+  bool _reading = false;
+  bool _writing = false;
+  MergePlan? _plan;
+  String _backupPath = '';
+  String? _error;
+  int _written = 0;
+
+  @override
+  void dispose() {
+    _notice.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick() async {
+    setState(() {
+      _error = null;
+      _plan = null;
+      _written = 0;
+    });
+    final picked = await openFile();
+    if (picked == null) return;
+    setState(() {
+      _reading = true;
+      _fileName = picked.name;
+    });
+    try {
+      final text = await File(picked.path).readAsString();
+      final rows = parseDrugList(text);
+      final items = await ref.read(storeProvider).allItems();
+      final plan = planDrugListMerge(items, rows);
+      if (!mounted) return;
+      setState(() {
+        _plan = plan;
+        _reading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _reading = false;
+        _error = 'مقدرتش أقرا الملف — ${plainError(error)}';
+      });
+    }
+  }
+
+  Future<void> _merge() async {
+    final plan = _plan;
+    if (plan == null || plan.fills.isEmpty) return;
+    setState(() {
+      _writing = true;
+      _error = null;
+    });
+    final store = ref.read(storeProvider);
+    try {
+      // A copy first, always, and before a single field is written. It stays
+      // on the phone with the day in its name.
+      final path = await takeBackup(store);
+      if (path == null) {
+        throw StateError('مفيش مكان أكتب فيه النسخة');
+      }
+      final items = {for (final item in await store.allItems()) item.id: item};
+      var written = 0;
+      for (final fill in plan.fills) {
+        final item = items[fill.itemId];
+        if (item == null) continue;
+        await store.upsertItem(applyMergeFill(item, fill));
+        written++;
+      }
+      if (!mounted) return;
+      setState(() {
+        _writing = false;
+        _backupPath = path;
+        _written = written;
+      });
+      _notice.say('خلص الدمج — اتملى $written صنف');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _writing = false;
+        _error = 'الدمج وقف — ${plainError(error)}';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    final plan = _plan;
+    return SubPage(
+      title: 'دمج ملف أدوية',
+      subtitle: 'بيملى الفاضي بس · مفيش صنف بيتشال ولا بيتزاد',
+      back: '/more',
+      notice: NoticeLine(controller: _notice),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          if (_error != null) ...[
+            ErrorCard(message: _error!),
+            const SizedBox(height: 10),
+          ],
+          _card(palette, [
+            Text('الملف بيتملى منه اللي فاضي عندك بس: المادة الفعالة، الشركة، '
+                'الشكل، التصنيف، الاسم العربي. الأسعار والكميات والباركودات '
+                'بتاعتك ما تتلمسش.',
+                textDirection: TextDirection.rtl,
+                style: TextStyle(fontSize: 12.5, height: 1.45, color: palette.muted)),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 44,
+              child: FilledButton.icon(
+                onPressed: _reading || _writing ? null : _pick,
+                icon: _reading
+                    ? const SizedBox(
+                        width: 16, height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.upload_file_rounded, size: 18),
+                label: Text(_fileName.isEmpty ? 'اختار ملف الأدوية' : _fileName,
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+          ]),
+          if (plan != null) ...[
+            const SizedBox(height: 12),
+            _card(palette, [
+              _line(palette, 'صفوف في الملف', groupDigits(plan.rowsRead)),
+              _line(palette, 'اتطابق بالباركود', groupDigits(plan.matchedByBarcode)),
+              _line(palette, 'اتطابق بالاسم والتركيز', groupDigits(plan.matchedByName)),
+              _line(palette, 'محتاج مراجعتك (نفس الاسم، علبة مختلفة)',
+                  groupDigits(plan.ambiguous)),
+              _line(palette, 'مش لاقي له مقابل', groupDigits(plan.unmatchedItems)),
+              const Divider(height: 18),
+              _line(palette, 'هيتملى كام صنف', groupDigits(plan.itemsTouched)),
+              _line(palette, 'كام حقل فيهم', groupDigits(plan.fieldsFilled)),
+            ]),
+          ],
+          if (plan != null && plan.fills.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 46,
+              child: FilledButton.icon(
+                onPressed: _writing || _written > 0 ? null : _merge,
+                icon: _writing
+                    ? const SizedBox(
+                        width: 16, height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.merge_type_rounded, size: 18),
+                label: Text(_writing
+                    ? 'باخد نسخة وبدمج…'
+                    : 'ابدأ الدمج (بياخد نسخة الأول)'),
+              ),
+            ),
+          ],
+          if (_written > 0) ...[
+            const SizedBox(height: 12),
+            _card(palette, [
+              Row(children: [
+                Icon(Icons.check_circle_rounded, size: 18, color: palette.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('اتملى ${groupDigits(_written)} صنف',
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink)),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              Text('النسخة الاحتياطية:',
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(fontSize: 11.5, color: palette.muted)),
+              const SizedBox(height: 2),
+              SelectableText(_backupPath,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(fontSize: 11, color: palette.ink)),
+            ]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _card(Palette palette, List<Widget> children) => Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: palette.surface,
+          borderRadius: BorderRadius.circular(Radii.card),
+          border: Border.all(color: palette.line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      );
+
+  Widget _line(Palette palette, String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(label,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(fontSize: 12.5, color: palette.muted)),
+            ),
+            Text(value,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: palette.ink)),
+          ],
+        ),
+      );
+}

@@ -342,6 +342,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             },
           ),
           ListRow(
+            title: 'دمج ملف أدوية',
+            subtitle: 'بيملى الفاضي بس: المادة الفعالة، الشركة، الشكل، التصنيف '
+                '· بياخد نسخة احتياطية الأول',
+            value: 'دمج',
+            onTap: () => context.push('/merge'),
+          ),
+          ListRow(
             title: 'نسخة احتياطية من ملف البيانات',
             subtitle: 'بيتنسخ على الموبايل · المزامنة مع السيرفر لسه مش مفعّلة',
             value: _backupValue,
