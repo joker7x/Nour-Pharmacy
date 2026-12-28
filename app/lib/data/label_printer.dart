@@ -185,39 +185,21 @@ class LabelPrinter {
     var job = Uint8List(0);
     final int pages;
     if (design != null && !chosen.blindFeed) {
-      // Full pages carry two stickers; an odd one leaves the last cell of the
-      // last page empty, the way his own software leaves it. One sticker is
-      // one sticker: it used to fill both cells of the page with the same
-      // item and print two.
-      pages = count ~/ 2;
+      // One sticker per page: the printer indexes the gap on his roll and
+      // advances one label per page, so a page carrying two stickers printed
+      // its second half onto the next label - the item's name came out twice
+      // in a row and every other sticker came out blank.
+      pages = count;
       job = labelPageJob(
         sticker: sticker,
         template: chosen,
         pages: pages,
         pageWidthMm: design.pageWidthCm * 10,
-        // The page is two labels of the roll's own pitch, nothing more: the
-        // file's 2.8 cm page carries the desktop software's margins, and the
-        // paper the printer actually feeds moves one label height at a time.
-        // Printing the file's page height here put the second sticker 1.5 mm
-        // low, and its last line landed on the edge.
-        pageHeightMm: chosen.heightMm * 2,
+        pageHeightMm: chosen.heightMm,
         cellDots: (chosen.heightMm * 8).round(),
         leftDots: (design.leftMarginCm * 80).round(),
-        cells: 2,
+        cells: 1,
       );
-      if (count.isOdd) {
-        final tail = labelPageJob(
-          sticker: sticker,
-          template: chosen,
-          pages: 1,
-          pageWidthMm: design.pageWidthCm * 10,
-          pageHeightMm: chosen.heightMm * 2,
-          cellDots: (chosen.heightMm * 8).round(),
-          leftDots: (design.leftMarginCm * 80).round(),
-          cells: 1,
-        );
-        job = Uint8List.fromList([...job, ...tail]);
-      }
     } else {
       pages = 0;
       job = labelJob(

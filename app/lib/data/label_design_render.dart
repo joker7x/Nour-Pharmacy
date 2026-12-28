@@ -79,7 +79,9 @@ Rect paintDesignLabel(
       continue;
     }
     _paintText(canvas, text, x, y, size, element, width, origin,
-        height: design.heightCm * kDotsPerCm);
+        height: design.heightCm * kDotsPerCm,
+        spanLeft: leftEdge,
+        spanRight: rightEdge);
   }
   return band;
 }
@@ -180,7 +182,7 @@ double fitTypeSize(
 
 void _paintText(Canvas canvas, String text, double x, double y, double size,
     LabelDesignElement element, double labelWidth, Offset origin,
-    {required double height}) {
+    {required double height, double spanLeft = 0, double spanRight = -1}) {
   size = fitTypeSize(text, element, size,
       labelWidth: labelWidth, labelHeight: height);
   final painter = TextPainter(
@@ -194,9 +196,19 @@ void _paintText(Canvas canvas, String text, double x, double y, double size,
         color: const Color(0xFF000000),
       ),
     ),
-    textDirection: TextDirection.rtl,
+    // Latin names are cut at their end, Arabic names at their end too: the
+    // ellipsis belongs where the eye stops, not at the start of the word.
+    textDirection: RegExp(r'[\u0600-\u06ff]').hasMatch(text)
+        ? TextDirection.rtl
+        : TextDirection.ltr,
     maxLines: 1,
-  )..layout();
+    // A long name is cut, never allowed to run under the price: the room it
+    // has is what the two turned columns leave, exactly like the bar.
+    ellipsis: '…',
+  )..layout(
+      maxWidth: spanRight > spanLeft
+          ? spanRight - spanLeft
+          : labelWidth);
   if (element.turned) {
     canvas.save();
     canvas.translate(x, y);
@@ -209,7 +221,9 @@ void _paintText(Canvas canvas, String text, double x, double y, double size,
     return;
   }
   final left = element.align == 1
-      ? origin.dx + (labelWidth - painter.width) / 2
+      ? (spanRight > spanLeft
+          ? origin.dx + spanLeft + (spanRight - spanLeft - painter.width) / 2
+          : origin.dx + (labelWidth - painter.width) / 2)
       : x;
   // A line the file put close to the bottom edge, and that cannot shrink any
   // further, is lifted until it sits whole inside the sticker. Printing a name
