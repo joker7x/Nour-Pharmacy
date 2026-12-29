@@ -203,6 +203,26 @@ class SyncClient {
     );
   }
 
+  /// The whole shop as it leaves the server, read as it arrives instead of
+  /// held in memory first: the caller writes the bytes straight to a file, so
+  /// a shop of fifty thousand tickets never sits in the heap.
+  Future<http.StreamedResponse> stream(String token, String path,
+      {Duration timeout = const Duration(minutes: 5)}) async {
+    final request = http.Request('GET', Uri.parse('$baseUrl$path'))
+      ..headers['authorization'] = 'Bearer $token';
+    try {
+      return await _client.send(request).timeout(timeout);
+    } on TimeoutException {
+      throw SyncException(offlineMessage, 0);
+    } on SocketException {
+      throw SyncException(offlineMessage, 0);
+    } on http.ClientException {
+      throw SyncException(offlineMessage, 0);
+    } on HandshakeException {
+      throw SyncException(offlineMessage, 0);
+    }
+  }
+
   /// What this launch cost, sent so nobody has to ask him for a log. Fire and
   /// forget: a failure here is nothing.
   Future<void> sendDiag(String token, Map<String, dynamic> body) async {

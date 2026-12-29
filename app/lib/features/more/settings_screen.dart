@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:pharma_core/pharma_core.dart' show BackupVerdict, Money;
 
 import '../../data/backup.dart';
@@ -12,6 +13,7 @@ import '../../data/label_template.dart';
 import '../../data/providers.dart';
 import '../../data/revision.dart';
 import '../../widgets/notice.dart';
+import '../../data/sync/snapshot_download.dart';
 import '../../data/sync/sync_providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/sub_page.dart';
@@ -50,6 +52,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   /// Where an exported label design goes: the share sheet or a folder.
   String _labelExport = kLabelExportShare;
+
+  /// What the server copy is doing right now: a counter while it runs, the
+  /// reason it stopped when it does.
+  String _snapshot = '';
+  bool _downloading = false;
 
   /// When the last copy was written, if one ever was. The row used to read
   /// «اتعملت؟», a question mark where the answer belongs.
@@ -373,6 +380,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onTap: _loaded ? _toggleLabelExport : null,
           ),
           ListRow(
+            title: 'نزّل نسخة من السيرفر',
+            subtitle:
+                'كل اللي على السيرفر في ملف واحد · بيفتح شيت المشاركة عشان تبعته لأي حد',
+            value: kIsWeb
+                ? 'الموبايل بس'
+                : (_downloading ? 'بينزّل…' : (_snapshot.isEmpty ? 'تنزيل' : _snapshot)),
+            onTap: kIsWeb || _downloading || !_loaded ? null : _downloadSnapshot,
+          ),
+          ListRow(
             title: 'رجّع نسخة',
             subtitle: 'تختار ملف نسخة وترجّع الدفاتر منه · بيتأكد منه الأول',
             value: kIsWeb ? 'الموبايل بس' : 'استرجاع',
@@ -511,6 +527,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         ),
       );
+
+  /// The server's own copy of his shop, written to a file and handed to the
+  /// share sheet. The token never leaves the app: it is read from the store
+  /// here and used as a header, and nothing about it reaches the screen or a
+  /// log. A run the line cuts short keeps its file and carries on next time.
+  Future<void> _downloadSnapshot() async {
+    setState(() {
+      _downloading = true;
+      _snapshot = '';
+    });
+    try {
+      final dir = await getTemporaryDirectory();
+      final result = await SnapshotDownload(
+        ref.read(storeProvider),
+        ref.read(syncClientProvider),
+      ).run(dir, onProgress: (lines, bytes) {
+        if (!mounted) return;
+        setState(() => _snapshot = '${_thousands(lines)} سطر · ${_size(bytes)}');
+      });
+      if (!mounted) return;
+      setState(() => _downloading = false);
+      if (!result.ok) {
+        _say(result.error ?? 'النسخة ما نزلتش.');
+        return;
+      }
+      await BackupFiles.share(result.path!,
+          title: 'نسخة داتا الصيدلية', mime: 'application/x-ndjson');
+      if (!mounted) return;
+      _say('نزلت نسخة من السيرفر: ${_thousands(result.lines)} سطر · '
+          '${_size(result.bytes)} — اختار فين تبعتها.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _downloading = false);
+      _say('مقدرتش أنزّل النسخة — ${plainError(error)}');
+    }
+  }
+
+  /// 14197 reads as 14,197: a number he can check against the sync screen.
+  static String _thousands(int value) {
+    final digits = value.toString();
+    final out = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+      out.write(digits[i]);
+    }
+    return out.toString();
+  }
+
+  static String _size(int bytes) {
+    if (bytes < 1024) return '$bytes بايت';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} كيلو';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} ميجا';
+  }
 
   /// The export goes to the share sheet unless he asks for a folder. One tap
   /// either way, and the choice is stored where the next build reads it back.
