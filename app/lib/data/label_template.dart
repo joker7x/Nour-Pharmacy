@@ -740,3 +740,11 @@ class BarChoice {
   /// The quiet line under the payload when the bar had to give something up.
   final String? note;
 }
+
+
+/// Where an exported label design goes: Android's share sheet by default, or a
+/// folder he picks. Written by wire name, so an obfuscated build reads back
+/// what the previous one wrote.
+const String kLabelExportKey = 'export.label';
+const String kLabelExportShare = 'share';
+const String kLabelExportFolder = 'folder';

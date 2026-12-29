@@ -48,6 +48,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   int _paperWidth = 80;
   bool _loaded = false;
 
+  /// Where an exported label design goes: the share sheet or a folder.
+  String _labelExport = kLabelExportShare;
+
   /// When the last copy was written, if one ever was. The row used to read
   /// «اتعملت؟», a question mark where the answer belongs.
   DateTime? _lastBackup;
@@ -73,6 +76,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _lowStock = int.tryParse(values['stock.low_default'] ?? '') ?? 10;
       _discount = int.tryParse(values['sale.default_discount'] ?? '') ?? 0;
       _paperWidth = int.tryParse(values['paper.width'] ?? '') ?? 80;
+      _labelExport = values[kLabelExportKey] ?? kLabelExportShare;
       _loaded = true;
     });
     await _loadLink();
@@ -362,6 +366,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onTap: kIsWeb ? null : _sendCopy,
           ),
           ListRow(
+            title: 'تصدير القالب',
+            subtitle:
+                'مشاركة: يفتح شيت المشاركة على طول · مجلد: تختار مكان الملف',
+            value: _labelExport == kLabelExportFolder ? 'مجلد' : 'مشاركة',
+            onTap: _loaded ? _toggleLabelExport : null,
+          ),
+          ListRow(
             title: 'رجّع نسخة',
             subtitle: 'تختار ملف نسخة وترجّع الدفاتر منه · بيتأكد منه الأول',
             value: kIsWeb ? 'الموبايل بس' : 'استرجاع',
@@ -500,6 +511,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         ),
       );
+
+  /// The export goes to the share sheet unless he asks for a folder. One tap
+  /// either way, and the choice is stored where the next build reads it back.
+  Future<void> _toggleLabelExport() async {
+    final next = _labelExport == kLabelExportFolder
+        ? kLabelExportShare
+        : kLabelExportFolder;
+    await ref.read(storeProvider).setAppSetting(kLabelExportKey, next);
+    if (!mounted) return;
+    setState(() => _labelExport = next);
+    _say(next == kLabelExportFolder
+        ? 'التصدير بقى لمجلد تختاره'
+        : 'التصدير بقى شيت المشاركة على طول');
+  }
 
   void _say(String message) {
     if (!mounted) return;

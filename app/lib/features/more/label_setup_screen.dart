@@ -7,12 +7,14 @@ import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:pharma_core/pharma_core.dart';
 
 import '../../data/doc_barcode.dart';
 import '../../data/label_design.dart';
 import '../../data/label_png.dart';
 import '../../data/arabic_counts.dart';
+import '../../data/backup_files.dart';
 import '../../data/label_printer.dart';
 import '../../data/label_render.dart';
 import '../../data/label_template.dart';
@@ -366,16 +368,27 @@ class _LabelSetupScreenState extends ConsumerState<LabelSetupScreen> {
       return;
     }
     final name = '${design.name.isEmpty ? 'label' : design.name}.fld';
+    final mode = (await ref.read(storeProvider).appSettings())[kLabelExportKey] ??
+        kLabelExportShare;
     try {
-      // Android has no «save as» dialog: the file is written into the app's
-      // own folder and handed to the share sheet, which is how he sends it to
-      // anyone - WhatsApp, Drive, a colleague.
-      // Android has no «save as» dialog, so the folder picker is the way out:
-      // the file is written where he points, and it is his to send from there.
-      final dir = await getDirectoryPath(confirmButtonText: 'احفظ هنا');
-      if (dir == null) return;
+      if (mode == kLabelExportFolder) {
+        // The folder picker stays for the times he wants the file to sit
+        // somewhere he chooses, and it is never the default.
+        final dir = await getDirectoryPath(confirmButtonText: 'احفظ هنا');
+        if (dir == null) return;
+        await File('$dir/$name')
+            .writeAsBytes(utf8.encode(design.toFld()), flush: true);
+        if (!mounted) return;
+        _line.say('اتصدّر: $name');
+        return;
+      }
+      // «أبعتها على شكل ملف لأي حد» is one tap: the file is written into the
+      // app's own cache and handed straight to Android's share sheet, so
+      // WhatsApp, Drive or a colleague gets it with no folder to pick.
+      final dir = await getTemporaryDirectory();
       final path = '$dir/$name';
       await File(path).writeAsBytes(utf8.encode(design.toFld()), flush: true);
+      await BackupFiles.share(path, title: name, mime: 'application/octet-stream');
       if (!mounted) return;
       _line.say('اتصدّر: $name');
     } catch (error) {

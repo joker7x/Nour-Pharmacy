@@ -17,13 +17,13 @@ class BackupFiles {
   /// Hands the file to Android's share sheet: WhatsApp to himself, Drive, a
   /// cable. The provider only exposes the cache folder, so the copy goes there
   /// first and the real one is never moved.
-  static Future<void> share(String path, {String? title}) async {
+  static Future<void> share(String path, {String? title, String mime = 'application/octet-stream'}) async {
     final cache = await getTemporaryDirectory();
     final copy = File(p.join(cache.path, p.basename(path)));
     await File(path).copy(copy.path);
     await _channel.invokeMethod<void>('shareFile', {
       'path': copy.path,
-      'mime': 'application/octet-stream',
+      'mime': mime,
       'title': title ?? 'نسخة دفاتر الصيدلية',
     });
   }

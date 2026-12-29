@@ -4,7 +4,8 @@ import 'package:pharma_core/pharma_core.dart';
 /// database file to replace. The settings rows are hidden on the web, and
 /// these stand in so the page still compiles.
 class BackupFiles {
-  static Future<void> share(String path, {String? title}) async {}
+  static Future<void> share(String path,
+      {String? title, String mime = 'application/octet-stream'}) async {}
 
   static BackupInspection inspect(String path) => const BackupInspection(
         verdict: BackupVerdict.notPharmacy,
