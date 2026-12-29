@@ -240,9 +240,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     super.dispose();
   }
 
-  String get _labelSize =>
-      '\u2066${_labelTemplate.widthMm} × ${_labelTemplate.heightMm}\u2069 مم';
-
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
@@ -253,81 +250,102 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
-          _section(palette, 'الصيدلية'),
-          ListRow(
-            title: 'اسم الصيدلية',
-            subtitle: 'يظهر على الفاتورة والليبل · اضغط لتغييره',
-            value: _shop,
-            onTap: _loaded ? _renameShop : null,
+          _shopCard(palette),
+          _section(palette, 'أرقام الشغل'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              children: [
+                Row(children: [
+                  Expanded(
+                    child: _numberCard(
+                      palette,
+                      label: 'عرض ورق الفاتورة',
+                      value: '$_paperWidth',
+                      unit: 'مم',
+                      onEdit: _loaded
+                          ? () => _setNumber(
+                              title: 'عرض ورق الفاتورة',
+                              key: 'paper.width',
+                              current: _paperWidth,
+                              min: 58,
+                              max: 112,
+                              suffix: ' مم')
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _numberCard(
+                      palette,
+                      label: 'مقاس الليبل',
+                      value: '\u2066${_labelTemplate.widthMm} × ${_labelTemplate.heightMm}\u2069',
+                      unit: 'مم',
+                      onEdit: () => context.push('/label'),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(
+                    child: _numberCard(
+                      palette,
+                      label: 'حد النواقص',
+                      value: '$_lowStock',
+                      unit: 'علبة',
+                      onEdit: _loaded
+                          ? () => _setNumber(
+                              title: 'حد النواقص',
+                              key: 'stock.low_default',
+                              current: _lowStock,
+                              max: 999)
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _numberCard(
+                      palette,
+                      label: 'خصم الفاتورة',
+                      value: '$_discount',
+                      unit: '٪',
+                      onEdit: _loaded
+                          ? () => _setNumber(
+                              title: 'الخصم الافتراضي',
+                              key: 'sale.default_discount',
+                              current: _discount,
+                              max: 50)
+                          : null,
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(
+                    child: _numberCard(
+                      palette,
+                      label: 'تقريب الفاتورة',
+                      value: _rounding == 0 ? 'من غير تقريب' : 'لأقرب جنيه',
+                      onEdit: _loaded
+                          ? () => _save(
+                              'money.rounding', _rounding == 0 ? '1' : '0')
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _numberCard(
+                      palette,
+                      label: 'الوردية والكاش',
+                      value: 'افتح',
+                      onEdit: () => context.push('/shift'),
+                    ),
+                  ),
+                ]),
+              ],
+            ),
           ),
-          ListRow(
-            title: 'تليفون الصيدلية',
-            subtitle: 'تحت الاسم على الفاتورة · سيبها فاضية لو مش عايزه',
-            value: _phone.isEmpty ? '—' : _phone,
-            onTap: _loaded ? _setPhone : null,
-          ),
-          _section(palette, 'الطباعة'),
-          ListRow(
-            title: 'عرض ورق الفاتورة',
-            subtitle: 'عرض رول الكاشير · الطباعة على 80 مم',
-            value: '$_paperWidth مم',
-            onTap: _loaded
-                ? () => _setNumber(
-                    title: 'عرض ورق الفاتورة',
-                    key: 'paper.width',
-                    current: _paperWidth,
-                    min: 58,
-                    max: 112,
-                    suffix: ' مم')
-                : null,
-          ),
-          ListRow(
-            title: 'إعدادات الطباعة',
-            subtitle: 'الليبل والورق والصنف والطابعة · كله في صفحة واحدة',
-            value: _labelSize,
-            onTap: () => context.push('/label'),
-          ),
-          _section(palette, 'البيع والمخزون'),
-          ListRow(
-            title: 'حد النواقص الافتراضي',
-            subtitle: 'الحد اللي بيتحط للصنف الجديد',
-            value: '$_lowStock',
-            onTap: _loaded
-                ? () => _setNumber(
-                    title: 'حد النواقص',
-                    key: 'stock.low_default',
-                    current: _lowStock,
-                    max: 999)
-                : null,
-          ),
-          ListRow(
-            title: 'خصم افتراضي على الفاتورة',
-            subtitle: 'نسبة بتتفتح على كل فاتورة جديدة · صفر يعني مفيش',
-            value: '$_discount٪',
-            onTap: _loaded
-                ? () => _setNumber(
-                    title: 'الخصم الافتراضي',
-                    key: 'sale.default_discount',
-                    current: _discount,
-                    max: 50)
-                : null,
-          ),
-          ListRow(
-            title: 'تقريب الفاتورة',
-            subtitle: 'لأقرب جنيه · صفر يعني من غير تقريب',
-            value: _rounding == 0 ? 'من غير تقريب' : 'لأقرب جنيه',
-            onTap: _loaded
-                ? () => _save('money.rounding', _rounding == 0 ? '1' : '0')
-                : null,
-          ),
-          _section(palette, 'الوردية والكاش'),
-          ListRow(
-            title: 'الوردية والكاش',
-            subtitle: 'الكاشير وبداية الوردية والنقدية الافتتاحية',
-            value: '',
-            onTap: () => context.push('/shift'),
-          ),
-          _section(palette, 'النسخ والبيانات'),
+          _section(palette, 'البيانات والنسخ'),
           ListRow(
             title: 'مكان البيانات',
             subtitle: kIsWeb
@@ -353,13 +371,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             },
           ),
           ListRow(
-            title: 'دمج ملف أدوية',
-            subtitle: 'بيملى الفاضي بس: المادة الفعالة، الشركة، الشكل، التصنيف '
-                '· بياخد نسخة احتياطية الأول',
-            value: 'دمج',
-            onTap: () => context.push('/merge'),
-          ),
-          ListRow(
             title: 'نسخة احتياطية من ملف البيانات',
             subtitle: 'بيتنسخ على الموبايل · المزامنة مع السيرفر لسه مش مفعّلة',
             value: _backupValue,
@@ -373,26 +384,71 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onTap: kIsWeb ? null : _sendCopy,
           ),
           ListRow(
-            title: 'تصدير القالب',
-            subtitle:
-                'مشاركة: يفتح شيت المشاركة على طول · مجلد: تختار مكان الملف',
-            value: _labelExport == kLabelExportFolder ? 'مجلد' : 'مشاركة',
-            onTap: _loaded ? _toggleLabelExport : null,
-          ),
-          ListRow(
             title: 'نزّل نسخة من السيرفر',
             subtitle:
                 'كل اللي على السيرفر في ملف واحد · بيفتح شيت المشاركة عشان تبعته لأي حد',
             value: kIsWeb
                 ? 'الموبايل بس'
-                : (_downloading ? 'بينزّل…' : (_snapshot.isEmpty ? 'تنزيل' : _snapshot)),
+                : (_downloading
+                    ? 'بينزّل…'
+                    : (_snapshot.isEmpty ? 'تنزيل' : _snapshot)),
             onTap: kIsWeb || _downloading || !_loaded ? null : _downloadSnapshot,
           ),
+          // Restoring replaces the books, so it sits on its own, away from the
+          // rows he taps every day.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+            child: InkWell(
+              onTap: kIsWeb ? null : _restore,
+              borderRadius: BorderRadius.circular(Radii.card),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                decoration: BoxDecoration(
+                  color: palette.hot,
+                  borderRadius: BorderRadius.circular(Radii.card),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.chevron_left_rounded,
+                        size: 20, color: palette.muted),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text('رجّع نسخة',
+                              style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: palette.danger)),
+                          const SizedBox(height: 2),
+                          Text(
+                              'بيختار ملف وبيتأكد منه قبل ما يغيّر حاجة',
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                  fontSize: 11.5, color: palette.muted)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          _section(palette, 'أدوات'),
           ListRow(
-            title: 'رجّع نسخة',
-            subtitle: 'تختار ملف نسخة وترجّع الدفاتر منه · بيتأكد منه الأول',
-            value: kIsWeb ? 'الموبايل بس' : 'استرجاع',
-            onTap: kIsWeb ? null : _restore,
+            title: 'دمج ملف أدوية',
+            subtitle: 'بيملى الفاضي بس: المادة الفعالة، الشركة، الشكل، التصنيف '
+                '· بياخد نسخة احتياطية الأول',
+            value: 'دمج',
+            onTap: () => context.push('/merge'),
+          ),
+          ListRow(
+            title: 'تصدير القالب',
+            subtitle:
+                'مشاركة: يفتح شيت المشاركة على طول · مجلد: تختار مكان الملف',
+            value: _labelExport == kLabelExportFolder ? 'مجلد' : 'مشاركة',
+            onTap: _loaded ? _toggleLabelExport : null,
           ),
           ListRow(
             title: 'الإصدار',
@@ -418,6 +474,121 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
   }
+
+  /// The shop, at the top: its name big enough to read from a step back, the
+  /// number under it, and the pencil where a pencil belongs.
+  Widget _shopCard(Palette palette) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 14, 16, 14),
+          decoration: BoxDecoration(
+            color: palette.surface,
+            borderRadius: BorderRadius.circular(Radii.card),
+            border: Border.all(color: palette.line),
+          ),
+          child: Row(
+            children: [
+              InkWell(
+                onTap: _loaded ? _renameShop : null,
+                borderRadius: BorderRadius.circular(Radii.field),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: palette.tint,
+                    borderRadius: BorderRadius.circular(Radii.field),
+                  ),
+                  child: Icon(Icons.edit_outlined,
+                      size: 20, color: palette.accent),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: InkWell(
+                  onTap: _loaded ? _setPhone : null,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(_shop,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: palette.ink)),
+                      const SizedBox(height: 2),
+                      Text(_phone.isEmpty ? 'مفيش تليفون' : _phone,
+                          style: TextStyle(
+                              fontSize: 12.5, color: palette.muted)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  /// One number of the shop: what it is, and the number itself as the loudest
+  /// thing in the card. The pencil opens the same window the row used to.
+  Widget _numberCard(
+    Palette palette, {
+    required String label,
+    required String value,
+    String? unit,
+    VoidCallback? onEdit,
+  }) =>
+      Container(
+        padding: const EdgeInsets.fromLTRB(10, 8, 12, 12),
+        decoration: BoxDecoration(
+          color: palette.surface,
+          borderRadius: BorderRadius.circular(Radii.card),
+          border: Border.all(color: palette.line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Row(
+              children: [
+                InkWell(
+                  onTap: onEdit,
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(Icons.edit_outlined,
+                        size: 15, color: palette.muted),
+                  ),
+                ),
+                const Spacer(),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: palette.muted)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Center(
+              child: Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                    text: value,
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: palette.ink)),
+                if (unit != null)
+                  TextSpan(
+                      text: ' $unit',
+                      style: TextStyle(fontSize: 12, color: palette.muted)),
+              ]),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      );
 
   /// Takes the latest copy, making one now if the day has none, and hands it to
   /// the share sheet so it can leave the phone.
