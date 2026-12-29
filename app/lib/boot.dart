@@ -56,6 +56,7 @@ class _BootState extends State<Boot> {
   /// The queue is watched while the app is open, so a row saved at nine in the
   /// morning does not wait for the next launch to reach the server.
   Timer? _pusher;
+  Timer? _backup;
   bool _pushing = false;
 
   /// What the app is doing behind the open counter, and how far along it is.
@@ -86,6 +87,7 @@ class _BootState extends State<Boot> {
   @override
   void dispose() {
     _pusher?.cancel();
+    _backup?.cancel();
     _watchdog?.cancel();
     super.dispose();
   }
@@ -290,12 +292,13 @@ class _BootState extends State<Boot> {
           });
         });
       });
-      await step('بنعمل نسخة احتياطية', () => _backupToday(store));
       final diag = {
         'open': _opened,
         'total': _clock.elapsedMilliseconds,
         'steps': marks,
         'frames': FrameStats.snapshot,
+        'backupMs': await store.appSettings().then(
+            (settings) => settings['backup.lastMs'] ?? ''),
         'at': DateTime.now().toIso8601String(),
       };
       await store.setAppSetting('diag.launch', jsonEncode(diag));
@@ -335,6 +338,12 @@ class _BootState extends State<Boot> {
       // the counter up while it did: he read that as the app freezing. It runs
       // now with nothing in front of it, and the sync screen says so.
       unawaited(_syncBehindTheCounter(store));
+      // The copy of the database was the longest step of the opening - 724 ms
+      // on his phone, five of eight frames over budget - and nothing on the
+      // glass waited on it. It runs now a second after the counter is up, on
+      // its own. The day is marked only once a file exists, so a launch that
+      // closes before it runs is caught up by the next one, exactly as before.
+      _backup = Timer(const Duration(seconds: 1), () => _backupAfterTheCounter(store));
       _pusher = Timer.periodic(const Duration(seconds: 5), (_) => _pushQueue(store));
     }
   }
@@ -353,6 +362,16 @@ class _BootState extends State<Boot> {
     } finally {
       _pushing = false;
     }
+  }
+
+  /// The day's copy, taken with nothing in front of it.
+  Future<void> _backupAfterTheCounter(PharmacyStore store) async {
+    final watch = Stopwatch()..start();
+    await _backupToday(store);
+    watch.stop();
+    try {
+      await store.setAppSetting('backup.lastMs', '${watch.elapsedMilliseconds}');
+    } catch (_) {}
   }
 
   /// Everything that talks to the server, run after the counter is gone.
