@@ -12,6 +12,7 @@ import '../../data/backup_files.dart';
 import '../../data/label_template.dart';
 import '../../data/providers.dart';
 import '../../data/revision.dart';
+import '../../widgets/common.dart';
 import '../../widgets/notice.dart';
 import '../../data/sync/snapshot_download.dart';
 import '../../data/sync/sync_providers.dart';
@@ -58,6 +59,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _snapshot = '';
   bool _downloading = false;
 
+  /// Whether today's shift has been closed. Null until the store has answered,
+  /// so the card never shows a state it has not read.
+  bool? _shiftClosed;
+
   /// When the last copy was written, if one ever was. The row used to read
   /// «اتعملت؟», a question mark where the answer belongs.
   DateTime? _lastBackup;
@@ -87,10 +92,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _loaded = true;
     });
     await _loadLink();
+    await _loadShiftState();
     final stored = DateTime.tryParse(values['backup.last'] ?? '');
     final newest = stored ?? await BackupFiles.latest();
     if (!mounted) return;
     setState(() => _lastBackup = newest);
+  }
+
+  /// مفتوحة or مقفولة: read from the shifts the store keeps, not a guess. A
+  /// shift is closed when today's own closing record exists.
+  Future<void> _loadShiftState() async {
+    try {
+      final shifts = await ref.read(storeProvider).closedShifts(limit: 1);
+      final closed = shifts.isNotEmpty && shifts.first.date == todayKey(DateTime.now());
+      if (!mounted) return;
+      setState(() => _shiftClosed = closed);
+    } catch (_) {
+      if (mounted) setState(() => _shiftClosed = null);
+    }
   }
 
   Future<void> _loadLink() async {
@@ -337,7 +356,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     child: _numberCard(
                       palette,
                       label: 'الوردية والكاش',
-                      value: 'افتح',
+                      value: _shiftClosed == null
+                          ? 'الوردية'
+                          : (_shiftClosed! ? 'مقفولة' : 'مفتوحة'),
                       onEdit: () => context.push('/shift'),
                     ),
                   ),
@@ -450,13 +471,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             value: _labelExport == kLabelExportFolder ? 'مجلد' : 'مشاركة',
             onTap: _loaded ? _toggleLabelExport : null,
           ),
-          ListRow(
-            title: 'الإصدار',
-            subtitle: 'من البناء نفسه',
-            value: SettingsScreen.buildNumber.isEmpty
-                ? SettingsScreen.version
-                : '${SettingsScreen.version} (${SettingsScreen.buildNumber})',
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             child: Text(
@@ -465,7 +479,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       'بترجع زي ما كانت مع تحديث الصفحة.'
                   : 'بياناتك على الموبايل ومش محتاجة نت. المزامنة مع السيرفر '
                       'لسه مش مفعّلة، فالنسخة الاحتياطية هي اللي بتحفظ لك نسخة '
-                      'تانية على الجهاز.',
+                      'تانية على الجهاز.'
+                      '\n\nالإصدار ${SettingsScreen.version}'
+                      '${SettingsScreen.buildNumber.isEmpty ? '' : ' (${SettingsScreen.buildNumber})'}',
               textAlign: TextAlign.end,
               style: TextStyle(fontSize: 11.5, color: palette.muted),
             ),
