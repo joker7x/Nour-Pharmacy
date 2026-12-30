@@ -1,0 +1,274 @@
+import '../models/sale.dart' show moneyFromJson;
+import '../money.dart';
+
+/// Where one line of a supplier invoice stands.
+enum LineState {
+  /// One item, and the reading is sure of it.
+  matched,
+
+  /// A short list worth showing, none of them certain: he picks.
+  candidates,
+
+  /// Nothing close enough to offer: he picks from the whole catalogue.
+  unsure;
+
+  static LineState fromName(Object? name) => switch (name) {
+        'matched' => LineState.matched,
+        'candidates' => LineState.candidates,
+        _ => LineState.unsure,
+      };
+}
+
+/// One item the matcher thought could be the line, with the reason it thought
+/// so: the barcode, the name, or how close the spelling is.
+class DraftCandidate {
+  const DraftCandidate({
+    required this.itemId,
+    required this.name,
+    this.nameAr = '',
+    this.score = 0,
+    this.by = '',
+    this.cost = Money.zero,
+    this.parts = 0,
+  });
+
+  final String itemId;
+  final String name;
+  final String nameAr;
+  final double score;
+  final String by;
+
+  /// The catalogue's purchase price for one box, and the strips in a box.
+  final Money cost;
+  final int parts;
+
+  factory DraftCandidate.fromJson(Map<String, dynamic> json) => DraftCandidate(
+        itemId: json['id']?.toString() ?? '',
+        name: json['name']?.toString() ?? '',
+        nameAr: json['nameAr']?.toString() ?? '',
+        score: (json['score'] as num?)?.toDouble() ?? 0,
+        by: json['by']?.toString() ?? '',
+        cost: moneyFromJson(json['cost']),
+        parts: (json['packs'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// One line of the invoice he is building: what the page or the voice said,
+/// and what it turned into once it was tied to the catalogue.
+///
+/// The price rule is the one he stated: the public price comes from the
+/// catalogue, and the discount is taken off that box price, so the two numbers
+/// on the line multiply out to the line total he checks in his head.
+class DraftLine {
+  const DraftLine({
+    required this.id,
+    required this.said,
+    this.barcode = '',
+    this.itemId = '',
+    this.itemName = '',
+    this.packs = 0,
+    this.discountBasisPoints = 0,
+    this.expiry = '',
+    this.boxCost = Money.zero,
+    this.state = LineState.unsure,
+    this.candidates = const [],
+  });
+
+  final String id;
+
+  /// What was read or said, kept so he can see what the line came from.
+  final String said;
+  final String barcode;
+
+  /// The item he ended up with, empty until the line is resolved.
+  final String itemId;
+  final String itemName;
+
+  final int packs;
+
+  /// Percent off each box, in hundredths: 1500 is 15.00%.
+  final int discountBasisPoints;
+
+  /// The label's month and year, `06-28`, or empty when the line has none.
+  final String expiry;
+
+  /// The catalogue's price for one box, before the discount.
+  final Money boxCost;
+
+  final LineState state;
+  final List<DraftCandidate> candidates;
+
+  bool get isResolved => itemId.isNotEmpty;
+
+  /// What one box costs him after the discount, rounded on the box itself.
+  Money get boxNet => (boxCost - boxCost.percent(discountBasisPoints)).clampZero();
+
+  Money get lineTotal => boxNet.times(packs);
+
+  DraftLine copyWith({
+    String? said,
+    String? barcode,
+    String? itemId,
+    String? itemName,
+    int? packs,
+    int? discountBasisPoints,
+    String? expiry,
+    Money? boxCost,
+    LineState? state,
+    List<DraftCandidate>? candidates,
+  }) =>
+      DraftLine(
+        id: id,
+        said: said ?? this.said,
+        barcode: barcode ?? this.barcode,
+        itemId: itemId ?? this.itemId,
+        itemName: itemName ?? this.itemName,
+        packs: packs ?? this.packs,
+        discountBasisPoints: discountBasisPoints ?? this.discountBasisPoints,
+        expiry: expiry ?? this.expiry,
+        boxCost: boxCost ?? this.boxCost,
+        state: state ?? this.state,
+        candidates: candidates ?? this.candidates,
+      );
+
+  /// One line of the endpoint's answer.
+  factory DraftLine.fromJson(Map<String, dynamic> json, {required String id}) {
+    final state = LineState.fromName(json['status']);
+    final item = json['item'] is Map
+        ? (json['item'] as Map).cast<String, dynamic>()
+        : const <String, dynamic>{};
+    final candidates = (json['candidates'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .map(DraftCandidate.fromJson)
+            .toList(growable: false) ??
+        const <DraftCandidate>[];
+    final matched = state == LineState.matched && item['id'] != null;
+    return DraftLine(
+      id: id,
+      said: json['name']?.toString() ?? '',
+      barcode: json['barcode']?.toString() ?? '',
+      itemId: matched ? item['id'].toString() : '',
+      itemName: matched ? item['name']?.toString() ?? '' : '',
+      packs: (json['packs'] as num?)?.toInt() ?? 0,
+      // The reading carries a percent as a plain number: 15 is 15%.
+      discountBasisPoints:
+          (((json['discount'] as num?)?.toDouble() ?? 0) * 100).round(),
+      expiry: json['expiry']?.toString() ?? '',
+      // A resolved line is priced from the catalogue; an unresolved one still
+      // shows what the page printed, so he sees the number before he picks.
+      boxCost: matched ? moneyFromJson(item['cost']) : moneyFromJson(json['cost']),
+      state: state,
+      candidates: candidates,
+    );
+  }
+}
+
+/// The invoice being built, in either way he opens it: by scanning and talking,
+/// or by handing over a photo. Nothing here saves anything; the review screen
+/// reads [total], [unresolved] and [canSave] and the save happens after he
+/// presses.
+class InvoiceDraft {
+  const InvoiceDraft({
+    this.vendorId = '',
+    this.vendorName = '',
+    this.supplierSaid = '',
+    this.lines = const [],
+  });
+
+  /// The vendor he chose, or the one the reading suggested and he accepted.
+  final String vendorId;
+  final String vendorName;
+
+  /// What the page printed as the supplier, kept even when it is not one of
+  /// his vendors, so the line he reads is the line on the paper.
+  final String supplierSaid;
+
+  final List<DraftLine> lines;
+
+  /// Only the lines he has resolved count. A line waiting for his pick is not
+  /// in the total, and the screen says so under it.
+  Money get total => lines
+      .where((line) => line.isResolved)
+      .fold(Money.zero, (sum, line) => sum + line.lineTotal);
+
+  int get unresolved => lines.where((line) => !line.isResolved).length;
+
+  int get resolved => lines.length - unresolved;
+
+  /// The save button is dark only when there is something to save and every
+  /// line has an item behind it.
+  bool get canSave => lines.isNotEmpty && unresolved == 0;
+
+  InvoiceDraft withVendor({required String id, required String name}) =>
+      InvoiceDraft(
+        vendorId: id,
+        vendorName: name,
+        supplierSaid: supplierSaid,
+        lines: lines,
+      );
+
+  /// Adds a line, or replaces the one with the same id: the screen writes the
+  /// same line again while he corrects the boxes or the discount.
+  InvoiceDraft withLine(DraftLine line) {
+    final index = lines.indexWhere((row) => row.id == line.id);
+    final next = [...lines];
+    if (index < 0) {
+      next.add(line);
+    } else {
+      next[index] = line;
+    }
+    return InvoiceDraft(
+      vendorId: vendorId,
+      vendorName: vendorName,
+      supplierSaid: supplierSaid,
+      lines: next,
+    );
+  }
+
+  InvoiceDraft removeLine(String id) => InvoiceDraft(
+        vendorId: vendorId,
+        vendorName: vendorName,
+        supplierSaid: supplierSaid,
+        lines: lines.where((line) => line.id != id).toList(growable: false),
+      );
+
+  /// He picked an item for a line that was waiting: it becomes resolved, its
+  /// price comes from the catalogue, and it joins the total.
+  InvoiceDraft resolveLine(String id, DraftCandidate pick) {
+    final index = lines.indexWhere((line) => line.id == id);
+    if (index < 0) return this;
+    return withLine(lines[index].copyWith(
+      itemId: pick.itemId,
+      itemName: pick.name,
+      boxCost: pick.cost.isZero ? null : pick.cost,
+      state: LineState.matched,
+      candidates: const [],
+    ));
+  }
+
+  /// The endpoint's answer as a draft: the lines it read, the vendor it
+  /// suggested, and every line it was not sure about left unresolved.
+  factory InvoiceDraft.fromReading(Map<String, dynamic> json) {
+    final vendor = json['vendor'] is Map<String, dynamic>
+        ? json['vendor'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    final suggested =
+        vendor['status'] == 'matched' && vendor['item'] is Map<String, dynamic>
+            ? vendor['item'] as Map<String, dynamic>
+            : const <String, dynamic>{};
+    final lines = (json['lines'] as List?) ?? const [];
+    return InvoiceDraft(
+      vendorId: suggested['id']?.toString() ?? '',
+      vendorName: suggested['name']?.toString() ?? '',
+      supplierSaid: json['supplier']?.toString() ?? '',
+      lines: [
+        for (var i = 0; i < lines.length; i++)
+          if (lines[i] is Map)
+            DraftLine.fromJson(
+              (lines[i] as Map).cast<String, dynamic>(),
+              id: 'line-$i',
+            ),
+      ],
+    );
+  }
+}
