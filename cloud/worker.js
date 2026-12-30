@@ -6,6 +6,8 @@
 //  - the catalogue is versioned: the phone asks for what changed after a number
 //  - balances are derived from what happened, never written by a client
 
+import { EXTRACT_PROMPT, buildInvoice, readJson } from './ai_invoice.js';
+
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -241,6 +243,96 @@ async function applyOps(env, ops, deviceId, shopId) {
       .bind(String(version)).run();
   }
   return { accepted, duplicates };
+}
+
+// --- reading a supplier invoice -----------------------------------------
+// Nothing below writes. The catalogue is read, the model is asked what the
+// page says, and the answer is a list of lines he approves on the phone.
+
+// Base64 that a phone can send in one request without the worker choking on
+// it: a 6 MB photo or a long voice note, and no more.
+const MAX_B64 = 8_000_000;
+
+// The catalogue the matcher reads. The version number is the one the sync
+// already bumps, so a copy kept between requests is never older than the
+// shop's own data.
+let catalogCache = { shopId: null, version: -1, at: 0, items: [] };
+
+async function loadCatalog(env, shopId) {
+  const version = Number(
+    (await env.DB.prepare("SELECT value FROM meta WHERE key = 'catalog_version'").first())?.value ?? 0
+  );
+  const fresh = catalogCache.shopId === shopId && catalogCache.version === version &&
+    Date.now() - catalogCache.at < 10 * 60 * 1000;
+  if (fresh) return catalogCache.items;
+  const rows = await env.DB.prepare(
+    "SELECT entity_id AS id, payload FROM records WHERE shop_id = ? AND entity = 'item' LIMIT 20000"
+  ).bind(shopId).all();
+  const items = [];
+  for (const row of rows.results || []) {
+    let payload;
+    try { payload = JSON.parse(row.payload); } catch { continue; }
+    const codes = Array.isArray(payload.barcodes) ? payload.barcodes.map(String) : [];
+    items.push({
+      id: row.id,
+      name: payload.name ?? '',
+      nameAr: payload.nameAr ?? null,
+      englishName: payload.englishName ?? null,
+      barcode: codes[0] ?? null,
+      barcodes: codes,
+      parts: payload.parts ?? null,
+      costPrice: payload.costPrice ?? null,
+    });
+  }
+  catalogCache = { shopId, version, at: Date.now(), items };
+  return items;
+}
+
+async function loadVendors(env, shopId) {
+  const rows = await env.DB.prepare(
+    "SELECT entity_id AS id, payload FROM records WHERE shop_id = ? AND entity = 'vendor' LIMIT 2000"
+  ).bind(shopId).all();
+  const vendors = [];
+  for (const row of rows.results || []) {
+    let payload;
+    try { payload = JSON.parse(row.payload); } catch { continue; }
+    vendors.push({ id: row.id, name: payload.name ?? '', nameAr: payload.nameAr ?? null });
+  }
+  return vendors;
+}
+
+async function readInvoiceImage(env, base64, mime) {
+  const out = await env.AI.run('@cf/meta/llama-3.2-11b-vision-instruct', {
+    messages: [
+      { role: 'system', content: 'أنت تقرأ فاتورة مورد لصيدلية مصرية وترجع JSON فقط، بدون أي كلام قبله أو بعده.' },
+      { role: 'user', content: EXTRACT_PROMPT },
+    ],
+    image: `data:${mime};base64,${base64}`,
+    max_tokens: 1500,
+    temperature: 0,
+  });
+  return out?.response ?? '';
+}
+
+async function transcribeArabic(env, base64) {
+  const out = await env.AI.run('@cf/openai/whisper-large-v3-turbo', {
+    audio: base64,
+    language: 'ar',
+    task: 'transcribe',
+  });
+  return String(out?.text ?? '').trim();
+}
+
+async function parseInvoiceWords(env, text) {
+  const out = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+    messages: [
+      { role: 'system', content: 'أنت تحوّل كلام الصيدلي إلى سطور فاتورة مورد وترجع JSON فقط.' },
+      { role: 'user', content: `${EXTRACT_PROMPT}\n\nالكلام:\n${text}` },
+    ],
+    max_tokens: 800,
+    temperature: 0,
+  });
+  return out?.response ?? '';
 }
 
 async function handle(request, env) {
@@ -577,6 +669,47 @@ async function handle(request, env) {
       "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
     ).bind('diag.' + (device.shop_id || 'legacy'), text).run();
     return json({ ok: true });
+  }
+
+  // A supplier invoice, read from a photo, a voice note, or the words of one.
+  // The answer is what each line says and what it most likely is; the line he
+  // has not chosen stays unsure and nothing is written anywhere.
+  if (path === '/v1/ai/invoice' && request.method === 'POST') {
+    if (!env.AI) return json({ ok: false, error: 'ai_unavailable' }, 503);
+    const shopId = device.shop_id || 'legacy';
+    if (await tooManyFor(env, 'ai-invoice', shopId, 120)) {
+      return json({ ok: false, error: 'too_many' }, 429);
+    }
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return json({ ok: false, error: 'bad_body' }, 400);
+    const image = typeof body.image === 'string' ? body.image : '';
+    const audio = typeof body.audio === 'string' ? body.audio : '';
+    const words = typeof body.text === 'string' ? body.text.trim() : '';
+    if ([image, audio, words].filter(Boolean).length !== 1) {
+      return json({ ok: false, error: 'one_input' }, 400);
+    }
+    if (image.length > MAX_B64 || audio.length > MAX_B64) {
+      return json({ ok: false, error: 'too_big' }, 413);
+    }
+    let heard = '';
+    let raw = null;
+    try {
+      if (image) {
+        const mime = typeof body.mime === 'string' ? body.mime : 'image/jpeg';
+        raw = readJson(await readInvoiceImage(env, image, mime));
+      } else {
+        heard = audio ? await transcribeArabic(env, audio) : words;
+        if (heard) raw = readJson(await parseInvoiceWords(env, heard));
+      }
+    } catch (error) {
+      return json({ ok: false, error: 'model_failed', detail: String(error && error.message ? error.message : error) }, 502);
+    }
+    // The model answered with something that is not a reading: say so and show
+    // him what was heard. Never a made-up line.
+    if (!raw) return json({ ok: false, error: 'unreadable', heard }, 200);
+    const catalog = await loadCatalog(env, shopId);
+    const vendors = await loadVendors(env, shopId);
+    return json({ ok: true, heard, ...buildInvoice(raw, { catalog, vendors }) });
   }
 
   if (path === '/v1/summary') {

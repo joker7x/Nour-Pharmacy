@@ -156,9 +156,45 @@ export function matchInvoice(lines, catalog) {
 
 // --- reading ------------------------------------------------------------
 
-const EXTRACT_PROMPT = `أنت تقرأ فاتورة مورد لصيدلية مصرية. أرجع JSON فقط بدون أي كلام.
+export const EXTRACT_PROMPT = `أنت تقرأ فاتورة مورد لصيدلية مصرية. أرجع JSON فقط بدون أي كلام.
 الشكل: {"supplier": "اسم المورد كما هو مطبوع", "lines": [{"name": "اسم الصنف كما هو مطبوع", "barcode": "الباركود إن وجد", "packs": عدد العلب, "discount": نسبة الخصم, "expiry": "تاريخ الصلاحية", "cost": سعر الشراء للعلبة}]}
 قواعد: لا تخترع سطراً غير موجود. لو خانة مش موجودة سيبها null. الأرقام أرقام لاتينية بدون فواصل. تاريخ الصلاحية زي ما هو مكتوب.`;
+
+/** The whole answer the app draws: what the model read, what each line most
+ *  likely is, and the supplier if it names one of the shop's own vendors.
+ *  Nothing here decides anything for him: a line that is not certain comes
+ *  back as candidates or unsure, and the screen makes him pick. */
+export function buildInvoice(raw, { catalog = [], vendors = [], limit = 3 } = {}) {
+  const clean = cleanExtraction(raw);
+  const lines = matchInvoice(clean.lines, catalog).map((line) => ({
+    index: line.index,
+    name: line.name,
+    barcode: line.barcode,
+    packs: line.packs,
+    discount: line.discount,
+    expiry: line.expiry,
+    cost: line.cost,
+    status: line.status,
+    item: line.item,
+    candidates: line.candidates,
+    score: line.score,
+  }));
+  const vendor = clean.supplier
+    ? decide({ name: clean.supplier }, vendors, { limit })
+    : { status: 'unsure', item: null, candidates: [], score: 0 };
+  const count = (status) => lines.filter((line) => line.status === status).length;
+  return {
+    supplier: clean.supplier,
+    vendor,
+    lines,
+    counts: {
+      lines: lines.length,
+      matched: count('matched'),
+      candidates: count('candidates'),
+      unsure: count('unsure'),
+    },
+  };
+}
 
 /** Pulls JSON out of whatever the model wrapped it in. */
 export function readJson(text) {

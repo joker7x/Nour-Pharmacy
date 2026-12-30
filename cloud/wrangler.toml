@@ -6,3 +6,6 @@ compatibility_date = "2026-12-01"
 binding = "DB"
 database_name = "nour-pharmacy-db"
 database_id = "3ffc87dc-c1dd-411d-910d-c7f676a29320"
+
+[ai]
+binding = "AI"

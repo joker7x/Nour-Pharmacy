@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizeAr, parseExpiry, parseNumber, matchInvoice, cleanExtraction, readJson,
+  buildInvoice,
 } from '../ai_invoice.js';
 
 const catalog = [
@@ -82,4 +83,57 @@ test('JSON wrapped in chatter still reads', () => {
   assert.deepEqual(readJson('تمام، دي الفاتورة:\n{"supplier":"x","lines":[]}\nشكراً'),
     { supplier: 'x', lines: [] });
   assert.equal(readJson('مفيش JSON هنا'), null);
+});
+
+// The whole answer the app draws: lines, the supplier, and the counts the
+// screen writes at the top. The counts have to add up to the lines, or the
+// header tells him something the list does not.
+const vendors = [
+  { id: 'v1', name: 'Ibn Sina Pharma', nameAr: 'ابن سينا' },
+  { id: 'v2', name: 'Egyptian Drug Stores', nameAr: 'المصرية للأدوية' },
+];
+
+test('the counts on the header add up to the lines under them', () => {
+  const raw = {
+    supplier: 'ابن سينا',
+    lines: [
+      { name: 'أوجمنتين 1 جم', barcode: '6221048100123', packs: 10, discount: 15, expiry: '6/2028', cost: 870 },
+      { name: 'بنادول اكسترا', barcode: '', packs: 5, expiry: '9/2027', cost: 210 },
+      { name: 'حاجة مش موجودة خالص', barcode: '', packs: 2 },
+      { name: '', packs: 4 },
+    ],
+  };
+  const answer = buildInvoice(raw, { catalog, vendors });
+  assert.equal(answer.lines.length, 3, 'the nameless line is dropped');
+  const { lines, matched, candidates, unsure } = answer.counts;
+  assert.equal(lines, 3);
+  assert.equal(matched + candidates + unsure, lines);
+  assert.equal(matched, 2, 'the barcode line and the exact name line');
+  assert.equal(answer.lines[0].item.id, 1);
+  assert.equal(answer.lines[1].item.id, 3);
+});
+
+test('the supplier the page prints is tied to the shop\'s own vendor list', () => {
+  const named = buildInvoice({ supplier: 'ابن سينا', lines: [] }, { catalog, vendors });
+  assert.equal(named.vendor.status, 'matched');
+  assert.equal(named.vendor.item.id, 'v1');
+
+  const unknown = buildInvoice({ supplier: 'مورد مش عندي', lines: [] }, { catalog, vendors });
+  assert.notEqual(unknown.vendor.status, 'matched', 'a stranger is never picked for him');
+  assert.equal(unknown.supplier, 'مورد مش عندي', 'what the page said is still shown');
+});
+
+test('a line the catalogue cannot place comes back unsure with nothing chosen', () => {
+  const answer = buildInvoice({ lines: [{ name: 'zzz qqq', packs: 1 }] }, { catalog, vendors });
+  assert.equal(answer.lines[0].status, 'unsure');
+  assert.equal(answer.lines[0].item, null);
+  assert.deepEqual(answer.lines[0].candidates, []);
+  assert.deepEqual(answer.counts, { lines: 1, matched: 0, candidates: 0, unsure: 1 });
+});
+
+test('an empty reading is an empty answer, not a guess', () => {
+  const answer = buildInvoice({ lines: [] }, { catalog, vendors });
+  assert.deepEqual(answer.lines, []);
+  assert.equal(answer.vendor.status, 'unsure');
+  assert.deepEqual(answer.counts, { lines: 0, matched: 0, candidates: 0, unsure: 0 });
 });
