@@ -29,6 +29,7 @@ class DraftCandidate {
     this.score = 0,
     this.by = '',
     this.cost = Money.zero,
+    this.sales = Money.zero,
     this.parts = 0,
   });
 
@@ -38,8 +39,11 @@ class DraftCandidate {
   final double score;
   final String by;
 
-  /// The catalogue's purchase price for one box, and the strips in a box.
+  /// The catalogue's purchase price and its public price for one box, and the
+  /// strips in a box. The line is built on the public price, like every other
+  /// purchase line in the app.
   final Money cost;
+  final Money sales;
   final int parts;
 
   factory DraftCandidate.fromJson(Map<String, dynamic> json) => DraftCandidate(
@@ -49,6 +53,7 @@ class DraftCandidate {
         score: (json['score'] as num?)?.toDouble() ?? 0,
         by: json['by']?.toString() ?? '',
         cost: moneyFromJson(json['cost']),
+        sales: moneyFromJson(json['sales']),
         parts: (json['packs'] as num?)?.toInt() ?? 0,
       );
 }
@@ -56,9 +61,9 @@ class DraftCandidate {
 /// One line of the invoice he is building: what the page or the voice said,
 /// and what it turned into once it was tied to the catalogue.
 ///
-/// The price rule is the one he stated: the public price comes from the
-/// catalogue, and the discount is taken off that box price, so the two numbers
-/// on the line multiply out to the line total he checks in his head.
+/// The price rule is the app's own, the one the purchase screen already uses:
+/// a line is built on سعر الجمهور, the supplier's percent comes off that box
+/// price, and the line total is the boxes times what is left.
 class DraftLine {
   const DraftLine({
     required this.id,
@@ -69,7 +74,7 @@ class DraftLine {
     this.packs = 0,
     this.discountBasisPoints = 0,
     this.expiry = '',
-    this.boxCost = Money.zero,
+    this.publicPrice = Money.zero,
     this.state = LineState.unsure,
     this.candidates = const [],
   });
@@ -92,16 +97,17 @@ class DraftLine {
   /// The label's month and year, `06-28`, or empty when the line has none.
   final String expiry;
 
-  /// The catalogue's price for one box, before the discount.
-  final Money boxCost;
+  /// سعر الجمهور for one box, before the supplier's percent.
+  final Money publicPrice;
 
   final LineState state;
   final List<DraftCandidate> candidates;
 
   bool get isResolved => itemId.isNotEmpty;
 
-  /// What one box costs him after the discount, rounded on the box itself.
-  Money get boxNet => (boxCost - boxCost.percent(discountBasisPoints)).clampZero();
+  /// What one box costs him after the supplier's percent, rounded on the box
+  /// itself so the two numbers on the line multiply out to the total.
+  Money get boxNet => (publicPrice - publicPrice.percent(discountBasisPoints)).clampZero();
 
   Money get lineTotal => boxNet.times(packs);
 
@@ -113,7 +119,7 @@ class DraftLine {
     int? packs,
     int? discountBasisPoints,
     String? expiry,
-    Money? boxCost,
+    Money? publicPrice,
     LineState? state,
     List<DraftCandidate>? candidates,
   }) =>
@@ -126,7 +132,7 @@ class DraftLine {
         packs: packs ?? this.packs,
         discountBasisPoints: discountBasisPoints ?? this.discountBasisPoints,
         expiry: expiry ?? this.expiry,
-        boxCost: boxCost ?? this.boxCost,
+        publicPrice: publicPrice ?? this.publicPrice,
         state: state ?? this.state,
         candidates: candidates ?? this.candidates,
       );
@@ -154,9 +160,14 @@ class DraftLine {
       discountBasisPoints:
           (((json['discount'] as num?)?.toDouble() ?? 0) * 100).round(),
       expiry: json['expiry']?.toString() ?? '',
-      // A resolved line is priced from the catalogue; an unresolved one still
-      // shows what the page printed, so he sees the number before he picks.
-      boxCost: matched ? moneyFromJson(item['cost']) : moneyFromJson(json['cost']),
+      // A resolved line is priced from the catalogue's public price; an
+      // unresolved one still shows what the page printed, so he sees a number
+      // before he picks.
+      publicPrice: matched
+          ? moneyFromJson(item['sales']).isZero
+              ? moneyFromJson(item['cost'])
+              : moneyFromJson(item['sales'])
+          : moneyFromJson(json['cost']),
       state: state,
       candidates: candidates,
     );
@@ -240,7 +251,7 @@ class InvoiceDraft {
     return withLine(lines[index].copyWith(
       itemId: pick.itemId,
       itemName: pick.name,
-      boxCost: pick.cost.isZero ? null : pick.cost,
+      publicPrice: pick.sales.isZero ? (pick.cost.isZero ? null : pick.cost) : pick.sales,
       state: LineState.matched,
       candidates: const [],
     ));

@@ -136,6 +136,7 @@ export function decide(line, catalog, { limit = 3 } = {}) {
     nameAr: row.item.nameAr ?? null,
     packs: row.item.parts ?? null,
     cost: row.item.costPrice ?? null,
+    sales: row.item.salesPrice ?? null,
     score: Number(row.score.toFixed(3)),
     by: row.by,
   }));

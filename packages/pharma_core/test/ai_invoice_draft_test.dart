@@ -23,7 +23,7 @@ Map<String, dynamic> reading() => {
           'expiry': '06-28',
           'cost': 87,
           'status': 'matched',
-          'item': {'id': '1', 'name': 'AUGMENTIN 1GM', 'nameAr': 'أوجمنتين 1 جم', 'cost': 102.35, 'packs': 16},
+          'item': {'id': '1', 'name': 'AUGMENTIN 1GM', 'nameAr': 'أوجمنتين 1 جم', 'cost': 70, 'sales': 102.35, 'packs': 16},
           'candidates': [],
           'score': 1,
         },
@@ -36,7 +36,7 @@ Map<String, dynamic> reading() => {
           'expiry': '09-27',
           'cost': 42,
           'status': 'matched',
-          'item': {'id': '3', 'name': 'PANADOL EXTRA', 'nameAr': 'بنادول اكسترا', 'cost': 42, 'packs': 20},
+          'item': {'id': '3', 'name': 'PANADOL EXTRA', 'nameAr': 'بنادول اكسترا', 'cost': 30, 'sales': 42, 'packs': 20},
           'candidates': [],
           'score': 1,
         },
@@ -51,7 +51,7 @@ Map<String, dynamic> reading() => {
           'status': 'candidates',
           'item': null,
           'candidates': [
-            {'id': '5', 'name': 'CEFOTAX 1GM VIAL', 'nameAr': 'سيفوتاكس 1 جم', 'cost': 55, 'packs': 1, 'score': 0.9, 'by': 'name'},
+            {'id': '5', 'name': 'CEFOTAX 1GM VIAL', 'nameAr': 'سيفوتاكس 1 جم', 'cost': 45, 'sales': 55, 'packs': 1, 'score': 0.9, 'by': 'name'},
             {'id': '6', 'name': 'CEFOTAX 500MG VIAL', 'nameAr': 'سيفوتاكس 500 مجم', 'cost': 38, 'packs': 1, 'score': 0.86, 'by': 'fuzzy'},
           ],
           'score': 0.9,
@@ -74,10 +74,11 @@ void main() {
 
   test('the discount comes off the box, and the line is the boxes times it', () {
     final draft = InvoiceDraft.fromReading(reading());
-    // 102.35 less 15% is 87.00 a box, ten boxes is 870.00.
+    // The base is سعر الجمهور 102.35, not the cost 70.00: less 15% is 87.00 a
+    // box, ten boxes is 870.00.
     expect(draft.lines[0].boxNet, const Money(8700));
     expect(draft.lines[0].lineTotal, const Money(87000));
-    // 42.00 a box, five boxes.
+    // 42.00 a box, five boxes: the public price again, not the 30.00 cost.
     expect(draft.lines[1].lineTotal, const Money(21000));
   });
 
@@ -105,7 +106,7 @@ void main() {
     expect(line.isResolved, isTrue);
     expect(line.itemId, '5');
     expect(line.candidates, isEmpty);
-    // 55.00 a box less the 10% he said, three boxes.
+    // 55.00 سعر جمهور less the 10% he said, three boxes.
     expect(line.boxNet, const Money(4950));
     expect(line.lineTotal, const Money(14850));
     expect(after.unresolved, 0);
@@ -154,7 +155,7 @@ void main() {
       'discount': 7.5,
       'cost': 100,
       'status': 'matched',
-      'item': {'id': '9', 'name': 'ZINC', 'cost': 100},
+      'item': {'id': '9', 'name': 'ZINC', 'cost': 60, 'sales': 100},
     }, id: 'x');
     expect(line.discountBasisPoints, 750);
     expect(line.boxNet, const Money(9250), reason: '100.00 less 7.5% is 92.50');

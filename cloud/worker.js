@@ -282,6 +282,7 @@ async function loadCatalog(env, shopId) {
       barcodes: codes,
       parts: payload.parts ?? null,
       costPrice: payload.costPrice ?? null,
+      salesPrice: payload.salesPrice ?? null,
     });
   }
   catalogCache = { shopId, version, at: Date.now(), items };

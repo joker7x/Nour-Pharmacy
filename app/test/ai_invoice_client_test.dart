@@ -28,7 +28,7 @@ void main() {
                 'discount': 15,
                 'expiry': '06-28',
                 'status': 'matched',
-                'item': {'id': '1', 'name': 'AUGMENTIN', 'cost': 102.35},
+                'item': {'id': '1', 'name': 'AUGMENTIN', 'cost': 70, 'sales': 102.35},
                 'candidates': [],
               },
               {
