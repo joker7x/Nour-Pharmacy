@@ -17,6 +17,8 @@ import 'purchase_line_sheet.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/barcode_sheet.dart';
 import '../../widgets/common.dart';
+import 'ai/ai_invoice_sheet.dart';
+import 'ai/invoice_reading_screen.dart';
 import '../../widgets/notice.dart';
 import '../../widgets/states.dart';
 import '../../widgets/nav.dart';
@@ -103,6 +105,20 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     }
     setState(() => _error = null);
     ref.read(purchaseControllerProvider.notifier).addItem(item);
+  }
+
+  /// Opens the invoice by reading it: a photo, a voice note, or the lines
+  /// typed out. The reading screen ties each line to an item and the review
+  /// screen asks before anything is written.
+  Future<void> _startAiInvoice() async {
+    final input = await showAiInvoiceSheet(context);
+    if (input == null || !mounted) return;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => AiInvoiceReadingScreen(input: input)),
+    );
+    if (saved == true && mounted) {
+      _notice.say('اتحفظت فاتورة المورد في المخزون');
+    }
   }
 
   Future<void> _save() async {
@@ -270,6 +286,18 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                       padding: const EdgeInsets.all(4),
                       child: Icon(Icons.print_rounded,
                           size: 22, color: palette.ink),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  // The invoice read from a photo or a voice note instead of
+                  // typed line by line.
+                  InkWell(
+                    onTap: _startAiInvoice,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(Icons.auto_awesome_rounded,
+                          size: 22, color: palette.accent),
                     ),
                   ),
                   const SizedBox(width: 8),

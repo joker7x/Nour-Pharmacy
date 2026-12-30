@@ -1,3 +1,4 @@
+import 'ai/ai_invoice_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pharma_core/pharma_core.dart';
 
@@ -16,6 +17,12 @@ final storeProvider = Provider<PharmacyStore>((ref) {
 final saveSaleProvider = Provider<SaveSale>((ref) {
   return _BumpingSaveSale(
       store: ref.watch(storeProvider), books: ref.watch(booksRevisionProvider));
+});
+
+/// The shop's own worker, asked to read a supplier invoice. Nothing it
+/// returns is written: the review screen decides what to save.
+final aiInvoiceClientProvider = Provider<AiInvoiceClient>((ref) {
+  return AiInvoiceClient();
 });
 
 final savePurchaseProvider = Provider<SavePurchase>((ref) {

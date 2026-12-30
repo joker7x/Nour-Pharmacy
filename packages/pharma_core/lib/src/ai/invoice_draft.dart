@@ -71,6 +71,7 @@ class DraftLine {
     this.barcode = '',
     this.itemId = '',
     this.itemName = '',
+    this.itemNameAr = '',
     this.packs = 0,
     this.discountBasisPoints = 0,
     this.expiry = '',
@@ -88,6 +89,10 @@ class DraftLine {
   /// The item he ended up with, empty until the line is resolved.
   final String itemId;
   final String itemName;
+
+  /// The item's Arabic name, when the catalogue has one. The Latin name is
+  /// what the box prints; this is what he calls it.
+  final String itemNameAr;
 
   final int packs;
 
@@ -116,6 +121,7 @@ class DraftLine {
     String? barcode,
     String? itemId,
     String? itemName,
+    String? itemNameAr,
     int? packs,
     int? discountBasisPoints,
     String? expiry,
@@ -129,6 +135,7 @@ class DraftLine {
         barcode: barcode ?? this.barcode,
         itemId: itemId ?? this.itemId,
         itemName: itemName ?? this.itemName,
+        itemNameAr: itemNameAr ?? this.itemNameAr,
         packs: packs ?? this.packs,
         discountBasisPoints: discountBasisPoints ?? this.discountBasisPoints,
         expiry: expiry ?? this.expiry,
@@ -155,6 +162,7 @@ class DraftLine {
       barcode: json['barcode']?.toString() ?? '',
       itemId: matched ? item['id'].toString() : '',
       itemName: matched ? item['name']?.toString() ?? '' : '',
+      itemNameAr: matched ? item['nameAr']?.toString() ?? '' : '',
       packs: (json['packs'] as num?)?.toInt() ?? 0,
       // The reading carries a percent as a plain number: 15 is 15%.
       discountBasisPoints:
@@ -251,6 +259,7 @@ class InvoiceDraft {
     return withLine(lines[index].copyWith(
       itemId: pick.itemId,
       itemName: pick.name,
+      itemNameAr: pick.nameAr,
       publicPrice: pick.sales.isZero ? (pick.cost.isZero ? null : pick.cost) : pick.sales,
       state: LineState.matched,
       candidates: const [],
