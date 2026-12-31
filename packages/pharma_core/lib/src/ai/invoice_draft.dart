@@ -78,6 +78,7 @@ class DraftLine {
     this.publicPrice = Money.zero,
     this.state = LineState.unsure,
     this.candidates = const [],
+    this.accepted = false,
   });
 
   final String id;
@@ -108,6 +109,11 @@ class DraftLine {
   final LineState state;
   final List<DraftCandidate> candidates;
 
+  /// He pressed «اكتب السطر» on this line. A line the assistant just wrote is
+  /// not in the invoice yet: it is being written, and the total leaves it out
+  /// until he says it is right.
+  final bool accepted;
+
   bool get isResolved => itemId.isNotEmpty;
 
   /// What one box costs him after the supplier's percent, rounded on the box
@@ -117,6 +123,7 @@ class DraftLine {
   Money get lineTotal => boxNet.times(packs);
 
   DraftLine copyWith({
+    String? id,
     String? said,
     String? barcode,
     String? itemId,
@@ -128,9 +135,10 @@ class DraftLine {
     Money? publicPrice,
     LineState? state,
     List<DraftCandidate>? candidates,
+    bool? accepted,
   }) =>
       DraftLine(
-        id: id,
+        id: id ?? this.id,
         said: said ?? this.said,
         barcode: barcode ?? this.barcode,
         itemId: itemId ?? this.itemId,
@@ -142,6 +150,7 @@ class DraftLine {
         publicPrice: publicPrice ?? this.publicPrice,
         state: state ?? this.state,
         candidates: candidates ?? this.candidates,
+        accepted: accepted ?? this.accepted,
       );
 
   /// One line of the endpoint's answer.
@@ -212,11 +221,45 @@ class InvoiceDraft {
 
   int get unresolved => lines.where((line) => !line.isResolved).length;
 
+  /// The lines he has pressed «اكتب السطر» on: the ones the invoice counts.
+  Iterable<DraftLine> get acceptedLines => lines.where((line) => line.accepted);
+
+  int get writtenCount => acceptedLines.length;
+
+  /// The number under the total. Only what he has accepted counts, so the
+  /// figure on the screen is the figure that will be saved.
+  Money get acceptedTotal => acceptedLines
+      .where((line) => line.isResolved)
+      .fold(Money.zero, (sum, line) => sum + line.lineTotal);
+
+  /// The line the assistant is writing right now: the first one he has not
+  /// accepted. Null when every line is written.
+  DraftLine? get currentLine {
+    for (final line in lines) {
+      if (!line.accepted) return line;
+    }
+    return null;
+  }
+
+  int get awaiting => lines.where((line) => !line.accepted).length;
+
   int get resolved => lines.length - unresolved;
 
   /// The save button is dark only when there is something to save and every
   /// line has an item behind it.
   bool get canSave => lines.isNotEmpty && unresolved == 0;
+
+  /// Nothing is saved while a line is still being written: every line has an
+  /// item behind it and every line has been accepted by him.
+  bool get canSaveAll =>
+      lines.isNotEmpty && lines.every((line) => line.accepted && line.isResolved);
+
+  /// He pressed «اكتب السطر»: the line joins the invoice.
+  InvoiceDraft acceptLine(String id) {
+    final index = lines.indexWhere((line) => line.id == id);
+    if (index < 0) return this;
+    return withLine(lines[index].copyWith(accepted: true));
+  }
 
   InvoiceDraft withVendor({required String id, required String name}) =>
       InvoiceDraft(
@@ -242,6 +285,16 @@ class InvoiceDraft {
       supplierSaid: supplierSaid,
       lines: next,
     );
+  }
+
+  /// Lines read while the invoice is already open (a line he spoke) join it
+  /// after the ones it has. The prefix keeps their ids from clashing.
+  InvoiceDraft appendLines(List<DraftLine> more, {required String idPrefix}) {
+    var next = this;
+    for (var i = 0; i < more.length; i++) {
+      next = next.withLine(more[i].copyWith(id: '$idPrefix-$i'));
+    }
+    return next;
   }
 
   InvoiceDraft removeLine(String id) => InvoiceDraft(

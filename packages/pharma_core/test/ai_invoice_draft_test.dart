@@ -161,4 +161,52 @@ void main() {
     expect(line.boxNet, const Money(9250), reason: '100.00 less 7.5% is 92.50');
     expect(line.lineTotal, const Money(18500));
   });
+
+  // p6: the assistant writes one line at a time and he presses «اكتب السطر».
+  // A line that is still being written is not in the invoice and not in the
+  // number under it.
+
+  test('a line the assistant just wrote is not in the total yet', () {
+    final draft = InvoiceDraft.fromReading(reading());
+    expect(draft.lines.every((line) => !line.accepted), isTrue);
+    expect(draft.acceptedTotal, Money.zero);
+    expect(draft.writtenCount, 0);
+    expect(draft.awaiting, draft.lines.length);
+    expect(draft.canSaveAll, isFalse, reason: 'nothing is written until he says so');
+    expect(draft.total, const Money(108000),
+        reason: 'the reading still knows what the invoice adds up to');
+  });
+
+  test('accepting a line puts it in the total and moves to the next one', () {
+    final draft = InvoiceDraft.fromReading(reading());
+    expect(draft.currentLine?.id, 'line-0');
+    final first = draft.acceptLine('line-0');
+    expect(first.acceptedTotal, const Money(87000));
+    expect(first.writtenCount, 1);
+    expect(first.currentLine?.id, 'line-1',
+        reason: 'the cursor moves to the next line he has not written');
+    var all = first;
+    for (final line in first.lines.skip(1)) {
+      all = all.acceptLine(line.id);
+    }
+    expect(all.currentLine, isNull);
+    expect(all.canSaveAll, isFalse,
+        reason: 'line 2 is only candidates: nothing is saved while it has no item');
+    final picked = all.resolveLine('line-2', all.lines[2].candidates.first);
+    expect(picked.acceptedTotal, picked.total,
+        reason: 'the figure on the screen is the figure that will be saved');
+    expect(picked.canSaveAll, isTrue);
+  });
+
+  test('a line with no item cannot be written, so the save stays closed', () {
+    final draft = InvoiceDraft.fromReading({
+      'lines': [
+        {'name': 'حاجة', 'packs': 1, 'cost': 10, 'status': 'unsure', 'candidates': []},
+      ],
+    });
+    final accepted = draft.acceptLine('line-0');
+    expect(accepted.writtenCount, 1);
+    expect(accepted.acceptedTotal, Money.zero, reason: 'a line with no item has no money');
+    expect(accepted.canSaveAll, isFalse);
+  });
 }
