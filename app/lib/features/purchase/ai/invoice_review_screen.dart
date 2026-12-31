@@ -384,6 +384,7 @@ class _AiInvoiceReviewScreenState extends ConsumerState<AiInvoiceReviewScreen> {
                         line: line,
                         dim: !line.accepted,
                         onTap: () => setState(() => _cursor = line.id),
+                        onPick: () => _pickItem(line),
                       ),
                     if (writing != null && line.id == writing.id) ...[
                       _AssistantBubble(
@@ -533,10 +534,18 @@ class _TableHeader extends StatelessWidget {
 
 /// The numbers of one line, in the invoice's own column order.
 class _LineNumbers extends StatelessWidget {
-  const _LineNumbers({required this.line, this.onDark = false});
+  const _LineNumbers({
+    required this.line,
+    this.onDark = false,
+    this.showPrice = true,
+  });
 
   final DraftLine line;
   final bool onDark;
+
+  /// A line he has not written yet has no number: the money on this screen is
+  /// only ever money that is in the total under it.
+  final bool showPrice;
 
   @override
   Widget build(BuildContext context) {
@@ -555,7 +564,7 @@ class _LineNumbers extends StatelessWidget {
         SizedBox(
           width: 74,
           child: Text(
-              line.isResolved ? line.lineTotal.grouped : '—',
+              showPrice && line.isResolved ? line.lineTotal.grouped : '—',
               textAlign: TextAlign.right,
               style: price),
         ),
@@ -586,11 +595,13 @@ class _WrittenLine extends StatelessWidget {
     required this.line,
     required this.dim,
     required this.onTap,
+    required this.onPick,
   });
 
   final DraftLine line;
   final bool dim;
   final VoidCallback onTap;
+  final VoidCallback onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -625,11 +636,35 @@ class _WrittenLine extends StatelessWidget {
                         textAlign: TextAlign.right,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 9.5, color: palette.warn)),
+                        style: TextStyle(fontSize: 9.5, color: palette.warn))
+                  else if (dim)
+                    Text('لسه مش مكتوب — دوس عليه تكتبه',
+                        textAlign: TextAlign.right,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 9.5, color: palette.muted)),
                 ],
               ),
             ),
-            _LineNumbers(line: line),
+            if (!line.isResolved && !line.accepted) ...[
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 74,
+                height: 32,
+                child: FilledButton(
+                  onPressed: onPick,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: palette.warn,
+                    foregroundColor: palette.onAccent,
+                    padding: EdgeInsets.zero,
+                  ),
+                  child: const Text('اختار',
+                      style: TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
+            _LineNumbers(line: line, showPrice: line.accepted),
           ],
         ),
       ),

@@ -195,6 +195,14 @@ void main() {
     // The line being written is the first one, and it is not in the number.
     final total = tester.widgetList<MoneyText>(find.byType(MoneyText)).first;
     expect(total.money, Money.zero);
+    // Nothing on this screen shows money that is not in the total: a line he
+    // has not written has no price, or the screen says two things at once.
+    final shown = tester
+        .widgetList<MoneyText>(find.byType(MoneyText))
+        .map((text) => text.money)
+        .toList();
+    expect(shown.every((money) => money.isZero), isTrue,
+        reason: 'money on screen while the total is zero: $shown');
     expect(find.widgetWithText(FilledButton, 'حفظ في المخزون'), findsNothing);
     expect(find.textContaining('مش داخل الإجمالي'), findsOneWidget);
   });
@@ -214,6 +222,14 @@ void main() {
         reason: 'the written line is in the total: ${totals.join(", ")}');
     expect(find.textContaining('سطر مكتوبة'), findsOneWidget,
         reason: 'one line is written, and the strip says so');
+    // Now exactly one money figure is on the screen, and it is the one in the
+    // total: the line he wrote.
+    final after = tester
+        .widgetList<MoneyText>(find.byType(MoneyText))
+        .map((text) => text.money)
+        .where((money) => !money.isZero)
+        .toList();
+    expect(after, [const Money(87000)]);
   });
 
   testWidgets('a line with no item asks him to pick one before it can be written',
