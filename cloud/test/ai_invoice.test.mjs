@@ -83,6 +83,9 @@ test('JSON wrapped in chatter still reads', () => {
   assert.deepEqual(readJson('تمام، دي الفاتورة:\n{"supplier":"x","lines":[]}\nشكراً'),
     { supplier: 'x', lines: [] });
   assert.equal(readJson('مفيش JSON هنا'), null);
+  // The vision model sometimes answers with the object already parsed.
+  assert.deepEqual(readJson({ supplier: 'x', lines: [] }), { supplier: 'x', lines: [] });
+  assert.equal(readJson([{ supplier: 'x' }]), null, 'an array is not a reading');
 });
 
 // The whole answer the app draws: lines, the supplier, and the counts the

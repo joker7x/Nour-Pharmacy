@@ -159,6 +159,7 @@ export function matchInvoice(lines, catalog) {
 
 export const EXTRACT_PROMPT = `أنت تقرأ فاتورة مورد لصيدلية مصرية. أرجع JSON فقط بدون أي كلام.
 الشكل: {"supplier": "اسم المورد كما هو مطبوع", "lines": [{"name": "اسم الصنف كما هو مطبوع", "barcode": "الباركود إن وجد", "packs": عدد العلب, "discount": نسبة الخصم, "expiry": "تاريخ الصلاحية", "cost": سعر الشراء للعلبة}]}
+أعمدة الفاتورة من اليمين للشمال: اسم الصنف، الباركود، عدد العلب، الخصم، الصلاحية، السعر (العمود الأيسر تماماً). خانة الاسم نص عربي فقط، ممنوع تحط فيها رقم أو سعر.
 قواعد: لا تخترع سطراً غير موجود. لو خانة مش موجودة سيبها null. الأرقام أرقام لاتينية بدون فواصل. تاريخ الصلاحية زي ما هو مكتوب.`;
 
 /** The whole answer the app draws: what the model read, what each line most
@@ -197,9 +198,12 @@ export function buildInvoice(raw, { catalog = [], vendors = [], limit = 3 } = {}
   };
 }
 
-/** Pulls JSON out of whatever the model wrapped it in. */
+/** Pulls JSON out of whatever the model wrapped it in. The vision model hands
+ *  back a string on one run and an already-parsed object on another, so both
+ *  are a reading; anything else is not. */
 export function readJson(text) {
   if (!text) return null;
+  if (typeof text === 'object') return Array.isArray(text) ? null : text;
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end <= start) return null;
