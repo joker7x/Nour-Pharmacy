@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/ai/ai_invoice_client.dart';
+import '../../../data/ai/name_column.dart';
+import '../../../data/arabic_counts.dart';
 import '../../../data/providers.dart';
 import '../../../data/sync/sync_engine.dart';
 import '../../../theme/tokens.dart';
@@ -33,6 +35,8 @@ class _AiInvoiceReadingScreenState
   String _heard = '';
   bool _uploaded = false;
   Timer? _uploadedTimer;
+  Timer? _clock;
+  int _seconds = 0;
 
   @override
   void initState() {
@@ -40,12 +44,19 @@ class _AiInvoiceReadingScreenState
     _uploadedTimer = Timer(const Duration(milliseconds: 900), () {
       if (mounted) setState(() => _uploaded = true);
     });
+    // Forty seconds is a long time to look at a still screen. The clock is the
+    // honest answer to «هو واقف؟»: it moves every second, and it never claims
+    // the reading is finished before the answer is in hand.
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _busy) setState(() => _seconds++);
+    });
     _run();
   }
 
   @override
   void dispose() {
     _uploadedTimer?.cancel();
+    _clock?.cancel();
     super.dispose();
   }
 
@@ -64,7 +75,13 @@ class _AiInvoiceReadingScreenState
     final input = widget.input;
     final reading = switch (input) {
       AiInvoicePhoto(:final bytes, :final mime, :final fields) =>
-        await client.readPhoto(token: token, bytes: bytes, mime: mime, fields: fields),
+        await client.readPhoto(
+          token: token,
+          bytes: bytes,
+          mime: mime,
+          fields: fields,
+          names: await nameColumn(Uint8List.fromList(bytes)),
+        ),
       AiInvoiceVoice(:final bytes) =>
         await client.readVoice(token: token, bytes: bytes),
       AiInvoiceWords(:final text, :final fields) =>
@@ -169,6 +186,23 @@ class _AiInvoiceReadingScreenState
                 done: false,
                 busy: false,
               ),
+              if (_busy) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Icon(Icons.timer_outlined, size: 15, color: palette.muted),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${kSeconds.of(_seconds)} — القراءة الكاملة بتاخد من ٣٠ لـ ٤٠ ثانية، '
+                        'وبنقرا الأسماء مرتين عشان تطلع صح.',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(fontSize: 11.5, color: palette.muted),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               if (_failure != null) ...[
                 const SizedBox(height: 14),
                 Container(

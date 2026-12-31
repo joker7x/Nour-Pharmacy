@@ -36,7 +36,7 @@ class AiInvoiceClient {
   AiInvoiceClient({
     this.baseUrl = defaultBaseUrl,
     http.Client? client,
-    this.timeout = const Duration(seconds: 60),
+    this.timeout = const Duration(seconds: 90),
   }) : _client = client ?? http.Client();
 
   static const String defaultBaseUrl = 'https://nour-api.pages.dev';
@@ -51,15 +51,20 @@ class AiInvoiceClient {
 
   /// [fields] is what he asked the reader to read: `packs`, `discount`,
   /// `expiry`. Empty means all three — a field he turned off is never read.
+  /// [names] is the name column cut out and enlarged, when the phone could
+  /// make it. The reader names the lines from that one and keeps the numbers
+  /// from the whole page.
   Future<InvoiceReading> readPhoto({
     required String token,
     required List<int> bytes,
     String mime = 'image/jpeg',
     List<String> fields = const [],
+    List<int>? names,
   }) =>
       _send(token, {
         'image': base64Encode(bytes),
         'mime': mime,
+        if (names != null && names.isNotEmpty) 'names': base64Encode(names),
         if (fields.isNotEmpty) 'fields': fields,
       });
 

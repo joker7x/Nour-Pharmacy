@@ -43,6 +43,7 @@ class Counted {
 const Counted kItems = Counted(one: 'صنف', two: 'صنفين', many: 'أصناف');
 const Counted kBoxes = Counted(one: 'علبة', two: 'علبتين', many: 'علب');
 const Counted kInvoices = Counted(one: 'فاتورة', two: 'فاتورتين', many: 'فواتير');
+const Counted kSeconds = Counted(one: 'ثانية', two: 'ثانيتين', many: 'ثواني');
 const Counted kSuppliers = Counted(one: 'مورد', two: 'موردين', many: 'موردين');
 const Counted kCustomers = Counted(one: 'عميل', two: 'عميلين', many: 'عملاء');
 const Counted kDays = Counted(one: 'يوم', two: 'يومين', many: 'أيام');
