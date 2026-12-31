@@ -181,18 +181,82 @@ export function barcodeRepairs(code) {
 /** How much a catalogue row looks like one line of the invoice, 0..1.
  *  The name, the Arabic name and the barcode all count; a line that carries a
  *  barcode and finds it is certain, whatever its name looks like. */
+/** The catalogue is written in Latin — HIPAMAX 20CAP., VOLTAREN 1% 25GM
+ *  EMULGEL — while the invoice is Arabic. A name read in Latin is the only
+ *  one that can be compared to it, so the same folding is done on both sides:
+ *  caps/cap, tabs/t., gm/g, mg, ml, and no punctuation at all. */
+export function normalizeLatin(text) {
+  if (!text) return '';
+  let out = String(text).toLowerCase();
+  out = out.replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
+  out = out.replace(/[\u064B-\u0652\u0670\u0640]/g, '');
+  out = out.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+  out = out.replace(/[^\p{L}\p{N}%]+/gu, ' ');
+  const forms = {
+    capsule: 'cap', caps: 'cap', cap: 'cap', كبسوله: 'cap', كبسول: 'cap',
+    tablet: 'tab', tablets: 'tab', tabs: 'tab', tab: 'tab', 't': 'tab',
+    supp: 'supp', supps: 'supp', suppository: 'supp',
+    gm: 'g', gr: 'g', g: 'g',
+    ml: 'ml', cc: 'ml',
+    mg: 'mg',
+    amp: 'amp', amps: 'amp', ampoule: 'amp',
+  };
+  return out
+    .split(' ')
+    .map((token) => forms[token] || token.replace(/^(\d+(?:\.\d+)?)(gm|gr|grams?)$/, '$1g')
+      .replace(/^(\d+(?:\.\d+)?)(caps?|capsules?)$/, '$1cap')
+      .replace(/^(\d+(?:\.\d+)?)(tabs?|tablets?|t)$/, '$1tab'))
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+}
+
+function latinOf(item) {
+  let value = namesCache.get(item);
+  if (!value) {
+    value = {
+      ar: [item.name, item.nameAr, item.englishName].filter(Boolean).map(normalizeAr),
+      latin: [item.name, item.englishName].filter(Boolean).map(normalizeLatin).filter(Boolean),
+    };
+    namesCache.set(item, value);
+  }
+  return value;
+}
+
+/** How close the Latin name he read is to the Latin name the catalogue holds. */
+export function latinScore(line, item) {
+  const wanted = normalizeLatin(line.nameLatin || '');
+  if (!wanted) return 0;
+  const { latin } = latinOf(item);
+  if (!latin.length) return 0;
+  let best = 0;
+  for (const name of latin) {
+    if (!name) continue;
+    if (name === wanted) { best = 1; continue; }
+    const a = new Set(wanted.split(' '));
+    const b = new Set(name.split(' '));
+    let shared = 0;
+    for (const token of a) if (b.has(token)) shared++;
+    // Every word of one name inside the other: «HIPAMAX 20CAP» and «HIPAMAX
+    // PLUS 20CAP» are the same box, and the extra word is the catalogue's.
+    if (shared === Math.min(a.size, b.size)) {
+      best = Math.max(best, 0.95);
+      continue;
+    }
+    const overlap = shared / Math.max(a.size, b.size);
+    const close = similarity(wanted, name);
+    best = Math.max(best, overlap * 0.97, close * 0.9);
+  }
+  return Math.min(best, 1);
+}
+
 const namesCache = new WeakMap();
 
 /** The catalogue's names, normalized once per item. A shop with twenty
  *  thousand items and a sixteen-line invoice would otherwise fold the same
  *  Arabic a million times, and the reading takes longer than the model. */
 function namesOf(item) {
-  let names = namesCache.get(item);
-  if (!names) {
-    names = [item.name, item.nameAr, item.englishName].filter(Boolean).map(normalizeAr);
-    namesCache.set(item, names);
-  }
-  return names;
+  return latinOf(item).ar;
 }
 
 export function scoreItem(line, item) {
@@ -307,17 +371,19 @@ export function decide(line, catalog, { limit = 3 } = {}) {
   const pool = band.length ? band : catalog;
   const scored = pool
     .map((item) => {
-      const score = scoreItem(line, item);
+      let score = scoreItem(line, item);
       // Inside the price band the brand word is the evidence that matters: the
       // rest of the printed name is the dose and the shape, and those are the
       // parts a photograph loses first.
       // Only when the printed name is too mangled to compare as a name: a row
       // whose full name matches must never be outranked by a brand word.
+      const latin = latinScore(line, item);
+      if (latin > score.score) score = { score: latin, by: 'latin' };
       if (band.length && score.by !== 'barcode' && score.score < 0.85) {
         const brand = brandScore(line, item);
         if (brand >= 0.75) return { item, score: Math.min(brand, 0.95), by: 'brand' };
       }
-      return { item, ...score };
+      return { item, score: score.score, by: score.by };
     })
     .sort((a, b) => b.score - a.score);
   const strong = scored.filter((row) => row.score > 0.35);
@@ -393,7 +459,7 @@ export function matchInvoice(lines, catalog) {
 // --- reading ------------------------------------------------------------
 
 export const EXTRACT_PROMPT = `أنت تقرأ فاتورة مورد لصيدلية مصرية. أرجع JSON فقط بدون أي كلام.
-الشكل: {"supplier": "اسم المورد كما هو مطبوع", "lines": [{"name": "اسم الصنف كما هو مطبوع", "barcode": "الباركود أو الكود المطبوع جنب الصنف إن وجد", "packs": عدد العلب, "discount": نسبة الخصم, "expiry": "تاريخ الصلاحية", "cost": سعر الوحدة قبل الخصم, "total": الإجمالي المطبوع للسطر}]}
+الشكل: {"supplier": "اسم المورد كما هو مطبوع", "lines": [{"name": "اسم الصنف كما هو مطبوع بالعربي", "name_latin": "الاسم اللاتيني للصنف زي ما بيتكتب في كتالوجات الأدوية المصرية (مثال: HIPAMAX PLUS 20CAP)", "barcode": "الباركود أو الكود المطبوع جنب الصنف إن وجد", "packs": عدد العلب, "discount": نسبة الخصم, "expiry": "تاريخ الصلاحية", "cost": سعر الوحدة قبل الخصم, "total": الإجمالي المطبوع للسطر}]}
 اقرأ رؤوس الأعمدة الأول، لأن ترتيبها بيختلف من فاتورة لفاتورة. في الغالب من اليمين: الصنف، الكمية (علب)، السعر، الخصم، الإجمالي، الصلاحية.
 - cost = سعر الوحدة من عمود «السعر» قبل الخصم. مش الإجمالي ومش صافي الفاتورة.
 - discount = نسبة الخصم من عمود «الخصم» كرقم (34 يعني 34%). لو الخانة فاضية أو شرطة يبقى null.
@@ -401,6 +467,7 @@ export const EXTRACT_PROMPT = `أنت تقرأ فاتورة مورد لصيدل�
 - expiry = تاريخ الصلاحية زي ما هو مطبوع، حتى لو يوم/شهر/سنة.
 - supplier = اسم الشركة المطبوع أعلى الفاتورة. مش أول صنف في الجدول.
 - barcode = الكود المطبوع في عمود الكود جنب الصنف (زي 2625530 أو YJ695)، ولو مفيش يبقى null. رجّعه دايمًا لو مطبوع.
+- name_latin مهم جدًا: اكتب الاسم اللاتيني للصنف حتى لو الفاتورة عربي. مثال: «هيباماكس بلس كبسول» → HIPAMAX PLUS CAP، «فولتارين امبلج ٢٥جم» → VOLTAREN 1% 25GM EMULGEL. اكتب البراند والشكل والجرعة.
 - خانة الاسم نص عربي فقط، ممنوع تحط فيها رقم أو سعر.
 تحقق قبل ما تكتب الرد: total لازم يساوي cost × packs ناقص discount. لو مش متساوي في سطر، اقرأ السطر ده تاني من الصورة، ولو لسه مش متساوي اكتب total اللي مطبوع زي ما هو — البرنامج بيعرف يكشف عدم الاتساق.
 قواعد: لا تخترع سطراً غير موجود. لو خانة مش موجودة سيبها null. الأرقام أرقام لاتينية بدون فواصل. تاريخ الصلاحية زي ما هو مكتوب.`;
@@ -486,6 +553,7 @@ export function cleanExtraction(raw) {
     lines: lines
       .map((line) => ({
         name: String(line?.name ?? '').trim(),
+        nameLatin: String(line?.name_latin ?? '').trim(),
         barcode: String(line?.barcode ?? '').trim(),
         packs: parseNumber(line?.packs),
         discount: parseNumber(line?.discount),

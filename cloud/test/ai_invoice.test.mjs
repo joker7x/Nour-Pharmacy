@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizeAr, parseExpiry, parseNumber, matchInvoice, cleanExtraction, readJson,
-  buildInvoice, barcodeRepairs, ean13Valid, tiesUp, priceBand,
+  buildInvoice, barcodeRepairs, ean13Valid, tiesUp, priceBand, normalizeLatin,
 } from '../ai_invoice.js';
 
 const catalog = [
@@ -253,4 +253,21 @@ test('two items at the same price are never decided by price alone', () => {
   const vague = buildInvoice({ lines: [{ name: 'ديكلاك', cost: 135, packs: 3 }] }, { catalog });
   assert.notEqual(vague.lines[0].status, 'matched', 'a name that fits both is not a decision');
   assert.equal(vague.lines[0].candidates.length, 2);
+});
+
+
+// His catalogue is written in Latin and the invoice is Arabic. The Latin name
+// the reader returns is the only one that can meet it, so both sides fold the
+// same way: caps/cap, gm/g, tabs/tab, and no punctuation.
+test('a Latin name folds the way the catalogue writes it', () => {
+  assert.equal(normalizeLatin('HIPAMAX 20CAP.'), 'hipamax 20cap');
+  assert.equal(normalizeLatin('VOLTAREN 1% 25GM EMULGEL'), 'voltaren 1% 25g emulgel');
+  assert.equal(normalizeLatin('PANADOL EXTRA 20TAB'), 'panadol extra 20tab');
+  const catalog = [
+    { id: 'h', name: 'HIPAMAX 20CAP.', nameAr: null, salesPrice: 112, barcodes: [] },
+    { id: 'v', name: 'VOLTAREN 1% 25GM EMULGEL', nameAr: 'فولتارين 1% ايملجل 25 جم', salesPrice: 39, barcodes: [] },
+  ];
+  const out = buildInvoice({ lines: [{ name: 'هيباماكس بلس كبسول', name_latin: 'HIPAMAX PLUS 20CAP', cost: 112, packs: 2, discount: 25, total: 168 }] }, { catalog });
+  assert.equal(out.lines[0].status, 'matched', 'the Latin name finds his item');
+  assert.equal(out.lines[0].item.id, 'h');
 });
