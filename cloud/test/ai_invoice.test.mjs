@@ -337,3 +337,12 @@ test('a learned name beats a generated one', () => {
   assert.equal(decided.status, 'matched');
   assert.equal(decided.item.id, 'y');
 });
+
+test('a generated name still has to survive the price on the invoice', () => {
+  const catalog = [{ id: 'x', name: 'DELTAVIT B12 AMP', salesPrice: 130 }];
+  const aliases = new Map([[normalizeAr('تالوينت'), [{ itemId: 'x', source: 'generated' }]]]);
+  const wrongPrice = decide({ name: 'تالوينت', cost: 100 }, catalog, { aliases });
+  assert.equal(wrongPrice.status, 'candidates');
+  const rightPrice = decide({ name: 'تالوينت', cost: 130 }, catalog, { aliases });
+  assert.equal(rightPrice.status, 'matched');
+});

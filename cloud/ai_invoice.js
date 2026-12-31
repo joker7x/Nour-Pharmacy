@@ -454,8 +454,19 @@ export function decide(line, catalog, { limit = 3, aliases = null } = {}) {
   if (known && known.ids.length === 1) {
     const item = catalog.find((row) => String(row.id) === known.ids[0]);
     if (item) {
-      const one = asCandidate(item, 1, 'alias');
-      return { status: 'matched', item: one, candidates: [one], score: 1 };
+      // A name he taught himself is his own word and settles the line. A name
+      // made up for the catalogue is a guess like any other, so it still has
+      // to survive the one check that is printed on the invoice: the price.
+      const price = Number(line.cost);
+      const sales = Number(item.salesPrice);
+      const priced = price > 0 && sales > 0;
+      const agrees = !priced || Math.abs(sales - price) <= Math.max(price * 0.01, 0.05);
+      if (known.source === 'learned' || agrees) {
+        const one = asCandidate(item, 1, 'alias');
+        return { status: 'matched', item: one, candidates: [one], score: 1 };
+      }
+      const one = asCandidate(item, 0.9, 'alias');
+      return { status: 'candidates', item: null, candidates: [one], score: 0.9 };
     }
   }
   if (known && known.ids.length > 1) {

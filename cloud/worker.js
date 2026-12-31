@@ -6,7 +6,7 @@
 //  - the catalogue is versioned: the phone asks for what changed after a number
 //  - balances are derived from what happened, never written by a client
 
-import { EXTRACT_PROMPT, buildInvoice, readJson, promptFor, aliasKeys } from './ai_invoice.js';
+import { EXTRACT_PROMPT, buildInvoice, readJson, promptFor, aliasKeys, normalizeAr } from './ai_invoice.js';
 import { readImage, readText, transcribe } from './providers.js';
 
 const json = (body, status = 200) =>
@@ -762,6 +762,87 @@ async function handle(request, env) {
       note: reading_note,
       ...buildInvoice(raw, { catalog, vendors, aliases }),
     });
+  }
+
+  // Making the shop's dictionary, once: the Arabic name of every item he has
+  // actually bought, most-bought first. Batched, so a day's free quota is a
+  // pause and not a loss, and each item is marked when it is done.
+  if (path === '/v1/ai/alias-gen' && request.method === 'POST') {
+    const shopId = device.shop_id || 'legacy';
+    const body = await request.json().catch(() => ({}));
+    const wanted = Math.min(Math.max(Number(body?.items) || 100, 1), 600);
+    const started = Date.now();
+    const pending = await env.DB.prepare(
+      `SELECT r.item_id AS id, json_extract(rec.payload, '$.name') AS name,
+              json_extract(rec.payload, '$.nameAr') AS nameAr
+         FROM item_rank r
+         JOIN records rec ON rec.shop_id = r.shop_id AND rec.entity = 'item' AND rec.entity_id = r.item_id
+        WHERE r.shop_id = ?
+          AND NOT EXISTS (SELECT 1 FROM alias_jobs j WHERE j.shop_id = r.shop_id AND j.item_id = r.item_id)
+        ORDER BY r.lines DESC
+        LIMIT ?`
+    ).bind(shopId, wanted).all();
+    const rows = pending.results || [];
+    const left = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM item_rank r WHERE r.shop_id = ?
+          AND NOT EXISTS (SELECT 1 FROM alias_jobs j WHERE j.shop_id = r.shop_id AND j.item_id = r.item_id)`
+    ).bind(shopId).first();
+    if (!rows.length) return json({ ok: true, done: 0, remaining: 0, aliases: 0 });
+
+    const now = new Date().toISOString();
+    const save = async (itemId, alias, source) => {
+      const key = normalizeAr(alias);
+      if (key.length < 3) return 0;
+      await env.DB.prepare(
+        "INSERT INTO aliases (shop_id, item_id, alias_normalized, lang, source, hits, created_at) VALUES (?, ?, ?, 'ar', ?, 0, ?) ON CONFLICT(shop_id, item_id, alias_normalized) DO NOTHING"
+      ).bind(shopId, String(itemId), key, source, now).run();
+      return 1;
+    };
+    let done = 0;
+    let written = 0;
+    let note = '';
+    const BATCH = 30;
+    for (let i = 0; i < rows.length && Date.now() - started < 55000; i += BATCH) {
+      const chunk = rows.slice(i, i + BATCH);
+      for (const row of chunk) {
+        if (row.nameAr) written += await save(row.id, row.nameAr, 'catalogue');
+      }
+      const list = chunk.filter((row) => row.name).map((row) => ({ id: String(row.id), name: row.name }));
+      if (list.length) {
+        const prompt = `أنت صيدلي مصري. لكل صنف في القائمة (الاسم اللاتيني زي ما هو مكتوب في كتالوج الموردين) اكتب الاسم العربي اللي بيتكتب في فاتورة المورد واللي بيقوله الصيدلي في الصيدلية. اسم واحد أو اسمين بالكتير، من غير شرح ومن غير زيادة جرعة.
+أرجع JSON فقط بالشكل ده: [{"id":"12847","ar":["اسم عربي","اسم تاني"]}]
+الأصناف: ${JSON.stringify(list)}`;
+        let answer = '';
+        try {
+          answer = (await readText(env, { prompt })).text;
+        } catch (error) {
+          note = String(error && error.message ? error.message : error);
+        }
+        const from = answer.indexOf('[');
+        const to = answer.lastIndexOf(']');
+        let parsed = null;
+        if (from >= 0 && to > from) {
+          try { parsed = JSON.parse(answer.slice(from, to + 1)); } catch { parsed = null; }
+        }
+        if (Array.isArray(parsed)) {
+          for (const entry of parsed) {
+            const id = entry && entry.id != null ? String(entry.id) : '';
+            const names = entry && Array.isArray(entry.ar) ? entry.ar : (entry && typeof entry.ar === 'string' ? [entry.ar] : []);
+            if (!id || !names.length) continue;
+            for (const alias of names.slice(0, 3)) {
+              if (typeof alias === 'string') written += await save(id, alias, 'generated');
+            }
+          }
+        }
+      }
+      for (const row of chunk) {
+        await env.DB.prepare(
+          "INSERT INTO alias_jobs (shop_id, item_id, generated_at, aliases) VALUES (?, ?, ?, 0) ON CONFLICT(shop_id, item_id) DO NOTHING"
+        ).bind(shopId, String(row.id), now).run();
+        done++;
+      }
+    }
+    return json({ ok: true, done, remaining: Math.max((left?.n || 0) - done, 0), aliases: written, note });
   }
 
   // What he picked, remembered: the name the invoice printed, tied to the item
