@@ -231,11 +231,14 @@ export function latinScore(line, item) {
   const { latin } = latinOf(item);
   if (!latin.length) return 0;
   let best = 0;
+  // A strength is the same strength whether it is written 75MG or 75: the
+  // catalogue drops the unit, the invoice prints it.
+  const bare = (token) => token.replace(/^(\d+(?:\.\d+)?)(mg|g|ml|mcg|%)$/, '$1');
   for (const name of latin) {
     if (!name) continue;
     if (name === wanted) { best = 1; continue; }
-    const a = new Set(wanted.split(' '));
-    const b = new Set(name.split(' '));
+    const a = new Set(wanted.split(' ').map(bare));
+    const b = new Set(name.split(' ').map(bare));
     let shared = 0;
     for (const token of a) if (b.has(token)) shared++;
     // Every word of one name inside the other: «HIPAMAX 20CAP» and «HIPAMAX
@@ -402,6 +405,21 @@ export function doseAgrees(line, item) {
     if (!theirs.size) continue;
     for (const dose of read) if (theirs.has(dose)) return true;
   }
+  // The catalogue often writes the strength without its unit — «DICLAC 75 30
+  // TAB» is 75mg — while the invoice prints «٧٥ مجم». A bare number that is
+  // not the pack count is that strength.
+  for (const name of namesOf(item)) {
+    const tokens = name.split(' ');
+    for (let i = 0; i < tokens.length; i++) {
+      const number = tokens[i];
+      if (!/^\d+(?:\.\d+)?$/.test(number)) continue;
+      const after = tokens[i + 1] || '';
+      if (COUNT_FORMS.has(after)) continue;
+      for (const dose of read) {
+        if (dose.startsWith(`${number}`) && /^(mg|g|ml|mcg|%)/.test(dose.slice(number.length))) return true;
+      }
+    }
+  }
   for (const name of namesOf(item)) if (doses(name).size) return false;
   return true;
 }
@@ -513,16 +531,31 @@ export function decide(line, catalog, { limit = 3, aliases = null } = {}) {
         const one = asCandidate(item, 1, 'alias');
         return { status: 'matched', item: one, candidates: [one], score: 1 };
       }
-      const one = asCandidate(item, 0.9, 'alias');
-      return { status: 'candidates', item: null, candidates: [one], score: 0.9 };
+      // The name fits but the money does not: that is not a shortlist, it is a
+      // reason to keep reading the catalogue with this name attached.
     }
   }
-  if (known && known.ids.length > 1) {
-    const list = catalog
-      .filter((row) => known.ids.includes(String(row.id)))
-      .slice(0, limit)
-      .map((row) => asCandidate(row, 0.9, 'alias'));
-    if (list.length) return { status: 'candidates', item: null, candidates: list, score: 0.9 };
+  // A name two items answer to is not an answer on its own. It is also not a
+  // reason to stop looking: the rest of the catalogue is read as usual, and a
+  // row that fits the line outright still wins. Only when the line really does
+  // come down to those items does he choose between them.
+  let boundIds = known && known.ids.length > 1 ? new Set(known.ids) : null;
+  if (boundIds) {
+    // Two items answer to that name, but only one of them costs what the line
+    // says it costs: the price printed on the invoice is what tells the two
+    // strengths of the same brand apart, and it is enough to settle the line.
+    const price = Number(line.cost);
+    const atPrice = price > 0
+      ? catalog.filter((row) => {
+        if (!boundIds.has(String(row.id))) return false;
+        const sales = Number(row.salesPrice);
+        return sales > 0 && Math.abs(sales - price) <= Math.max(price * 0.01, 0.05);
+      })
+      : [];
+    if (atPrice.length === 1) {
+      const one = asCandidate(atPrice[0], 1, 'alias');
+      return { status: 'matched', item: one, candidates: [one], score: 1 };
+    }
   }
   // The unit price he is reading is سعر الجمهور, the same number his own
   // catalogue carries for that item. So the price narrows a twenty-thousand
@@ -582,8 +615,21 @@ export function decide(line, catalog, { limit = 3, aliases = null } = {}) {
     score: Number(row.score.toFixed(3)),
     by: onlyOneAtThisPrice && row === ranked[0] ? 'price' : row.by,
   }));
+  const shortlistOf = (rows) => rows.slice(0, limit).map((row) => asCandidate(row.item, row.score, row.by));
+  if (certain && boundIds && boundIds.has(String(first.item.id))) {
+    return {
+      status: 'candidates',
+      item: null,
+      candidates: shortlistOf(ranked.filter((row) => boundIds.has(String(row.item.id)))),
+      score: first.score,
+    };
+  }
   if (certain) {
     return { status: 'matched', item: candidates[0], candidates, score: first.score };
+  }
+  if (boundIds) {
+    const bound = ranked.filter((row) => boundIds.has(String(row.item.id)));
+    if (bound.length) return { status: 'candidates', item: null, candidates: shortlistOf(bound), score: first.score };
   }
   return { status: 'candidates', item: null, candidates, score: first.score };
 }
