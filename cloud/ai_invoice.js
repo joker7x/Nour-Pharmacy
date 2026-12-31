@@ -189,18 +189,32 @@ export function decide(line, catalog, { limit = 3 } = {}) {
 }
 
 /** The whole invoice: what each line says, and what it most likely is. */
+/** Does the line's own money add up? price × boxes, less the percent, has to
+ *  be the total printed beside it. A reader that slides one column across turns
+ *  34% into 34 boxes and the arithmetic stops tying, which is exactly the
+ *  signal we want before anything reaches his books. */
+export function tiesUp(line) {
+  if (!line.total || !line.cost || !line.packs) return null;
+  const percent = Number(line.discount ?? 0);
+  const expected = Math.round(line.cost * line.packs * (1 - percent / 100) * 100) / 100;
+  return Math.abs(expected - line.total) <= 0.05;
+}
+
 export function matchInvoice(lines, catalog) {
-  return lines.map((line, index) => ({
-    index,
-    ...line,
-    ...decide(line, catalog),
-  }));
+  return lines.map((line, index) => {
+    const ties = tiesUp(line);
+    const decided = decide(line, catalog);
+    if (ties === false) {
+      return { index, ...line, status: 'unsure', item: null, candidates: decided.candidates, score: 0 };
+    }
+    return { index, ...line, ...decided };
+  });
 }
 
 // --- reading ------------------------------------------------------------
 
 export const EXTRACT_PROMPT = `أنت تقرأ فاتورة مورد لصيدلية مصرية. أرجع JSON فقط بدون أي كلام.
-الشكل: {"supplier": "اسم المورد كما هو مطبوع", "lines": [{"name": "اسم الصنف كما هو مطبوع", "barcode": "الباركود إن وجد", "packs": عدد العلب, "discount": نسبة الخصم, "expiry": "تاريخ الصلاحية", "cost": سعر الشراء للعلبة}]}
+الشكل: {"supplier": "اسم المورد كما هو مطبوع", "lines": [{"name": "اسم الصنف كما هو مطبوع", "barcode": "الباركود أو كود الصنف إن وجد", "packs": عدد العلب, "discount": نسبة الخصم, "expiry": "تاريخ الصلاحية", "cost": سعر الوحدة قبل الخصم, "total": الإجمالي المطبوع للسطر}]}
 اقرأ رؤوس الأعمدة الأول، لأن ترتيبها بيختلف من فاتورة لفاتورة. في الغالب من اليمين: الصنف، الكمية (علب)، السعر، الخصم، الإجمالي، الصلاحية.
 - cost = سعر الوحدة من عمود «السعر» قبل الخصم. مش الإجمالي ومش صافي الفاتورة.
 - discount = نسبة الخصم من عمود «الخصم» كرقم (34 يعني 34%). لو الخانة فاضية أو شرطة يبقى null.
@@ -208,7 +222,7 @@ export const EXTRACT_PROMPT = `أنت تقرأ فاتورة مورد لصيدل�
 - expiry = تاريخ الصلاحية زي ما هو مطبوع، حتى لو يوم/شهر/سنة.
 - supplier = اسم الشركة المطبوع أعلى الفاتورة. مش أول صنف في الجدول.
 - خانة الاسم نص عربي فقط، ممنوع تحط فيها رقم أو سعر.
-تحقق: الإجمالي في الفاتورة لازم يساوي السعر × الكمية − الخصم. لو مش متساوي راجع الأعمدة اللي اخترتها.
+تحقق قبل ما تكتب الرد: total لازم يساوي cost × packs ناقص discount. لو مش متساوي في سطر، اقرأ السطر ده تاني من الصورة، ولو لسه مش متساوي اكتب total اللي مطبوع زي ما هو — البرنامج بيعرف يكشف عدم الاتساق.
 قواعد: لا تخترع سطراً غير موجود. لو خانة مش موجودة سيبها null. الأرقام أرقام لاتينية بدون فواصل. تاريخ الصلاحية زي ما هو مكتوب.`;
 
 /** The whole answer the app draws: what the model read, what each line most
@@ -278,6 +292,7 @@ export function cleanExtraction(raw) {
         discount: parseNumber(line?.discount),
         expiry: parseExpiry(line?.expiry),
         cost: parseNumber(line?.cost),
+        total: parseNumber(line?.total),
       }))
       .filter((line) => line.name.length > 1),
   };

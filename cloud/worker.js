@@ -303,12 +303,37 @@ async function loadVendors(env, shopId) {
 }
 
 async function readInvoiceImage(env, base64, mime) {
+  const url = `data:${mime};base64,${base64}`;
+  const system = 'أنت تقرأ فاتورة مورد لصيدلية مصرية وترجع JSON فقط، بدون أي كلام قبله أو بعده.';
+  // The bigger model reads a photographed table's columns straight: on the
+  // shop's own invoice it put every box count, unit price, discount and date
+  // in the right place, where the small one slid a column across.
+  try {
+    const out = await env.AI.run('@cf/meta/llama-4-scout-17b-16e-instruct', {
+      messages: [
+        { role: 'system', content: system },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: EXTRACT_PROMPT },
+            { type: 'image_url', image_url: { url } },
+          ],
+        },
+      ],
+      max_tokens: 2000,
+      temperature: 0,
+    });
+    const text = typeof out?.response === 'string' ? out.response : '';
+    if (text.trim()) return text;
+  } catch (error) {
+    // Fall through to the small model rather than fail the reading outright.
+  }
   const out = await env.AI.run('@cf/meta/llama-3.2-11b-vision-instruct', {
     messages: [
-      { role: 'system', content: 'أنت تقرأ فاتورة مورد لصيدلية مصرية وترجع JSON فقط، بدون أي كلام قبله أو بعده.' },
+      { role: 'system', content: system },
       { role: 'user', content: EXTRACT_PROMPT },
     ],
-    image: `data:${mime};base64,${base64}`,
+    image: url,
     max_tokens: 1500,
     temperature: 0,
   });

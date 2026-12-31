@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizeAr, parseExpiry, parseNumber, matchInvoice, cleanExtraction, readJson,
-  buildInvoice, barcodeRepairs, ean13Valid,
+  buildInvoice, barcodeRepairs, ean13Valid, tiesUp,
 } from '../ai_invoice.js';
 
 const catalog = [
@@ -181,4 +181,31 @@ test('a date printed day first reads the month, not the day', () => {
   assert.equal(parseExpiry('2029-09-01'), '09-29');
   assert.equal(parseExpiry('01/09/29'), '09-29');
   assert.equal(parseExpiry('09/2029'), '09-29', 'month and year still read');
+});
+
+
+// The photographed invoice that came back with the columns slid across: 34%
+// landed in the boxes column, and the line's own arithmetic stopped adding up.
+// A line whose money does not tie is not a line he can approve.
+test('a line whose money does not add up is never matched', () => {
+  const line = { cost: 41, packs: 34, discount: 34, total: 54.12 };
+  assert.equal(tiesUp(line), false, '34 boxes at 41.00 is not 54.12');
+  assert.equal(tiesUp({ cost: 41, packs: 2, discount: 34, total: 54.12 }), true);
+  assert.equal(tiesUp({ cost: 112, packs: 2, discount: 25, total: 168 }), true);
+  assert.equal(tiesUp({ cost: 39, packs: 3, discount: 30, total: 81.9 }), true);
+  assert.equal(tiesUp({ cost: 41, packs: 2, discount: 34 }), null, 'no printed total, nothing to check');
+
+  const cat = [{ id: 'i1', name: 'ميكسيدرم كريم', nameAr: 'ميكسيدرم كريم', barcodes: ['D0180'], barcode: 'D0180' }];
+  const out = buildInvoice({
+    supplier: '',
+    lines: [{ name: 'ميكسيدرم كريم', barcode: 'D0180', packs: 34, discount: 34, cost: 41, total: 54.12 }],
+  }, { catalog: cat });
+  assert.equal(out.lines[0].status, 'unsure', 'the barcode is right and the line still does not tie');
+  assert.equal(out.lines[0].item, null);
+
+  const good = buildInvoice({
+    supplier: '',
+    lines: [{ name: 'ميكسيدرم كريم', barcode: 'D0180', packs: 2, discount: 34, cost: 41, total: 54.12 }],
+  }, { catalog: cat });
+  assert.equal(good.lines[0].status, 'matched');
 });
