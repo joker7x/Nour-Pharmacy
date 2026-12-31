@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:pharma_core/pharma_core.dart';
@@ -9,7 +10,12 @@ import 'package:pharma_core/pharma_core.dart';
 /// list (never the item code), no expiry stays empty (never a sentinel date),
 /// and a cost of 0 is loaded as 0 — unknown, not free.
 Future<List<Item>> loadStockFile() async {
-  final raw = await rootBundle.loadString('assets/catalog_v5.json');
+  // The catalog is 3.8 MB of JSON and 350 KB gzipped, and it is the single
+  // biggest thing in the APK. It is read once, on the first launch, so the
+  // unzip costs nothing he can feel and the download he installs is smaller.
+  final packed = await rootBundle.load('assets/catalog_v5.json.gz');
+  final raw = utf8.decode(gzip.decode(
+      packed.buffer.asUint8List(packed.offsetInBytes, packed.lengthInBytes)));
   final rows = jsonDecode(raw) as List<dynamic>;
   final items = <Item>[];
   for (final row in rows) {

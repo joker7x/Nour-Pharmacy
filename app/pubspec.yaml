@@ -1,7 +1,7 @@
 name: pharmacy_app
 description: Pharmacy counter app - sales, stock and supplier invoices.
 publish_to: none
-version: 0.9.96+2156
+version: 0.9.97+2157
 environment:
   sdk: ^3.6.0
 
@@ -37,7 +37,7 @@ flutter:
     # mark beside the shop's own name, never a replacement for it.
     - assets/branding/wordmark.png
     # His whole catalog, 14,183 rows, loaded once on first run.
-    - assets/catalog_v5.json
+    - assets/catalog_v5.json.gz
     # His PharmaFly history: 49,250 tickets, 1,718 supplier invoices and 584
     # suppliers, gzipped and imported once on first run.
     - assets/pharmafly-history-v2.tsv.gz
