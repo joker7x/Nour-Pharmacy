@@ -257,7 +257,38 @@ const namesCache = new WeakMap();
  *  thousand items and a sixteen-line invoice would otherwise fold the same
  *  Arabic a million times, and the reading takes longer than the model. */
 function namesOf(item) {
-  return latinOf(item).ar;
+  const ar = latinOf(item).ar;
+  // The names the shop calls this item itself: the Arabic it printed on its own
+  // supplier invoices and the Arabic the catalogue already held. They are
+  // compared exactly like the catalogue's own name, so «تالوينت» finds
+  // «دلتافيت» the same way «دايفوكستارد» finds «دابوكستارد».
+  return item.aliasNames && item.aliasNames.length ? ar.concat(item.aliasNames) : ar;
+}
+
+/** Every item, with the names the shop uses for it attached. A name belongs to
+ *  one item here: a name that points at two items is not evidence for either,
+ *  so it is dropped rather than left to break a tie. */
+function withAliasNames(catalog, aliases) {
+  if (!aliases || !aliases.size) return catalog;
+  const byItem = new Map();
+  for (const [key, rows] of aliases) {
+    const ids = [...new Set(rows.map((row) => String(row.itemId)))];
+    if (ids.length !== 1) continue;
+    // A made-up name is only usable when it says more than the brand: a bare
+    // «اتور» fits every strength of that brand and would quietly pull a line
+    // away from the row that actually matched it.
+    const made = rows.every((row) => row.source === 'generated');
+    if (made && key.split(' ').length < 2) continue;
+    const list = byItem.get(ids[0]) || [];
+    list.push(key);
+    byItem.set(ids[0], list);
+  }
+  if (!byItem.size) return catalog;
+  for (const item of catalog) {
+    const names = byItem.get(String(item.id));
+    if (names && names.length) item.aliasNames = names;
+  }
+  return catalog;
 }
 
 export function scoreItem(line, item) {
@@ -565,9 +596,10 @@ export function tiesUp(line) {
 }
 
 export function matchInvoice(lines, catalog, options = {}) {
+  const prepared = withAliasNames(catalog, options.aliases);
   return lines.map((line, index) => {
     const ties = tiesUp(line);
-    const decided = decide(line, catalog, options);
+    const decided = decide(line, prepared, options);
     if (ties === false) {
       return { index, ...line, status: 'unsure', item: null, candidates: decided.candidates, score: 0 };
     }
