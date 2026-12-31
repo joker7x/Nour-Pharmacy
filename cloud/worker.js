@@ -302,9 +302,23 @@ async function loadVendors(env, shopId) {
   return vendors;
 }
 
+/** Whatever shape the model answers in, the text is in one of these. */
+function aiText(out) {
+  if (!out) return '';
+  if (typeof out === 'string') return out;
+  if (typeof out.response === 'string') return out.response;
+  const choice = out.choices && out.choices[0];
+  const content = choice && choice.message && choice.message.content;
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) return content.map((part) => part.text || '').join('');
+  if (typeof out.result === 'string') return out.result;
+  return '';
+}
+
 async function readInvoiceImage(env, base64, mime) {
   const url = `data:${mime};base64,${base64}`;
   const system = 'أنت تقرأ فاتورة مورد لصيدلية مصرية وترجع JSON فقط، بدون أي كلام قبله أو بعده.';
+  let scoutError = '';
   // The bigger model reads a photographed table's columns straight: on the
   // shop's own invoice it put every box count, unit price, discount and date
   // in the right place, where the small one slid a column across.
@@ -323,10 +337,13 @@ async function readInvoiceImage(env, base64, mime) {
       max_tokens: 2000,
       temperature: 0,
     });
-    const text = typeof out?.response === 'string' ? out.response : '';
-    if (text.trim()) return text;
+    const text = aiText(out);
+    if (text.trim()) return { text, model: 'scout' };
+    scoutError = 'empty:' + JSON.stringify(out).slice(0, 200);
   } catch (error) {
-    // Fall through to the small model rather than fail the reading outright.
+    // Fall through to the small model rather than fail the reading outright,
+    // but keep the reason: a silent downgrade is a reading nobody can trust.
+    scoutError = String(error && error.message ? error.message : error);
   }
   const out = await env.AI.run('@cf/meta/llama-3.2-11b-vision-instruct', {
     messages: [
@@ -337,7 +354,7 @@ async function readInvoiceImage(env, base64, mime) {
     max_tokens: 1500,
     temperature: 0,
   });
-  return out?.response ?? '';
+  return { text: aiText(out), model: 'small', scoutError };
 }
 
 async function transcribeArabic(env, base64) {
@@ -719,10 +736,15 @@ async function handle(request, env) {
     }
     let heard = '';
     let raw = null;
+    let reading_model = '';
+    let reading_note = '';
     try {
       if (image) {
         const mime = typeof body.mime === 'string' ? body.mime : 'image/jpeg';
-        raw = readJson(await readInvoiceImage(env, image, mime));
+        const read = await readInvoiceImage(env, image, mime);
+        raw = readJson(read.text);
+        reading_model = read.model;
+        reading_note = read.scoutError || '';
       } else {
         heard = audio ? await transcribeArabic(env, audio) : words;
         if (heard) raw = readJson(await parseInvoiceWords(env, heard));
@@ -735,7 +757,13 @@ async function handle(request, env) {
     if (!raw) return json({ ok: false, error: 'unreadable', heard }, 200);
     const catalog = await loadCatalog(env, shopId);
     const vendors = await loadVendors(env, shopId);
-    return json({ ok: true, heard, ...buildInvoice(raw, { catalog, vendors }) });
+    return json({
+      ok: true,
+      heard,
+      model: reading_model,
+      note: reading_note,
+      ...buildInvoice(raw, { catalog, vendors }),
+    });
   }
 
   if (path === '/v1/summary') {

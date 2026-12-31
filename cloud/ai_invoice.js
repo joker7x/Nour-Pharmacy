@@ -130,6 +130,20 @@ export function barcodeRepairs(code) {
 /** How much a catalogue row looks like one line of the invoice, 0..1.
  *  The name, the Arabic name and the barcode all count; a line that carries a
  *  barcode and finds it is certain, whatever its name looks like. */
+const namesCache = new WeakMap();
+
+/** The catalogue's names, normalized once per item. A shop with twenty
+ *  thousand items and a sixteen-line invoice would otherwise fold the same
+ *  Arabic a million times, and the reading takes longer than the model. */
+function namesOf(item) {
+  let names = namesCache.get(item);
+  if (!names) {
+    names = [item.name, item.nameAr, item.englishName].filter(Boolean).map(normalizeAr);
+    namesCache.set(item, names);
+  }
+  return names;
+}
+
 export function scoreItem(line, item) {
   const barcode = String(line.barcode || '').trim();
   const codes = [item.barcode, ...(item.barcodes || [])].filter(Boolean).map(String);
@@ -139,7 +153,7 @@ export function scoreItem(line, item) {
 
   const wanted = normalizeAr(line.name);
   if (!wanted) return { score: 0, by: 'none' };
-  const names = [item.name, item.nameAr, item.englishName].filter(Boolean).map(normalizeAr);
+  const names = namesOf(item);
   let best = 0;
   for (const name of names) {
     if (!name) continue;
@@ -147,10 +161,13 @@ export function scoreItem(line, item) {
     else if (name.startsWith(wanted) || wanted.startsWith(name)) best = Math.max(best, 0.9);
     else {
       // Token overlap first: «اوجمنتين 1 جم» against «اوجمنتين 1 جم 16 قرص».
+      // Two names that share no word at all are not worth an edit distance:
+      // that comparison is the expensive one and it never scores above 0.35.
       const a = new Set(wanted.split(' '));
       const b = new Set(name.split(' '));
       let shared = 0;
       for (const token of a) if (b.has(token)) shared++;
+      if (shared === 0) continue;
       const overlap = shared / Math.max(a.size, b.size);
       best = Math.max(best, overlap * 0.95, similarity(wanted, name) * 0.85);
     }
