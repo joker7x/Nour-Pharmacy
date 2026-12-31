@@ -22,7 +22,58 @@ export function normalizeAr(text) {
   out = out.replace(/ؤ/g, 'و');
   out = out.replace(/ئ/g, 'ي');
   out = out.replace(/[^\p{L}\p{N}]+/gu, ' ');
-  return out.trim().replace(/\s+/g, ' ');
+  return foldDoses(out.trim().replace(/\s+/g, ' '));
+}
+
+// «٣٠جم» على الفاتورة و«30 جم» في الكتالوج و«1كجم» كلهم بيقصدوا نفس الحاجة،
+// وكذلك «كبسولة» و«كبسول» و«أقراص» و«قرص». من غير الفلد ده الاسم بيدخل
+// المقارنة مختلف وهو في الحقيقة واحد.
+const DOSE_UNITS = {
+  'كجم': ['g', 1000], 'كيلو': ['g', 1000], 'كيلوجرام': ['g', 1000], 'kg': ['g', 1000],
+  'جم': ['g', 1], 'جرام': ['g', 1], 'جرامs': ['g', 1], 'g': ['g', 1], 'gm': ['g', 1], 'gr': ['g', 1],
+  'مجم': ['mg', 1], 'ملجم': ['mg', 1], 'مليجرام': ['mg', 1], 'mg': ['mg', 1],
+  'مل': ['ml', 1], 'مللي': ['ml', 1], 'مليلتر': ['ml', 1], 'ml': ['ml', 1],
+  'ميكروجرام': ['mcg', 1], 'mcg': ['mcg', 1], 'i.u': ['iu', 1], 'iu': ['iu', 1],
+};
+const DOSE_FORMS = {
+  'كبسوله': 'كبسول', 'كبسولات': 'كبسول', 'كبسول': 'كبسول',
+  'اقراص': 'قرص', 'قرص': 'قرص', 'تابلت': 'قرص', 'tab': 'قرص',
+  'امبول': 'امبول', 'امبلج': 'امبول', 'امبولات': 'امبول', 'امبوله': 'امبول', 'امبولج': 'امبول',
+  'نقط': 'نقط', 'قطره': 'نقط', 'قطرات': 'نقط',
+  'اكياس': 'كيس', 'كيس': 'كيس', 'sachet': 'كيس',
+  'لبوس': 'لبوس', 'اقماع': 'لبوس', 'لبوسه': 'لبوس',
+  'فوار': 'فوار', 'مرهم': 'مرهم', 'كريم': 'كريم', 'جل': 'جل', 'شامبو': 'شامبو',
+  'سبراي': 'سبراي', 'بخاخ': 'سبراي', 'غسول': 'غسول', 'لوشن': 'لوشن', 'قطرهعين': 'نقط',
+};
+
+/** «1كجم» is «1000g» and «٣٠جم» is «30g»: one way to write a dose, so two
+ *  names that say the same dose look the same. */
+function foldDoses(text) {
+  const tokens = text.split(' ');
+  const out = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    const form = DOSE_FORMS[token];
+    if (form) { out.push(form); continue; }
+    const split = token.match(/^(\d+(?:\.\d+)?)([^\d].*)$/);
+    const number = split ? Number(split[1]) : null;
+    const unitWord = split ? split[2] : '';
+    const unit = DOSE_UNITS[unitWord || token] || (unitWord ? DOSE_UNITS[unitWord] : null);
+    if (number !== null && unit) {
+      out.push(`${number * unit[1]}${unit[0]}`);
+      continue;
+    }
+    // «30 جم»: the number and the unit arrived as two words.
+    const next = tokens[i + 1];
+    if (/^\d+(?:\.\d+)?$/.test(token) && next && DOSE_UNITS[next]) {
+      const [name, scale] = DOSE_UNITS[next];
+      out.push(`${Number(token) * scale}${name}`);
+      i++;
+      continue;
+    }
+    out.push(token);
+  }
+  return out.join(' ');
 }
 
 /** 6/2028, 06-28, 2028-06, يونيو 2028, ٦/٢٠٢٨ all become 06-28: the shape the
@@ -180,16 +231,30 @@ export function scoreItem(line, item) {
  *  candidates- a short list worth showing, none of them certain
  *  unsure    - nothing close: he picks, and the line never guesses */
 export function decide(line, catalog, { limit = 3 } = {}) {
-  const scored = catalog
+  // The unit price he is reading is سعر الجمهور, the same number his own
+  // catalogue carries for that item. So the price narrows a twenty-thousand
+  // item catalogue to the handful of items that can possibly be this line,
+  // and the name only has to choose between them.
+  const band = priceBand(line, catalog);
+  const pool = band.length ? band : catalog;
+  const scored = pool
     .map((item) => ({ item, ...scoreItem(line, item) }))
-    .filter((row) => row.score > 0.35)
     .sort((a, b) => b.score - a.score);
-  if (scored.length === 0) return { status: 'unsure', item: null, candidates: [], score: 0 };
-  const [first, second] = scored;
+  const strong = scored.filter((row) => row.score > 0.35);
+  // Nothing looks like the name and nothing in the catalogue carries that
+  // price: there is nothing honest to offer him.
+  if (!strong.length && !band.length) {
+    return { status: 'unsure', item: null, candidates: [], score: 0 };
+  }
+  const ranked = strong.length ? strong : scored;
+  if (ranked.length === 0) return { status: 'unsure', item: null, candidates: [], score: 0 };
+  const [first, second] = ranked;
   const margin = first.score - (second ? second.score : 0);
-  const certain = first.score >= 0.99 ||
+  const onlyOneAtThisPrice = band.length === 1 && ranked[0].item === band[0];
+  const certain = (onlyOneAtThisPrice && first.score >= 0.6) ||
+    first.score >= 0.99 ||
     (first.score >= 0.92 && margin >= 0.06);
-  const candidates = scored.slice(0, limit).map((row) => ({
+  const candidates = ranked.slice(0, limit).map((row) => ({
     id: row.item.id,
     name: row.item.name,
     nameAr: row.item.nameAr ?? null,
@@ -197,12 +262,24 @@ export function decide(line, catalog, { limit = 3 } = {}) {
     cost: row.item.costPrice ?? null,
     sales: row.item.salesPrice ?? null,
     score: Number(row.score.toFixed(3)),
-    by: row.by,
+    by: onlyOneAtThisPrice && row === ranked[0] ? 'price' : row.by,
   }));
   if (certain) {
     return { status: 'matched', item: candidates[0], candidates, score: first.score };
   }
   return { status: 'candidates', item: null, candidates, score: first.score };
+}
+
+/** The catalogue rows whose public price is the price on the line, within a
+ *  percent: the same box, priced the same. */
+export function priceBand(line, catalog) {
+  const price = Number(line.cost);
+  if (!price || price <= 0) return [];
+  const slack = Math.max(price * 0.01, 0.05);
+  return catalog.filter((item) => {
+    const sales = Number(item.salesPrice);
+    return sales > 0 && Math.abs(sales - price) <= slack;
+  });
 }
 
 /** The whole invoice: what each line says, and what it most likely is. */
@@ -231,13 +308,14 @@ export function matchInvoice(lines, catalog) {
 // --- reading ------------------------------------------------------------
 
 export const EXTRACT_PROMPT = `أنت تقرأ فاتورة مورد لصيدلية مصرية. أرجع JSON فقط بدون أي كلام.
-الشكل: {"supplier": "اسم المورد كما هو مطبوع", "lines": [{"name": "اسم الصنف كما هو مطبوع", "barcode": "الباركود أو كود الصنف إن وجد", "packs": عدد العلب, "discount": نسبة الخصم, "expiry": "تاريخ الصلاحية", "cost": سعر الوحدة قبل الخصم, "total": الإجمالي المطبوع للسطر}]}
+الشكل: {"supplier": "اسم المورد كما هو مطبوع", "lines": [{"name": "اسم الصنف كما هو مطبوع", "barcode": "الباركود أو الكود المطبوع جنب الصنف إن وجد", "packs": عدد العلب, "discount": نسبة الخصم, "expiry": "تاريخ الصلاحية", "cost": سعر الوحدة قبل الخصم, "total": الإجمالي المطبوع للسطر}]}
 اقرأ رؤوس الأعمدة الأول، لأن ترتيبها بيختلف من فاتورة لفاتورة. في الغالب من اليمين: الصنف، الكمية (علب)، السعر، الخصم، الإجمالي، الصلاحية.
 - cost = سعر الوحدة من عمود «السعر» قبل الخصم. مش الإجمالي ومش صافي الفاتورة.
 - discount = نسبة الخصم من عمود «الخصم» كرقم (34 يعني 34%). لو الخانة فاضية أو شرطة يبقى null.
 - packs = الكمية من عمود «الكمية» أو «علب».
 - expiry = تاريخ الصلاحية زي ما هو مطبوع، حتى لو يوم/شهر/سنة.
 - supplier = اسم الشركة المطبوع أعلى الفاتورة. مش أول صنف في الجدول.
+- barcode = الكود المطبوع في عمود الكود جنب الصنف (زي 2625530 أو YJ695)، ولو مفيش يبقى null. رجّعه دايمًا لو مطبوع.
 - خانة الاسم نص عربي فقط، ممنوع تحط فيها رقم أو سعر.
 تحقق قبل ما تكتب الرد: total لازم يساوي cost × packs ناقص discount. لو مش متساوي في سطر، اقرأ السطر ده تاني من الصورة، ولو لسه مش متساوي اكتب total اللي مطبوع زي ما هو — البرنامج بيعرف يكشف عدم الاتساق.
 قواعد: لا تخترع سطراً غير موجود. لو خانة مش موجودة سيبها null. الأرقام أرقام لاتينية بدون فواصل. تاريخ الصلاحية زي ما هو مكتوب.`;

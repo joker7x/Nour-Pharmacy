@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizeAr, parseExpiry, parseNumber, matchInvoice, cleanExtraction, readJson,
-  buildInvoice, barcodeRepairs, ean13Valid, tiesUp,
+  buildInvoice, barcodeRepairs, ean13Valid, tiesUp, priceBand,
 } from '../ai_invoice.js';
 
 const catalog = [
@@ -208,4 +208,49 @@ test('a line whose money does not add up is never matched', () => {
     lines: [{ name: 'ميكسيدرم كريم', barcode: 'D0180', packs: 2, discount: 34, cost: 41, total: 54.12 }],
   }, { catalog: cat });
   assert.equal(good.lines[0].status, 'matched');
+});
+
+
+// The price on the line is سعر الجمهور, the same number his catalogue carries
+// for that box. On a twenty-thousand item catalogue that is the strongest
+// filter there is, and it is the one the photographed invoice made usable:
+// every unit price came back right.
+test('the same dose written two ways folds to one name', () => {
+  assert.equal(normalizeAr('ميكسيدرم كريم ٣٠جم كبير'), normalizeAr('ميكسيدرم كريم 30 جم كبير'));
+  assert.equal(normalizeAr('1كجم'), normalizeAr('1000 جم'));
+  assert.equal(normalizeAr('٥٠٠ مجم'), normalizeAr('500mg'));
+  assert.equal(normalizeAr('كبسولة'), normalizeAr('كبسول'));
+  assert.equal(normalizeAr('اقراص'), normalizeAr('قرص'));
+});
+
+test('a price only one item carries, with a name that agrees, is certain', () => {
+  const catalog = [
+    { id: 'a', name: 'MIXIDERM CREAM 30GM', nameAr: 'ميكسيدرم كريم ٣٠جم كبير', salesPrice: 41, barcodes: [] },
+    { id: 'b', name: 'PANADOL EXTRA', nameAr: 'بنادول اكسترا', salesPrice: 42, barcodes: [] },
+    { id: 'c', name: 'CEFOTAX', nameAr: 'سيفوتاكس 1 جم', salesPrice: 55, barcodes: [] },
+  ];
+  assert.equal(priceBand({ cost: 41 }, catalog).length, 1);
+  const out = buildInvoice({ lines: [{ name: 'ميكسيدرم كريم 30 جم كبير', cost: 41, packs: 2, discount: 34 }] },
+    { catalog });
+  assert.equal(out.lines[0].status, 'matched');
+  assert.equal(out.lines[0].item.id, 'a');
+  assert.equal(out.lines[0].candidates[0].by, 'price');
+});
+
+test('two items at the same price are never decided by price alone', () => {
+  const catalog = [
+    { id: 'a', name: 'DICLAK 75', nameAr: 'ديكلاك ٧٥ مجم', salesPrice: 135, barcodes: [] },
+    { id: 'b', name: 'DICLAK 50', nameAr: 'ديكلاك ٥٠ مجم', salesPrice: 135, barcodes: [] },
+  ];
+  const out = buildInvoice({ lines: [{ name: 'ديكلاك ٧٥ مجم', cost: 135, packs: 3 }] }, { catalog });
+  assert.equal(out.lines[0].status, 'matched', 'the exact name separates them');
+  assert.equal(out.lines[0].item.id, 'a');
+
+  const shared = buildInvoice({ lines: [{ name: 'ديكلاك ٧٥ مجم شريط', cost: 135, packs: 3 }] }, { catalog });
+  assert.notEqual(shared.lines[0].status, 'matched',
+    'a name that fits both of them at the same price is not a decision');
+
+  const vague = buildInvoice({ lines: [{ name: 'ديكلاك', cost: 135, packs: 3 }] }, { catalog });
+  assert.notEqual(vague.lines[0].status, 'matched', 'a name that fits both is not a decision');
+  assert.equal(vague.lines[0].candidates.length, 2);
 });
