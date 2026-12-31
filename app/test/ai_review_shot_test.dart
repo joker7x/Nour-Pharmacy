@@ -175,8 +175,7 @@ Widget _app(Widget child, {PharmacyStore? store}) => ProviderScope(
 void main() {
   setUpAll(_fonts);
 
-  testWidgets('the invoice while the assistant writes the first line',
-      (tester) async {
+  testWidgets('the invoice as one row per line, one button each', (tester) async {
     tester.view.physicalSize = const Size(392 * 2, 850 * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -186,17 +185,11 @@ void main() {
         find.byType(MaterialApp), matchesGoldenFile('design/ai-review.png'));
   });
 
-  testWidgets('nothing is in the total and nothing can be saved before he says so',
-      (tester) async {
+  testWidgets('nothing is in the total until he presses confirm', (tester) async {
     await tester.pumpWidget(_app(AiInvoiceReviewScreen(draft: _draft())));
     await tester.pumpAndSettle();
-    expect(find.text('بيكتب دلوقتي'), findsOneWidget);
-    expect(find.text('فهمت السطر كده:'), findsOneWidget);
-    // The line being written is the first one, and it is not in the number.
-    final total = tester.widgetList<MoneyText>(find.byType(MoneyText)).first;
-    expect(total.money, Money.zero);
-    // Nothing on this screen shows money that is not in the total: a line he
-    // has not written has no price, or the screen says two things at once.
+    expect(find.text('تأكيد', skipOffstage: false), findsNWidgets(4),
+        reason: 'every line has an item or a candidate to confirm');
     final shown = tester
         .widgetList<MoneyText>(find.byType(MoneyText))
         .map((text) => text.money)
@@ -204,58 +197,32 @@ void main() {
     expect(shown.every((money) => money.isZero), isTrue,
         reason: 'money on screen while the total is zero: $shown');
     expect(find.widgetWithText(FilledButton, 'حفظ في المخزون'), findsNothing);
-    expect(find.textContaining('مش داخل الإجمالي'), findsOneWidget);
   });
 
-  testWidgets('«اكتب السطر» puts the line in the total and moves to the next one',
-      (tester) async {
+  testWidgets('one press on تأكيد writes the line into the total', (tester) async {
     await tester.pumpWidget(_app(AiInvoiceReviewScreen(draft: _draft())));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'اكتب السطر'));
+    await tester.tap(find.text('تأكيد').first);
     await tester.pumpAndSettle();
-    // 102.35 less 15% is 87.00 a box, ten boxes: 870.00, and nothing else yet.
-    final totals = tester
-        .widgetList<MoneyText>(find.byType(MoneyText))
-        .map((text) => text.money)
-        .toList();
-    expect(totals.contains(const Money(87000)), isTrue,
-        reason: 'the written line is in the total: ${totals.join(", ")}');
-    expect(find.textContaining('سطر مكتوبة'), findsOneWidget,
-        reason: 'one line is written, and the strip says so');
-    // Now exactly one money figure is on the screen, and it is the one in the
-    // total: the line he wrote.
-    final after = tester
+    final shown = tester
         .widgetList<MoneyText>(find.byType(MoneyText))
         .map((text) => text.money)
         .where((money) => !money.isZero)
         .toList();
-    expect(after, [const Money(87000)]);
+    expect(shown, [const Money(87000)],
+        reason: '102.35 less 15% is 87.00 a box, ten boxes');
+    expect(find.text('مكتوب'), findsOneWidget);
   });
 
-  testWidgets('a line with no item asks him to pick one before it can be written',
-      (tester) async {
+  testWidgets('tapping the row edits the four numbers in place', (tester) async {
     await tester.pumpWidget(_app(AiInvoiceReviewScreen(draft: _draft())));
     await tester.pumpAndSettle();
-    // Write the first two lines to reach the one the reading was not sure of.
-    await tester.tap(find.widgetWithText(FilledButton, 'اكتب السطر'));
+    await tester.tap(find.text('بنادول اكسترا'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'اكتب السطر'));
-    await tester.pumpAndSettle();
-    expect(find.text('اختار الصنف'), findsOneWidget);
-    await tester.tap(find.text('اختار الصنف'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('سيفوتاكس 1 جم').last);
-    await tester.pumpAndSettle();
-    // 55.00 less the 10% he said, three boxes: 148.50, and the line is now
-    // resolvable — but still not written until he presses.
-    expect(find.text('اختار الصنف'), findsNothing);
-    await tester.tap(find.widgetWithText(FilledButton, 'اكتب السطر'));
-    await tester.pumpAndSettle();
-    final totals = tester
-        .widgetList<MoneyText>(find.byType(MoneyText))
-        .map((text) => text.money)
-        .toList();
-    expect(totals.contains(const Money(122850)), isTrue,
-        reason: '870.00 + 210.00 + 148.50 written: ${totals.join(", ")}');
+    expect(find.text('العلب'), findsOneWidget);
+    expect(find.text('سعر الجمهور'), findsOneWidget);
+    expect(find.text('الصلاحية'), findsOneWidget);
+    expect(find.text('شيل السطر'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'تمام'), findsOneWidget);
   });
 }

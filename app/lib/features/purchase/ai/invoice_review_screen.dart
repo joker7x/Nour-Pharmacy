@@ -53,7 +53,7 @@ class _AiInvoiceReviewScreenState extends ConsumerState<AiInvoiceReviewScreen> {
   @override
   void initState() {
     super.initState();
-    _cursor = _draft.currentLine?.id;
+    _cursor = null;
     _loadVendors();
   }
 
@@ -125,50 +125,28 @@ class _AiInvoiceReviewScreenState extends ConsumerState<AiInvoiceReviewScreen> {
     setState(() => _draft = _draft.resolveLine(line.id, picked));
   }
 
-  /// «اكتب السطر»: the line joins the invoice, and the next one is written.
-  void _accept(DraftLine line) {
-    if (!line.isResolved) {
+  /// «تأكيد»: the line joins the invoice in one press. A line the reading was
+  /// not sure of, but whose first candidate is close behind, is confirmed with
+  /// that candidate — the screen showed him which item that is.
+  void _confirm(DraftLine line) {
+    var draft = _draft;
+    var target = line;
+    if (!target.isResolved && target.candidates.isNotEmpty) {
+      draft = draft.resolveLine(target.id, target.candidates.first);
+      for (final row in draft.lines) {
+        if (row.id == target.id) target = row;
+      }
+    }
+    if (!target.isResolved) {
       _pickItem(line);
       return;
     }
-    final next = _draft.acceptLine(line.id);
-    _setDraft(next);
-  }
-
-  /// «السطر اللي بعده»: move on without writing this one.
-  void _next() {
-    final lines = _draft.lines;
-    final at = lines.indexWhere((line) => line.id == _cursor);
-    for (var i = at + 1; i < lines.length; i++) {
-      if (!lines[i].accepted) {
-        setState(() => _cursor = lines[i].id);
-        return;
-      }
-    }
-    for (var i = 0; i < at; i++) {
-      if (!lines[i].accepted) {
-        setState(() => _cursor = lines[i].id);
-        return;
-      }
-    }
+    _setDraft(draft.acceptLine(target.id));
   }
 
   void _remove(DraftLine line) {
     final next = _draft.removeLine(line.id);
     _setDraft(next);
-  }
-
-  Future<void> _edit(DraftLine line, {bool discountOnly = false}) async {
-    final edited = await showModalBottomSheet<DraftLine>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: kPalette.surface,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
-      builder: (_) => _LineEditSheet(line: line, discountOnly: discountOnly),
-    );
-    if (edited == null || !mounted) return;
-    setState(() => _draft = _draft.withLine(edited));
   }
 
   /// The bar at the bottom: he says the line, the assistant writes it.
@@ -368,38 +346,22 @@ class _AiInvoiceReviewScreenState extends ConsumerState<AiInvoiceReviewScreen> {
                 onChange: _pickVendor,
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: _TableHeader(),
-            ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                 children: [
-                  for (final line in lines) ...[
-                    if (writing != null && line.id == writing.id)
-                      _WritingLine(line: line, onPick: () => _pickItem(line))
-                    else
-                      _WrittenLine(
-                        line: line,
-                        dim: !line.accepted,
-                        onTap: () => setState(() => _cursor = line.id),
-                        onPick: () => _pickItem(line),
-                      ),
-                    if (writing != null && line.id == writing.id) ...[
-                      _AssistantBubble(
-                        line: line,
-                        onWrite: () => _accept(line),
-                        onEdit: () => _edit(line),
-                      ),
-                      _QuickChips(
-                        onRemove: () => _remove(line),
-                        onDiscount: () => _edit(line, discountOnly: true),
-                        onNext: _next,
-                      ),
-                      const SizedBox(height: 6),
-                    ],
-                  ],
+                  for (final line in lines)
+                    _ReviewRow(
+                      line: line,
+                      open: line.id == writing?.id,
+                      onTap: () => setState(
+                          () => _cursor = line.id == writing?.id ? null : line.id),
+                      onConfirm: () => _confirm(line),
+                      onChoose: () => _pickItem(line),
+                      onEdited: (edited) =>
+                          setState(() => _draft = _draft.withLine(edited)),
+                      onRemove: () => _remove(line),
+                    ),
                 ],
               ),
             ),
@@ -502,452 +464,315 @@ class _VendorCard extends StatelessWidget {
   }
 }
 
-class _TableHeader extends StatelessWidget {
-  const _TableHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = kPalette;
-    final style = TextStyle(fontSize: 9, color: palette.muted);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Row(
-        children: [
-          Expanded(child: Text('الصنف', textAlign: TextAlign.right, style: style)),
-          SizedBox(
-              width: 74,
-              child: Text('سعر', textAlign: TextAlign.right, style: style)),
-          SizedBox(
-              width: 34,
-              child: Text('علب', textAlign: TextAlign.right, style: style)),
-          SizedBox(
-              width: 42,
-              child: Text('خصم', textAlign: TextAlign.right, style: style)),
-          SizedBox(
-              width: 52,
-              child: Text('صلاحية', textAlign: TextAlign.right, style: style)),
-        ],
-      ),
-    );
-  }
-}
-
-/// The numbers of one line, in the invoice's own column order.
-class _LineNumbers extends StatelessWidget {
-  const _LineNumbers({
-    required this.line,
-    this.onDark = false,
-    this.showPrice = true,
-  });
-
-  final DraftLine line;
-  final bool onDark;
-
-  /// A line he has not written yet has no number: the money on this screen is
-  /// only ever money that is in the total under it.
-  final bool showPrice;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = kPalette;
-    final number = TextStyle(
-        fontSize: 11.5,
-        color: onDark ? palette.onWarm : palette.muted,
-        fontFeatures: const [FontFeature.tabularFigures()]);
-    final price = TextStyle(
-        fontSize: 12.5,
-        fontWeight: FontWeight.w700,
-        color: palette.ink,
-        fontFeatures: const [FontFeature.tabularFigures()]);
-    return Row(
-      children: [
-        SizedBox(
-          width: 74,
-          child: Text(
-              showPrice && line.isResolved ? line.lineTotal.grouped : '—',
-              textAlign: TextAlign.right,
-              style: price),
-        ),
-        SizedBox(
-            width: 34,
-            child: Text('${line.packs}', textAlign: TextAlign.right, style: number)),
-        SizedBox(
-            width: 42,
-            child: Text(
-                line.discountBasisPoints == 0
-                    ? '—'
-                    : _percent(line.discountBasisPoints),
-                textAlign: TextAlign.right,
-                style: number)),
-        SizedBox(
-            width: 52,
-            child: Text(line.expiry.isEmpty ? '—' : expiryLabel(line.expiry),
-                textAlign: TextAlign.right, style: number)),
-      ],
-    );
-  }
-}
-
 /// A line the assistant has written and he has accepted, or one it has read
 /// but not reached yet: the second is drawn lighter and says so.
-class _WrittenLine extends StatelessWidget {
-  const _WrittenLine({
+/// One line of the invoice: the item, the numbers he needs, and one button.
+/// A line the reading is sure of says «تأكيد» and is one press; a line it is
+/// not sure of says «اختار» and opens his catalogue. Tapping the row itself
+/// opens the four numbers in place, under the line, and never a second screen.
+class _ReviewRow extends StatefulWidget {
+  const _ReviewRow({
     required this.line,
-    required this.dim,
+    required this.open,
     required this.onTap,
-    required this.onPick,
+    required this.onConfirm,
+    required this.onChoose,
+    required this.onEdited,
+    required this.onRemove,
   });
 
   final DraftLine line;
-  final bool dim;
+  final bool open;
   final VoidCallback onTap;
-  final VoidCallback onPick;
+  final VoidCallback onConfirm;
+  final VoidCallback onChoose;
+  final ValueChanged<DraftLine> onEdited;
+  final VoidCallback onRemove;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = kPalette;
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: palette.line))),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                      line.itemNameAr.isNotEmpty
-                          ? line.itemNameAr
-                          : (line.itemName.isEmpty
-                              ? (line.said.isEmpty ? 'سطر' : line.said)
-                              : line.itemName),
-                      textAlign: TextAlign.right,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: dim ? palette.muted : palette.ink)),
-                  if (!line.isResolved)
-                    Text('مش متأكد من السطر ده — اختار من كتالوجك',
-                        textAlign: TextAlign.right,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 9.5, color: palette.warn))
-                  else if (dim)
-                    Text('لسه مش مكتوب — دوس عليه تكتبه',
-                        textAlign: TextAlign.right,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 9.5, color: palette.muted)),
-                ],
-              ),
-            ),
-            if (!line.isResolved && !line.accepted) ...[
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 74,
-                height: 32,
-                child: FilledButton(
-                  onPressed: onPick,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: palette.warn,
-                    foregroundColor: palette.onAccent,
-                    padding: EdgeInsets.zero,
-                  ),
-                  child: const Text('اختار',
-                      style: TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.w700)),
-                ),
-              ),
-            ],
-            _LineNumbers(line: line, showPrice: line.accepted),
-          ],
-        ),
-      ),
-    );
-  }
+  State<_ReviewRow> createState() => _ReviewRowState();
 }
 
-/// The line being written: amber, with the chip that says so.
-class _WritingLine extends StatelessWidget {
-  const _WritingLine({required this.line, required this.onPick});
-
-  final DraftLine line;
-  final VoidCallback onPick;
+class _ReviewRowState extends State<_ReviewRow> {
+  late final TextEditingController _packs =
+      TextEditingController(text: '${widget.line.packs}');
+  late final TextEditingController _price = TextEditingController(
+      text: widget.line.publicPrice.isZero
+          ? ''
+          : (widget.line.publicPrice.piasters / 100).toStringAsFixed(2));
+  late final TextEditingController _discount = TextEditingController(
+      text: widget.line.discountBasisPoints == 0
+          ? ''
+          : (widget.line.discountBasisPoints / 100)
+              .toStringAsFixed(widget.line.discountBasisPoints % 100 == 0 ? 0 : 1));
+  late final TextEditingController _expiry =
+      TextEditingController(text: widget.line.expiry);
 
   @override
-  Widget build(BuildContext context) {
-    final palette = kPalette;
-    final by = line.candidates.isEmpty ? '' : line.candidates.first.by;
-    final basis = switch (by) {
-      'barcode' => 'انطبق بالباركود',
-      'name' => 'انطبق بالاسم',
-      'fuzzy' => 'انطبق بالتشابه',
-      _ => line.isResolved ? 'الصنف متأكد' : 'مش متأكد من السطر ده',
-    };
-    final title = line.itemNameAr.isNotEmpty
-        ? line.itemNameAr
-        : (line.itemName.isNotEmpty
-            ? line.itemName
-            : (line.said.isEmpty ? 'سطر جديد' : line.said));
-    return Container(
-      margin: const EdgeInsets.only(top: 10, bottom: 2),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-      decoration: BoxDecoration(
-        color: palette.warm,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: palette.warn.withValues(alpha: 0.45)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                    color: palette.warn,
-                    borderRadius: BorderRadius.circular(20)),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.auto_awesome_rounded,
-                        size: 11, color: palette.onAccent),
-                    const SizedBox(width: 4),
-                    Text('بيكتب دلوقتي',
-                        style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: palette.onAccent)),
-                  ],
-                ),
-              ),
-              const Spacer(),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(title,
-              textAlign: TextAlign.right,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: palette.ink)),
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              if (!line.isResolved)
-                SizedBox(
-                  width: 112,
-                  height: 32,
-                  child: FilledButton(
-                    onPressed: onPick,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: palette.warn,
-                      foregroundColor: palette.onAccent,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                    ),
-                    child: const Text('اختار الصنف',
-                        style: TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w700)),
-                  ),
-                ),
-              const Spacer(),
-              Flexible(
-                child: Text(
-                  [
-                    basis,
-                    if (line.isResolved && !line.publicPrice.isZero)
-                      'سعر الجمهور ${line.publicPrice.grouped}',
-                  ].join(' · '),
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10.5, color: palette.onWarm),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _LineNumbers(line: line, onDark: true),
-        ],
-      ),
-    );
+  void dispose() {
+    _packs.dispose();
+    _price.dispose();
+    _discount.dispose();
+    _expiry.dispose();
+    super.dispose();
   }
-}
 
-/// What the assistant understood, in its own words, with the two buttons that
-/// decide it: write the line, or change it.
-class _AssistantBubble extends StatelessWidget {
-  const _AssistantBubble({
-    required this.line,
-    required this.onWrite,
-    required this.onEdit,
-  });
-
-  final DraftLine line;
-  final VoidCallback onWrite;
-  final VoidCallback onEdit;
+  void _commit() {
+    final packs = int.tryParse(_packs.text.trim());
+    final price = double.tryParse(_price.text.trim());
+    final discount = double.tryParse(_discount.text.trim().replaceAll('%', ''));
+    widget.onEdited(widget.line.copyWith(
+      packs: packs == null || packs <= 0 ? widget.line.packs : packs,
+      discountBasisPoints:
+          discount == null ? 0 : (discount.clamp(0, 100) * 100).round(),
+      expiry: _expiry.text.trim().isEmpty ? widget.line.expiry : _expiry.text.trim(),
+      publicPrice: price == null || price <= 0
+          ? null
+          : Money((price * 100).round()),
+    ));
+  }
 
   @override
   Widget build(BuildContext context) {
     final palette = kPalette;
+    final line = widget.line;
     final name = line.itemNameAr.isNotEmpty
         ? line.itemNameAr
         : (line.itemName.isNotEmpty
             ? line.itemName
             : (line.said.isEmpty ? 'سطر' : line.said));
-    final facts = <String>[
-      if (line.packs > 0) kBoxes.of(line.packs),
-      if (line.discountBasisPoints > 0) 'خصم ${_percent(line.discountBasisPoints)}',
-      if (line.expiry.isNotEmpty) 'صلاحية ${expiryLabel(line.expiry)}',
-    ].join(' · ');
+    final sure = line.isResolved || line.candidates.isNotEmpty;
     return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-          color: palette.tint, borderRadius: BorderRadius.circular(16)),
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: widget.open ? palette.accent : palette.line,
+            width: widget.open ? 1.6 : 1),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                    color: palette.accent, shape: BoxShape.circle),
-                child: Icon(Icons.auto_awesome_rounded,
-                    size: 15, color: palette.onAccent),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('فهمت السطر كده:',
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: palette.ink)),
-                    const SizedBox(height: 4),
-                    Text(
-                      [
-                        name,
-                        if (line.barcode.isNotEmpty) 'باركود ${line.barcode}',
-                      ].join(' · '),
-                      textAlign: TextAlign.right,
-                      style: TextStyle(fontSize: 11, color: palette.muted),
-                    ),
-                    if (facts.isNotEmpty)
-                      Text(facts,
-                          textAlign: TextAlign.right,
-                          style: TextStyle(fontSize: 11, color: palette.muted)),
-                    if (line.isResolved && !line.publicPrice.isZero)
-                      Text(
-                        line.boxNet == line.publicPrice
-                            ? 'سعر الجمهور ${line.publicPrice.grouped}'
-                            : 'سعر الجمهور ${line.publicPrice.grouped} بعد الخصم ${line.boxNet.grouped}',
-                        textAlign: TextAlign.right,
-                        style: TextStyle(fontSize: 11, color: palette.muted),
+          InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              child: Row(
+                children: [
+                  if (!line.accepted)
+                    SizedBox(
+                      width: 78,
+                      height: 34,
+                      child: sure
+                          ? FilledButton(
+                              onPressed: widget.onConfirm,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: palette.accent,
+                                foregroundColor: palette.onAccent,
+                                padding: EdgeInsets.zero,
+                              ),
+                              child: const Text('تأكيد',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700)),
+                            )
+                          : OutlinedButton(
+                              onPressed: widget.onChoose,
+                              style: OutlinedButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                foregroundColor: palette.ink,
+                                side: BorderSide(color: palette.line),
+                              ),
+                              child: const Text('اختار',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                    )
+                  else
+                    SizedBox(
+                      width: 78,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.check_circle_rounded,
+                              size: 15, color: palette.accent),
+                          const SizedBox(width: 4),
+                          Text('مكتوب',
+                              style: TextStyle(
+                                  fontSize: 10.5, color: palette.accent)),
+                        ],
                       ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 42,
-                  child: FilledButton(
-                    onPressed: onWrite,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: palette.accent,
-                      foregroundColor: palette.onAccent,
                     ),
-                    child: const Text('اكتب السطر',
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(name,
+                            textAlign: TextAlign.right,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: line.accepted ? palette.ink : palette.muted)),
+                        const SizedBox(height: 2),
+                        Text(
+                          _numbers(line),
+                          textAlign: TextAlign.right,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              color: palette.muted,
+                              fontFeatures: const [FontFeature.tabularFigures()]),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 84,
-                height: 42,
-                child: OutlinedButton(
-                  onPressed: onEdit,
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: palette.line),
-                    foregroundColor: palette.ink,
-                  ),
-                  child: const Text('عدّل',
-                      style: TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w700)),
-                ),
-              ),
-            ],
+            ),
           ),
+          if (widget.open) _editor(palette, line),
         ],
       ),
     );
   }
-}
 
-/// The three things he says about a line, one tap away.
-class _QuickChips extends StatelessWidget {
-  const _QuickChips({
-    required this.onRemove,
-    required this.onDiscount,
-    required this.onNext,
-  });
+  /// The numbers with their units, so a row reads without a header above it.
+  String _numbers(DraftLine line) {
+    final parts = <String>[];
+    if (line.packs > 0) parts.add('${line.packs} علبة');
+    if (line.accepted && line.isResolved) {
+      parts.add('${line.lineTotal.grouped} ج.م');
+    } else if (line.publicPrice.piasters > 0) {
+      parts.add('سعر الجمهور ${line.publicPrice.grouped} ج.م');
+    }
+    if (line.discountBasisPoints > 0) parts.add(_percent(line.discountBasisPoints));
+    if (line.expiry.isNotEmpty) parts.add(expiryLabel(line.expiry));
+    if (parts.isEmpty) return 'مفيش أرقام لسه';
+    return parts.join(' · ');
+  }
 
-  final VoidCallback onRemove;
-  final VoidCallback onDiscount;
-  final VoidCallback onNext;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = kPalette;
-    Widget chip(String label, VoidCallback onTap) => Padding(
-          padding: const EdgeInsets.only(left: 8, top: 8),
-          child: Material(
-            color: palette.surface,
-            borderRadius: BorderRadius.circular(20),
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: palette.line)),
-                child: Text(label,
-                    style: TextStyle(fontSize: 12, color: palette.ink)),
+  Widget _editor(Palette palette, DraftLine line) {
+    Widget field(String label, TextEditingController controller, String hint) {
+      return Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(label,
+                textAlign: TextAlign.right,
+                style: TextStyle(fontSize: 10, color: palette.muted)),
+            const SizedBox(height: 3),
+            SizedBox(
+              height: 42,
+              child: TextField(
+                controller: controller,
+                textAlign: TextAlign.right,
+                style: TextStyle(fontSize: 13, color: palette.ink),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: hint,
+                  hintStyle: TextStyle(fontSize: 11, color: palette.muted),
+                  filled: true,
+                  fillColor: palette.tint,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: palette.line),
+                  ),
+                ),
               ),
             ),
-          ),
-        );
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          chip('شيل السطر', onRemove),
-          chip('غيّر الخصم', onDiscount),
-          chip('السطر اللي بعده', onNext),
+          if (line.said.isNotEmpty)
+            Text('من الفاتورة: «${line.said}»',
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10, color: palette.muted)),
+          const SizedBox(height: 8),
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: Row(children: [
+              field('العلب', _packs, ''),
+              const SizedBox(width: 8),
+              field('سعر الجمهور', _price, 'ج.م'),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: Row(children: [
+              field('الخصم %', _discount, '0'),
+              const SizedBox(width: 8),
+              field('الصلاحية', _expiry, 'MM-YY'),
+            ]),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              SizedBox(
+                width: 78,
+                height: 36,
+                child: TextButton(
+                  onPressed: widget.onRemove,
+                  style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor: palette.danger),
+                  child: const Text('شيل السطر', style: TextStyle(fontSize: 11)),
+                ),
+              ),
+              const Spacer(),
+              SizedBox(
+                width: 96,
+                height: 36,
+                child: OutlinedButton(
+                  onPressed: widget.onChoose,
+                  style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    foregroundColor: palette.ink,
+                    side: BorderSide(color: palette.line),
+                  ),
+                  child: const Text('صنف تاني',
+                      style: TextStyle(fontSize: 11.5)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 92,
+                height: 36,
+                child: FilledButton(
+                  onPressed: () {
+                    _commit();
+                    widget.onConfirm();
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: palette.accent,
+                    foregroundColor: palette.onAccent,
+                    padding: EdgeInsets.zero,
+                  ),
+                  child: const Text('تمام',
+                      style: TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -1076,153 +901,6 @@ class _AssistantBar extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Boxes, the percent and the label's month, changed by hand when the reading
-/// got one of them wrong.
-class _LineEditSheet extends StatefulWidget {
-  const _LineEditSheet({required this.line, this.discountOnly = false});
-
-  final DraftLine line;
-  final bool discountOnly;
-
-  @override
-  State<_LineEditSheet> createState() => _LineEditSheetState();
-}
-
-class _LineEditSheetState extends State<_LineEditSheet> {
-  late final TextEditingController _packs =
-      TextEditingController(text: '${widget.line.packs}');
-  late final TextEditingController _discount = TextEditingController(
-      text: widget.line.discountBasisPoints == 0
-          ? ''
-          : (widget.line.discountBasisPoints / 100)
-              .toStringAsFixed(widget.line.discountBasisPoints % 100 == 0 ? 0 : 1));
-  late final TextEditingController _expiry =
-      TextEditingController(text: widget.line.expiry);
-  late final TextEditingController _price = TextEditingController(
-      text: widget.line.publicPrice.isZero
-          ? ''
-          : (widget.line.publicPrice.piasters / 100).toStringAsFixed(2));
-
-  @override
-  void dispose() {
-    _packs.dispose();
-    _discount.dispose();
-    _expiry.dispose();
-    _price.dispose();
-    super.dispose();
-  }
-
-  void _done() {
-    final packs = int.tryParse(_packs.text.trim());
-    final discount = double.tryParse(_discount.text.trim().replaceAll('%', ''));
-    final price = double.tryParse(_price.text.trim());
-    Navigator.of(context).pop(widget.line.copyWith(
-      packs: packs == null || packs <= 0 ? widget.line.packs : packs,
-      discountBasisPoints:
-          discount == null ? 0 : (discount.clamp(0, 100) * 100).round(),
-      expiry: _expiry.text.trim().isEmpty
-          ? widget.line.expiry
-          : _expiry.text.trim(),
-      publicPrice:
-          price == null || price <= 0 ? null : Money((price * 100).round()),
-    ));
-  }
-
-  Widget _field(String label, TextEditingController controller,
-      {String? hint, TextInputType? keyboard}) {
-    final palette = kPalette;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(label,
-              textAlign: TextAlign.right,
-              style: TextStyle(fontSize: 10.5, color: palette.muted)),
-          const SizedBox(height: 4),
-          TextField(
-            controller: controller,
-            keyboardType: keyboard,
-            textAlign: TextAlign.right,
-            style: TextStyle(fontSize: 13, color: palette.ink),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: hint,
-              hintStyle: TextStyle(fontSize: 12, color: palette.muted),
-              filled: true,
-              fillColor: palette.tint,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: palette.line),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = kPalette;
-    return Padding(
-      padding:
-          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('عدّل السطر',
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: palette.ink)),
-            Text(
-                widget.line.itemNameAr.isNotEmpty
-                    ? widget.line.itemNameAr
-                    : (widget.line.itemName.isNotEmpty
-                        ? widget.line.itemName
-                        : widget.line.said),
-                textAlign: TextAlign.right,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: palette.muted)),
-            const SizedBox(height: 12),
-            if (!widget.discountOnly) ...[
-              _field('عدد العلب', _packs, keyboard: TextInputType.number),
-              _field('سعر الجمهور للعلبة', _price,
-                  hint: 'زي ما هو في الكتالوج',
-                  keyboard: const TextInputType.numberWithOptions(decimal: true)),
-              _field('الصلاحية', _expiry,
-                  hint: 'MM-YY مثال 06-28', keyboard: TextInputType.text),
-            ],
-            _field('الخصم %', _discount,
-                hint: 'فاضي يعني مفيش خصم',
-                keyboard: const TextInputType.numberWithOptions(decimal: true)),
-            const SizedBox(height: 4),
-            SizedBox(
-              height: 48,
-              child: FilledButton(
-                onPressed: _done,
-                style: FilledButton.styleFrom(
-                  backgroundColor: palette.accent,
-                  foregroundColor: palette.onAccent,
-                ),
-                child: const Text('تمام',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

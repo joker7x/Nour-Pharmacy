@@ -405,6 +405,25 @@ export const EXTRACT_PROMPT = `أنت تقرأ فاتورة مورد لصيدل�
 تحقق قبل ما تكتب الرد: total لازم يساوي cost × packs ناقص discount. لو مش متساوي في سطر، اقرأ السطر ده تاني من الصورة، ولو لسه مش متساوي اكتب total اللي مطبوع زي ما هو — البرنامج بيعرف يكشف عدم الاتساق.
 قواعد: لا تخترع سطراً غير موجود. لو خانة مش موجودة سيبها null. الأرقام أرقام لاتينية بدون فواصل. تاريخ الصلاحية زي ما هو مكتوب.`;
 
+/** The three fields he can ask the reader to skip. The item and its price are
+ *  never on this list: without them a line is not a line. */
+export const OPTIONAL_FIELDS = {
+  packs: 'عدد العلب',
+  discount: 'نسبة الخصم',
+  expiry: 'تاريخ الصلاحية',
+};
+
+/** The reading prompt, minus whatever he turned off before he took the photo:
+ *  a field he does not want is not read, and comes back null. */
+export function promptFor(fields) {
+  const wanted = Array.isArray(fields) && fields.length
+    ? Object.keys(OPTIONAL_FIELDS).filter((field) => fields.includes(field))
+    : Object.keys(OPTIONAL_FIELDS);
+  const skipped = Object.keys(OPTIONAL_FIELDS).filter((field) => !wanted.includes(field));
+  if (!skipped.length) return EXTRACT_PROMPT;
+  return `${EXTRACT_PROMPT}\nمتقرأش ${skipped.map((f) => OPTIONAL_FIELDS[f]).join(' و ')} خالص وخليها null، حتى لو مطبوعة في الفاتورة.`;
+}
+
 /** The whole answer the app draws: what the model read, what each line most
  *  likely is, and the supplier if it names one of the shop's own vendors.
  *  Nothing here decides anything for him: a line that is not certain comes

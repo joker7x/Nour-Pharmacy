@@ -9,24 +9,38 @@ import '../../../theme/tokens.dart';
 /// What the pharmacist handed over: a photo of the page, a voice note, or the
 /// words of one. The reading screen takes it from here.
 sealed class AiInvoiceInput {
-  const AiInvoiceInput();
+  const AiInvoiceInput({this.fields = kReadFields});
+
+  /// What he asked the reader to read. The item and its price are always read:
+  /// without them a line is not a line. These three he can turn off, and a
+  /// field he turned off is never read and never asked of him.
+  final List<String> fields;
 }
 
+/// Every optional field, in the order the sheet shows them.
+const List<String> kReadFields = ['packs', 'discount', 'expiry'];
+
+const Map<String, String> kReadFieldLabels = {
+  'packs': 'الكمية',
+  'discount': 'الخصم',
+  'expiry': 'الصلاحية',
+};
+
 class AiInvoicePhoto extends AiInvoiceInput {
-  const AiInvoicePhoto(this.bytes, this.mime);
+  const AiInvoicePhoto(this.bytes, this.mime, {super.fields});
 
   final List<int> bytes;
   final String mime;
 }
 
 class AiInvoiceVoice extends AiInvoiceInput {
-  const AiInvoiceVoice(this.bytes);
+  const AiInvoiceVoice(this.bytes, {super.fields});
 
   final List<int> bytes;
 }
 
 class AiInvoiceWords extends AiInvoiceInput {
-  const AiInvoiceWords(this.text);
+  const AiInvoiceWords(this.text, {super.fields});
 
   final String text;
 }
@@ -53,6 +67,7 @@ class _AiInvoiceSheet extends StatefulWidget {
 }
 
 class _AiInvoiceSheetState extends State<_AiInvoiceSheet> {
+  final Set<String> _fields = {...kReadFields};
   VoiceNote? _note;
   Timer? _ticker;
   int _seconds = 0;
@@ -78,7 +93,8 @@ class _AiInvoiceSheetState extends State<_AiInvoiceSheet> {
       setState(() => _error = 'الصورة فاضية. جرّب صورة تانية.');
       return;
     }
-    Navigator.of(context).pop(AiInvoicePhoto(bytes, _mimeFor(file.name)));
+    Navigator.of(context).pop(AiInvoicePhoto(bytes, _mimeFor(file.name),
+        fields: kReadFields.where(_fields.contains).toList(growable: false)));
   }
 
   static String _mimeFor(String name) {
@@ -117,7 +133,8 @@ class _AiInvoiceSheetState extends State<_AiInvoiceSheet> {
       setState(() => _error = 'مسمعناش حاجة. جرّب تاني وأنا سامعك.');
       return;
     }
-    Navigator.of(context).pop(AiInvoiceVoice(bytes));
+    Navigator.of(context).pop(AiInvoiceVoice(bytes,
+        fields: kReadFields.where(_fields.contains).toList(growable: false)));
   }
 
   Future<void> _cancelVoice() async {
@@ -137,7 +154,8 @@ class _AiInvoiceSheetState extends State<_AiInvoiceSheet> {
     );
     if (text == null || !mounted) return;
     if (text.trim().isEmpty) return;
-    Navigator.of(context).pop(AiInvoiceWords(text.trim()));
+    Navigator.of(context).pop(AiInvoiceWords(text.trim(),
+        fields: kReadFields.where(_fields.contains).toList(growable: false)));
   }
 
   @override
@@ -171,6 +189,17 @@ class _AiInvoiceSheetState extends State<_AiInvoiceSheet> {
           Text('هتتقرا وتتطابق مع أصنافك، ومفيش حفظ غير بعد مراجعتك',
               textAlign: TextAlign.right,
               style: TextStyle(fontSize: 11.5, color: palette.muted)),
+          const SizedBox(height: 12),
+          _ReadFields(
+            chosen: _fields,
+            onToggle: (field) => setState(() {
+              if (_fields.contains(field)) {
+                _fields.remove(field);
+              } else {
+                _fields.add(field);
+              }
+            }),
+          ),
           const SizedBox(height: 14),
           if (recording)
             _RecordingCard(
@@ -219,6 +248,99 @@ class _AiInvoiceSheetState extends State<_AiInvoiceSheet> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The three fields he can ask the reader to skip, before he takes the photo.
+/// What he leaves on is read; what he turns off is not read and not asked.
+class _ReadFields extends StatelessWidget {
+  const _ReadFields({required this.chosen, required this.onToggle});
+
+  final Set<String> chosen;
+  final ValueChanged<String> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      decoration: BoxDecoration(
+          color: palette.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: palette.line)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('المساعد يقرا:',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: palette.ink)),
+          Text('اللي تقفله مش هيتقرا ولا هيتطلب منك',
+              textAlign: TextAlign.right,
+              style: TextStyle(fontSize: 10.5, color: palette.muted)),
+          const SizedBox(height: 8),
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final field in kReadFields)
+                  _FieldChip(
+                    label: kReadFieldLabels[field] ?? field,
+                    on: chosen.contains(field),
+                    onTap: () => onToggle(field),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FieldChip extends StatelessWidget {
+  const _FieldChip({required this.label, required this.on, required this.onTap});
+
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = kPalette;
+    return Material(
+      color: on ? palette.tint : palette.surface,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                  color: on ? palette.accent : palette.line,
+                  width: on ? 1.5 : 1)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(on ? Icons.check_rounded : Icons.remove_rounded,
+                  size: 14, color: on ? palette.accent : palette.muted),
+              const SizedBox(width: 6),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                      color: on ? palette.accent : palette.muted)),
+            ],
+          ),
+        ),
       ),
     );
   }

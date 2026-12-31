@@ -6,7 +6,7 @@
 //  - the catalogue is versioned: the phone asks for what changed after a number
 //  - balances are derived from what happened, never written by a client
 
-import { EXTRACT_PROMPT, buildInvoice, readJson } from './ai_invoice.js';
+import { EXTRACT_PROMPT, buildInvoice, readJson, promptFor } from './ai_invoice.js';
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -315,7 +315,7 @@ function aiText(out) {
   return '';
 }
 
-async function readInvoiceImage(env, base64, mime) {
+async function readInvoiceImage(env, base64, mime, prompt = EXTRACT_PROMPT) {
   const url = `data:${mime};base64,${base64}`;
   const system = 'أنت تقرأ فاتورة مورد لصيدلية مصرية وترجع JSON فقط، بدون أي كلام قبله أو بعده.';
   let scoutError = '';
@@ -329,7 +329,7 @@ async function readInvoiceImage(env, base64, mime) {
         {
           role: 'user',
           content: [
-            { type: 'text', text: EXTRACT_PROMPT },
+            { type: 'text', text: prompt },
             { type: 'image_url', image_url: { url } },
           ],
         },
@@ -348,7 +348,7 @@ async function readInvoiceImage(env, base64, mime) {
   const out = await env.AI.run('@cf/meta/llama-3.2-11b-vision-instruct', {
     messages: [
       { role: 'system', content: system },
-      { role: 'user', content: EXTRACT_PROMPT },
+      { role: 'user', content: prompt },
     ],
     image: url,
     max_tokens: 1500,
@@ -741,7 +741,7 @@ async function handle(request, env) {
     try {
       if (image) {
         const mime = typeof body.mime === 'string' ? body.mime : 'image/jpeg';
-        const read = await readInvoiceImage(env, image, mime);
+        const read = await readInvoiceImage(env, image, mime, promptFor(body.fields));
         raw = readJson(read.text);
         reading_model = read.model;
         reading_note = read.scoutError || '';

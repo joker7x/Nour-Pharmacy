@@ -49,12 +49,19 @@ class AiInvoiceClient {
 
   static const String _offline = 'مفيش نت دلوقتي. جرّب تاني لما الشبكة ترجع.';
 
+  /// [fields] is what he asked the reader to read: `packs`, `discount`,
+  /// `expiry`. Empty means all three — a field he turned off is never read.
   Future<InvoiceReading> readPhoto({
     required String token,
     required List<int> bytes,
     String mime = 'image/jpeg',
+    List<String> fields = const [],
   }) =>
-      _send(token, {'image': base64Encode(bytes), 'mime': mime});
+      _send(token, {
+        'image': base64Encode(bytes),
+        'mime': mime,
+        if (fields.isNotEmpty) 'fields': fields,
+      });
 
   Future<InvoiceReading> readVoice({
     required String token,
@@ -65,8 +72,9 @@ class AiInvoiceClient {
   Future<InvoiceReading> readWords({
     required String token,
     required String text,
+    List<String> fields = const [],
   }) =>
-      _send(token, {'text': text});
+      _send(token, {'text': text, if (fields.isNotEmpty) 'fields': fields});
 
   Future<InvoiceReading> _send(String token, Map<String, dynamic> body) async {
     final uri = Uri.parse('$baseUrl/v1/ai/invoice');

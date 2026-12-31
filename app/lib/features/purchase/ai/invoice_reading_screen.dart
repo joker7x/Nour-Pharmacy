@@ -63,11 +63,12 @@ class _AiInvoiceReadingScreenState
     final client = ref.read(aiInvoiceClientProvider);
     final input = widget.input;
     final reading = switch (input) {
-      AiInvoicePhoto(:final bytes, :final mime) =>
-        await client.readPhoto(token: token, bytes: bytes, mime: mime),
+      AiInvoicePhoto(:final bytes, :final mime, :final fields) =>
+        await client.readPhoto(token: token, bytes: bytes, mime: mime, fields: fields),
       AiInvoiceVoice(:final bytes) =>
         await client.readVoice(token: token, bytes: bytes),
-      AiInvoiceWords(:final text) => await client.readWords(token: token, text: text),
+      AiInvoiceWords(:final text, :final fields) =>
+        await client.readWords(token: token, text: text, fields: fields),
     };
     if (!mounted) return;
     switch (reading) {
