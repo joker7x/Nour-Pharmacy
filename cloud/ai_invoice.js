@@ -348,6 +348,13 @@ export function brandScore(line, item) {
     for (const word of brandWords(name)) {
       for (const mine of read) {
         if (mine === word) return 1;
+        // What a photograph loses first is the beginning or the end of a name:
+        // «هيستام» for LEVOHISTAM, «بيكرلاكسن» for PICOLAX. A brand word that
+        // sits inside the catalogue's word — or holds it — is the same brand.
+        if (mine.length >= 5 && word.length >= 5 && (word.includes(mine) || mine.includes(word))) {
+          best = Math.max(best, 0.82);
+          continue;
+        }
         best = Math.max(best, similarity(mine, word));
       }
     }
