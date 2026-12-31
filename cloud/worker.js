@@ -824,6 +824,15 @@ async function handle(request, env) {
     const save = async (itemId, alias, source) => {
       const key = normalizeAr(alias);
       if (key.length < 3) return 0;
+      // A name that two items answer to is not evidence for either: it makes
+      // the reader stop at a shortlist where one row was about to match. So a
+      // made-up name is dropped rather than written a second time.
+      if (source === 'generated') {
+        const other = await env.DB.prepare(
+          "SELECT item_id FROM aliases WHERE shop_id = ? AND alias_normalized = ? AND item_id <> ? LIMIT 1"
+        ).bind(shopId, key, String(itemId)).first();
+        if (other) return 0;
+      }
       await env.DB.prepare(
         "INSERT INTO aliases (shop_id, item_id, alias_normalized, lang, source, hits, created_at) VALUES (?, ?, ?, 'ar', ?, 0, ?) ON CONFLICT(shop_id, item_id, alias_normalized) DO NOTHING"
       ).bind(shopId, String(itemId), key, source, now).run();
@@ -832,8 +841,8 @@ async function handle(request, env) {
     let done = 0;
     let written = 0;
     let note = '';
-    const BATCH = 30;
-    for (let i = 0; i < rows.length && Date.now() - started < 55000; i += BATCH) {
+    const BATCH = 40;
+    for (let i = 0; i < rows.length && Date.now() - started < 88000; i += BATCH) {
       const chunk = rows.slice(i, i + BATCH);
       for (const row of chunk) {
         if (row.nameAr) written += await save(row.id, row.nameAr, 'catalogue');
