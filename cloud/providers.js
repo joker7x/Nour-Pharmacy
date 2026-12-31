@@ -116,21 +116,22 @@ export async function chooseProviders(env) {
   return { primary, spare };
 }
 
-/** Read the image with the chosen provider, and fall back to the spare one.
- *  The reason for a fallback is kept: a silent downgrade is a reading nobody
- *  can trust. */
+/** Read the image with the chosen provider.
+ *
+ *  There is deliberately no downgrade to a smaller model here. A smaller reader
+ *  answers with prose where the invoice needed numbers, and prose is not a
+ *  reading: it costs a call, costs the shop's quota and still ends in «مقدرتش
+ *  أقرأ». Asking the same reader once more is the caller's job; the answer
+ *  here says who read it and why it came back empty. */
 export async function readImage(env, input) {
-  const { primary, spare } = await chooseProviders(env);
-  let note = '';
+  const { primary } = await chooseProviders(env);
   try {
     const text = await primary.readImage(env, input);
     if (text && text.trim()) return { text, provider: primary.name, note: '' };
-    note = 'empty';
+    return { text: '', provider: primary.name, note: 'empty' };
   } catch (error) {
-    note = String(error && error.message ? error.message : error);
+    return { text: '', provider: primary.name, note: String(error && error.message ? error.message : error) };
   }
-  const text = await spare.readImage(env, input);
-  return { text: text || '', provider: spare.name, note };
 }
 
 export async function readText(env, input) {
