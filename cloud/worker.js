@@ -719,8 +719,9 @@ async function handle(request, env) {
         reading_note = read.note || '';
         // A model that answers with prose has not read the invoice. Asking once
         // more is cheap next to telling him his invoice could not be read — but
-        // only while there is still time for the phone to get the answer.
-        if (!raw && Date.now() - asked < 25000) {
+        // only while there is still time for the phone to get the answer: a
+        // reading takes about half a minute, so the guard has to allow one.
+        if (!raw && Date.now() - asked < 40000) {
           const again = await readInvoiceImage(env, image, mime, promptFor(body.fields));
           const second = readJson(again.text);
           if (second) {
