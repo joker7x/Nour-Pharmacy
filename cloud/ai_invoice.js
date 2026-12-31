@@ -500,6 +500,7 @@ export function buildInvoice(raw, { catalog = [], vendors = [], limit = 3 } = {}
   const lines = matchInvoice(clean.lines, catalog).map((line) => ({
     index: line.index,
     name: line.name,
+    nameLatin: line.nameLatin,
     barcode: line.barcode,
     packs: line.packs,
     discount: line.discount,

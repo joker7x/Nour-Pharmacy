@@ -689,13 +689,30 @@ async function handle(request, env) {
     let raw = null;
     let reading_model = '';
     let reading_note = '';
+    let peek = '';
     try {
       if (image) {
         const mime = typeof body.mime === 'string' ? body.mime : 'image/jpeg';
+        const asked = Date.now();
         const read = await readInvoiceImage(env, image, mime, promptFor(body.fields));
+        peek = String(read.text || '');
         raw = readJson(read.text);
         reading_model = read.provider || '';
         reading_note = read.note || '';
+        // A model that answers with prose has not read the invoice. Asking once
+        // more is cheap next to telling him his invoice could not be read — but
+        // only while there is still time for the phone to get the answer.
+        if (!raw && Date.now() - asked < 25000) {
+          const again = await readInvoiceImage(env, image, mime, promptFor(body.fields));
+          const second = readJson(again.text);
+          if (second) {
+            raw = second;
+            reading_model = again.provider || reading_model;
+          } else {
+            peek = String(again.text || '');
+            reading_note = [reading_note, again.note].filter(Boolean).join('; ');
+          }
+        }
       } else {
         heard = audio ? await transcribeArabic(env, audio) : words;
         if (heard) raw = readJson(await parseInvoiceWords(env, heard));
@@ -705,7 +722,12 @@ async function handle(request, env) {
     }
     // The model answered with something that is not a reading: say so and show
     // him what was heard. Never a made-up line.
-    if (!raw) return json({ ok: false, error: 'unreadable', heard }, 200);
+    if (!raw) {
+      // What the model actually said, for whoever has to fix it — never sent to
+      // the phone, where it would only look like a reading.
+      console.log('unreadable', reading_model, peek.slice(0, 600));
+      return json({ ok: false, error: 'unreadable', heard, provider: reading_model, note: reading_note }, 200);
+    }
     const catalog = await loadCatalog(env, shopId);
     const vendors = await loadVendors(env, shopId);
     return json({
