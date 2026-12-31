@@ -6,7 +6,7 @@
 //  - the catalogue is versioned: the phone asks for what changed after a number
 //  - balances are derived from what happened, never written by a client
 
-import { EXTRACT_PROMPT, buildInvoice, readJson, promptFor } from './ai_invoice.js';
+import { EXTRACT_PROMPT, buildInvoice, readJson, promptFor, aliasKeys } from './ai_invoice.js';
 import { readImage, readText, transcribe } from './providers.js';
 
 const json = (body, status = 200) =>
@@ -258,6 +258,24 @@ const MAX_B64 = 8_000_000;
 // already bumps, so a copy kept between requests is never older than the
 // shop's own data.
 let catalogCache = { shopId: null, version: -1, at: 0, items: [] };
+
+/** The names the shop has already learned for its items, for the names this
+ *  invoice printed. One small indexed read, so the dictionary costs the reading
+ *  nothing on a shop that has twenty thousand items. */
+async function loadAliases(env, shopId, keys) {
+  const map = new Map();
+  if (!keys.length) return map;
+  const marks = keys.map(() => '?').join(',');
+  const rows = await env.DB.prepare(
+    `SELECT item_id, alias_normalized, source FROM aliases WHERE shop_id = ? AND alias_normalized IN (${marks}) LIMIT 5000`
+  ).bind(shopId, ...keys).all();
+  for (const row of rows.results || []) {
+    const list = map.get(row.alias_normalized) || [];
+    list.push({ itemId: row.item_id, source: row.source });
+    map.set(row.alias_normalized, list);
+  }
+  return map;
+}
 
 async function loadCatalog(env, shopId) {
   const version = Number(
@@ -730,14 +748,44 @@ async function handle(request, env) {
     }
     const catalog = await loadCatalog(env, shopId);
     const vendors = await loadVendors(env, shopId);
+    const keys = [...new Set((Array.isArray(raw?.lines) ? raw.lines : []).flatMap((line) => aliasKeys({
+      name: String(line?.name ?? ''),
+      nameLatin: String(line?.name_latin ?? ''),
+    })))];
+    const aliases = await loadAliases(env, shopId, keys).catch(() => new Map());
     return json({
       ok: true,
       heard,
       model: reading_model,
       provider: reading_model,
       note: reading_note,
-      ...buildInvoice(raw, { catalog, vendors }),
+      ...buildInvoice(raw, { catalog, vendors, aliases }),
     });
+  }
+
+  // What he picked, remembered: the name the invoice printed, tied to the item
+  // he says it is. From then on that name is an answer, not a guess. A name
+  // that later points at a second item stops being an answer for both — the
+  // dictionary never chooses between two items on its own.
+  if (path === '/v1/ai/alias' && request.method === 'POST') {
+    const shopId = device.shop_id || 'legacy';
+    const body = await request.json().catch(() => null);
+    const itemId = body && typeof body.itemId === 'string' ? body.itemId : '';
+    const name = body && typeof body.name === 'string' ? body.name.trim() : '';
+    const nameLatin = body && typeof body.nameLatin === 'string' ? body.nameLatin.trim() : '';
+    const keys = aliasKeys({ name, nameLatin }).filter((key) => key.length > 1).slice(0, 4);
+    if (!itemId || !keys.length) return json({ ok: false, error: 'bad_body' }, 400);
+    const known = await env.DB.prepare(
+      "SELECT entity_id FROM records WHERE shop_id = ? AND entity = 'item' AND entity_id = ? LIMIT 1"
+    ).bind(shopId, itemId).first();
+    if (!known) return json({ ok: false, error: 'no_item' }, 404);
+    const now = new Date().toISOString();
+    for (const key of keys) {
+      await env.DB.prepare(
+        "INSERT INTO aliases (shop_id, item_id, alias_normalized, lang, source, hits, created_at) VALUES (?, ?, ?, ?, 'learned', 1, ?) ON CONFLICT(shop_id, item_id, alias_normalized) DO UPDATE SET hits = aliases.hits + 1, source = 'learned'"
+      ).bind(shopId, itemId, key, /[a-z]/.test(key) ? 'latin' : 'ar', now).run();
+    }
+    return json({ ok: true, keys: keys.length });
   }
 
   if (path === '/v1/summary') {

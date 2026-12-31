@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizeAr, parseExpiry, parseNumber, matchInvoice, cleanExtraction, readJson,
   buildInvoice, barcodeRepairs, ean13Valid, tiesUp, priceBand, normalizeLatin,
-  decide, packCounts,
+  decide, packCounts, aliasKeys, aliasHit,
 } from '../ai_invoice.js';
 
 const catalog = [
@@ -297,4 +297,43 @@ test('B12 is the vitamin, not twelve tablets', () => {
   assert.deepEqual([...packCounts('دلتافيت ب ١٢ اقراص')], []);
   assert.deepEqual([...packCounts('هيباماكس ٢٠ كبسولة')], [20]);
   assert.deepEqual([...packCounts('CIALONG 4 TAB')], [4]);
+});
+
+// --- the shop's own dictionary -------------------------------------------
+
+test('a learned name matches its item without any guessing', () => {
+  const catalog = [
+    { id: 'x', name: 'DELTAVIT B12 AMP', nameAr: 'دلتافيت ب ١٢ امبول', salesPrice: 100 },
+    { id: 'y', name: 'COLoverine 12 TAB', nameAr: 'كولوفيرين', salesPrice: 100 },
+  ];
+  const aliases = new Map([[normalizeAr('تالوينت ب ١٢ اقراص'), [{ itemId: 'x', source: 'learned' }]]]);
+  const decided = decide({ name: 'تالوينت ب ١٢ اقراص', cost: 100 }, catalog, { aliases });
+  assert.equal(decided.status, 'matched');
+  assert.equal(decided.item.id, 'x');
+  assert.equal(decided.item.by, 'alias');
+});
+
+test('a name bound to two items is a shortlist, never a match', () => {
+  const catalog = [
+    { id: 'x', name: 'DELTAVIT B12 AMP', salesPrice: 100 },
+    { id: 'y', name: 'DELTAVIT B12 TAB', salesPrice: 100 },
+  ];
+  const aliases = new Map([[normalizeAr('تالوينت'), [{ itemId: 'x', source: 'generated' }, { itemId: 'y', source: 'generated' }]]]);
+  const decided = decide({ name: 'تالوينت', cost: 100 }, catalog, { aliases });
+  assert.equal(decided.status, 'candidates');
+  assert.equal(decided.candidates.length, 2);
+});
+
+test('a learned name beats a generated one', () => {
+  const catalog = [
+    { id: 'x', name: 'DELTAVIT B12 AMP', salesPrice: 100 },
+    { id: 'y', name: 'DELTAVIT B12 TAB', salesPrice: 100 },
+  ];
+  const aliases = new Map([[
+    normalizeAr('تالوينت'),
+    [{ itemId: 'x', source: 'generated' }, { itemId: 'y', source: 'learned' }],
+  ]]);
+  const decided = decide({ name: 'تالوينت', cost: 100 }, catalog, { aliases });
+  assert.equal(decided.status, 'matched');
+  assert.equal(decided.item.id, 'y');
 });

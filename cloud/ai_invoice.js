@@ -399,11 +399,72 @@ export function packsAgree(line, item) {
   return !theySaySomething;
 }
 
+/** The names to look a line up by: what he read in Latin, then in Arabic,
+ *  folded exactly the way they were folded when the shop's dictionary was
+ *  written. */
+export function aliasKeys(line) {
+  const keys = [];
+  const latin = normalizeLatin(line?.nameLatin || '');
+  if (latin) keys.push(latin);
+  const ar = normalizeAr(line?.name || '');
+  if (ar) keys.push(ar);
+  return [...new Set(keys)];
+}
+
+/** What the shop's own dictionary says this name is. A `learned` name — one he
+ *  picked himself — beats a `generated` one. A name bound to more than one item
+ *  is not an answer at all: it is a shortlist, and he chooses. */
+export function aliasHit(line, aliases) {
+  if (!aliases || !aliases.size) return null;
+  for (const key of aliasKeys(line)) {
+    const rows = aliases.get(key);
+    if (!rows || !rows.length) continue;
+    const learned = rows.filter((row) => row.source === 'learned');
+    const use = learned.length ? learned : rows;
+    return {
+      ids: [...new Set(use.map((row) => String(row.itemId)))],
+      source: learned.length ? 'learned' : (use[0].source || 'generated'),
+    };
+  }
+  return null;
+}
+
+function asCandidate(item, score, by) {
+  return {
+    id: item.id,
+    name: item.name,
+    nameAr: item.nameAr ?? null,
+    packs: item.parts ?? null,
+    cost: item.costPrice ?? null,
+    sales: item.salesPrice ?? null,
+    score: Number(score.toFixed(3)),
+    by,
+  };
+}
+
 /** The decision for one line, and the reason for it.
  *  matched   - one item is certain (barcode, or a name far ahead of the rest)
  *  candidates- a short list worth showing, none of them certain
  *  unsure    - nothing close: he picks, and the line never guesses */
-export function decide(line, catalog, { limit = 3 } = {}) {
+export function decide(line, catalog, { limit = 3, aliases = null } = {}) {
+  // The shop's own dictionary answers first, before any guessing: this is the
+  // name he uses for this item, and it was learned from him or made once for
+  // the whole catalogue. One item is an answer; several are a shortlist.
+  const known = aliasHit(line, aliases);
+  if (known && known.ids.length === 1) {
+    const item = catalog.find((row) => String(row.id) === known.ids[0]);
+    if (item) {
+      const one = asCandidate(item, 1, 'alias');
+      return { status: 'matched', item: one, candidates: [one], score: 1 };
+    }
+  }
+  if (known && known.ids.length > 1) {
+    const list = catalog
+      .filter((row) => known.ids.includes(String(row.id)))
+      .slice(0, limit)
+      .map((row) => asCandidate(row, 0.9, 'alias'));
+    if (list.length) return { status: 'candidates', item: null, candidates: list, score: 0.9 };
+  }
   // The unit price he is reading is سعر الجمهور, the same number his own
   // catalogue carries for that item. So the price narrows a twenty-thousand
   // item catalogue to the handful of items that can possibly be this line,
@@ -492,10 +553,10 @@ export function tiesUp(line) {
   return Math.abs(expected - line.total) <= 0.05;
 }
 
-export function matchInvoice(lines, catalog) {
+export function matchInvoice(lines, catalog, options = {}) {
   return lines.map((line, index) => {
     const ties = tiesUp(line);
-    const decided = decide(line, catalog);
+    const decided = decide(line, catalog, options);
     if (ties === false) {
       return { index, ...line, status: 'unsure', item: null, candidates: decided.candidates, score: 0 };
     }
@@ -542,9 +603,9 @@ export function promptFor(fields) {
  *  likely is, and the supplier if it names one of the shop's own vendors.
  *  Nothing here decides anything for him: a line that is not certain comes
  *  back as candidates or unsure, and the screen makes him pick. */
-export function buildInvoice(raw, { catalog = [], vendors = [], limit = 3 } = {}) {
+export function buildInvoice(raw, { catalog = [], vendors = [], limit = 3, aliases = null } = {}) {
   const clean = cleanExtraction(raw);
-  const lines = matchInvoice(clean.lines, catalog).map((line) => ({
+  const lines = matchInvoice(clean.lines, catalog, { limit, aliases }).map((line) => ({
     index: line.index,
     name: line.name,
     nameLatin: line.nameLatin,

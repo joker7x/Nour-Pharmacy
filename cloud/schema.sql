@@ -84,3 +84,20 @@ CREATE TABLE IF NOT EXISTS resets (
   used_at    TEXT
 );
 CREATE INDEX IF NOT EXISTS resets_shop ON resets(shop_id, created_at);
+
+-- The names a shop calls its own items. The catalogue is written in Latin
+-- (HIPAMAX 20CAP.) while the invoice, the shelf and the man himself are Arabic
+-- (هيباماكس بلس كبسول), so the reading only reaches the item when something
+-- remembers that the two names are one item. `learned` rows come from his own
+-- picks and beat `generated` ones, which are made once for the whole catalogue.
+CREATE TABLE IF NOT EXISTS aliases (
+  shop_id          TEXT NOT NULL,
+  item_id          TEXT NOT NULL,
+  alias_normalized TEXT NOT NULL,
+  lang             TEXT NOT NULL DEFAULT 'ar',
+  source           TEXT NOT NULL DEFAULT 'generated',
+  hits             INTEGER NOT NULL DEFAULT 0,
+  created_at       TEXT NOT NULL,
+  PRIMARY KEY (shop_id, item_id, alias_normalized)
+);
+CREATE INDEX IF NOT EXISTS aliases_lookup ON aliases(shop_id, alias_normalized);
