@@ -7,6 +7,7 @@
 //  - balances are derived from what happened, never written by a client
 
 import { EXTRACT_PROMPT, buildInvoice, readJson, promptFor } from './ai_invoice.js';
+import { readImage, readText, transcribe } from './providers.js';
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -316,66 +317,16 @@ function aiText(out) {
 }
 
 async function readInvoiceImage(env, base64, mime, prompt = EXTRACT_PROMPT) {
-  const url = `data:${mime};base64,${base64}`;
-  const system = 'أنت تقرأ فاتورة مورد لصيدلية مصرية وترجع JSON فقط، بدون أي كلام قبله أو بعده.';
-  let scoutError = '';
-  // The bigger model reads a photographed table's columns straight: on the
-  // shop's own invoice it put every box count, unit price, discount and date
-  // in the right place, where the small one slid a column across.
-  try {
-    const out = await env.AI.run('@cf/meta/llama-4-scout-17b-16e-instruct', {
-      messages: [
-        { role: 'system', content: system },
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: prompt },
-            { type: 'image_url', image_url: { url } },
-          ],
-        },
-      ],
-      max_tokens: 2000,
-      temperature: 0,
-    });
-    const text = aiText(out);
-    if (text.trim()) return { text, model: 'scout' };
-    scoutError = 'empty:' + JSON.stringify(out).slice(0, 200);
-  } catch (error) {
-    // Fall through to the small model rather than fail the reading outright,
-    // but keep the reason: a silent downgrade is a reading nobody can trust.
-    scoutError = String(error && error.message ? error.message : error);
-  }
-  const out = await env.AI.run('@cf/meta/llama-3.2-11b-vision-instruct', {
-    messages: [
-      { role: 'system', content: system },
-      { role: 'user', content: prompt },
-    ],
-    image: url,
-    max_tokens: 1500,
-    temperature: 0,
-  });
-  return { text: aiText(out), model: 'small', scoutError };
+  return readImage(env, { base64, mime, prompt });
 }
 
 async function transcribeArabic(env, base64) {
-  const out = await env.AI.run('@cf/openai/whisper-large-v3-turbo', {
-    audio: base64,
-    language: 'ar',
-    task: 'transcribe',
-  });
-  return String(out?.text ?? '').trim();
+  return transcribe(env, { base64 });
 }
 
 async function parseInvoiceWords(env, text) {
-  const out = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
-    messages: [
-      { role: 'system', content: 'أنت تحوّل كلام الصيدلي إلى سطور فاتورة مورد وترجع JSON فقط.' },
-      { role: 'user', content: `${EXTRACT_PROMPT}\n\nالكلام:\n${text}` },
-    ],
-    max_tokens: 800,
-    temperature: 0,
-  });
-  return out?.response ?? '';
+  const { text: answer } = await readText(env, { prompt: `${EXTRACT_PROMPT}\n\nالكلام:\n${text}` });
+  return answer;
 }
 
 async function handle(request, env) {
@@ -743,8 +694,8 @@ async function handle(request, env) {
         const mime = typeof body.mime === 'string' ? body.mime : 'image/jpeg';
         const read = await readInvoiceImage(env, image, mime, promptFor(body.fields));
         raw = readJson(read.text);
-        reading_model = read.model;
-        reading_note = read.scoutError || '';
+        reading_model = read.provider || '';
+        reading_note = read.note || '';
       } else {
         heard = audio ? await transcribeArabic(env, audio) : words;
         if (heard) raw = readJson(await parseInvoiceWords(env, heard));
@@ -761,6 +712,7 @@ async function handle(request, env) {
       ok: true,
       heard,
       model: reading_model,
+      provider: reading_model,
       note: reading_note,
       ...buildInvoice(raw, { catalog, vendors }),
     });

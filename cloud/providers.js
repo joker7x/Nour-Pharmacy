@@ -1,0 +1,146 @@
+// One door for every model that reads an invoice.
+//
+// The reading is the same question whatever answers it: here is a photo (or a
+// voice note, or words) and a prompt, give me back JSON. Everything above this
+// file — the prompt, the schema, the matching, the screen — is written against
+// that shape and knows nothing about who answered.
+//
+// Adding a provider is one adapter below and one line in PROVIDERS. Nothing
+// else changes: not the prompt, not the response shape, not the app.
+
+const SYSTEM = 'أنت تقرأ فاتورة مورد لصيدلية مصرية وترجع JSON فقط، بدون أي كلام قبله أو بعده.';
+
+/** Whatever shape a provider answers in, the text is in one of these. */
+export function aiText(out) {
+  if (!out) return '';
+  if (typeof out === 'string') return out;
+  if (typeof out.response === 'string') return out.response;
+  const choice = out.choices && out.choices[0];
+  const content = choice && choice.message && choice.message.content;
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) return content.map((part) => part.text || '').join('');
+  if (typeof out.result === 'string') return out.result;
+  return '';
+}
+
+function dataUrl(mime, base64) {
+  return `data:${mime};base64,${base64}`;
+}
+
+/** Workers AI, the bigger model: reads a photographed table's columns straight. */
+export const workersAiScout = {
+  name: 'workers-ai-scout',
+  async readImage(env, { base64, mime, prompt }) {
+    const out = await env.AI.run('@cf/meta/llama-4-scout-17b-16e-instruct', {
+      messages: [
+        { role: 'system', content: SYSTEM },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            { type: 'image_url', image_url: { url: dataUrl(mime, base64) } },
+          ],
+        },
+      ],
+      max_tokens: 3000,
+      temperature: 0,
+    });
+    return aiText(out);
+  },
+  async readText(env, { prompt }) {
+    const out = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+      messages: [
+        { role: 'system', content: SYSTEM },
+        { role: 'user', content: prompt },
+      ],
+      max_tokens: 2000,
+      temperature: 0,
+    });
+    return aiText(out);
+  },
+  async transcribe(env, { base64 }) {
+    const out = await env.AI.run('@cf/openai/whisper-large-v3-turbo', {
+      audio: base64,
+      language: 'ar',
+      task: 'transcribe',
+    });
+    return String(out?.text ?? '').trim();
+  },
+};
+
+/** The smaller Workers AI model. Kept as the fallback when the big one fails. */
+export const workersAiSmall = {
+  name: 'workers-ai-small',
+  async readImage(env, { base64, mime, prompt }) {
+    const out = await env.AI.run('@cf/meta/llama-3.2-11b-vision-instruct', {
+      messages: [
+        { role: 'system', content: SYSTEM },
+        { role: 'user', content: prompt },
+      ],
+      image: dataUrl(mime, base64),
+      max_tokens: 1500,
+      temperature: 0,
+    });
+    return aiText(out);
+  },
+};
+
+// A Gemini or OpenAI adapter is the same three methods: readImage, readText,
+// transcribe. It takes its key from env, sends the same prompt, and returns a
+// string. That is the whole contract.
+
+export const PROVIDERS = {
+  'workers-ai-scout': workersAiScout,
+  'workers-ai-small': workersAiSmall,
+};
+
+/** The provider to read with, and the one to fall back to. Both come from the
+ *  server's own settings, never from the phone. */
+export async function chooseProviders(env) {
+  let chosen = env.AI_PROVIDER || '';
+  let fallback = env.AI_FALLBACK || '';
+  try {
+    const rows = await env.DB.prepare(
+      "SELECT key, value FROM meta WHERE key IN ('ai_provider', 'ai_fallback')"
+    ).all();
+    for (const row of rows.results || []) {
+      if (row.key === 'ai_provider') chosen = chosen || row.value;
+      if (row.key === 'ai_fallback') fallback = fallback || row.value;
+    }
+  } catch (error) {
+    // A shop without the setting reads with the default: the settings are a
+    // door, not a requirement.
+  }
+  const primary = PROVIDERS[chosen] || workersAiScout;
+  const spare = PROVIDERS[fallback] || workersAiSmall;
+  return { primary, spare };
+}
+
+/** Read the image with the chosen provider, and fall back to the spare one.
+ *  The reason for a fallback is kept: a silent downgrade is a reading nobody
+ *  can trust. */
+export async function readImage(env, input) {
+  const { primary, spare } = await chooseProviders(env);
+  let note = '';
+  try {
+    const text = await primary.readImage(env, input);
+    if (text && text.trim()) return { text, provider: primary.name, note: '' };
+    note = 'empty';
+  } catch (error) {
+    note = String(error && error.message ? error.message : error);
+  }
+  const text = await spare.readImage(env, input);
+  return { text: text || '', provider: spare.name, note };
+}
+
+export async function readText(env, input) {
+  const { primary } = await chooseProviders(env);
+  const reader = primary.readText || workersAiScout.readText;
+  return { text: await reader(env, input), provider: primary.name };
+}
+
+export async function transcribe(env, input) {
+  const { primary } = await chooseProviders(env);
+  const reader = primary.transcribe || workersAiScout.transcribe;
+  return reader(env, input);
+}
