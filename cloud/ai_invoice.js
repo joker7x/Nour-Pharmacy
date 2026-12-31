@@ -217,6 +217,7 @@ function latinOf(item) {
     value = {
       ar: [item.name, item.nameAr, item.englishName].filter(Boolean).map(normalizeAr),
       latin: [item.name, item.englishName].filter(Boolean).map(normalizeLatin).filter(Boolean),
+      counts: [item.name, item.nameAr, item.englishName].filter(Boolean).map(packCounts),
     };
     namesCache.set(item, value);
   }
@@ -358,6 +359,46 @@ export function doseAgrees(line, item) {
   return true;
 }
 
+/** The words that follow a number when the number is how many are in the box:
+ *  «١٢ اقراص», «20CAP». A dose is a number too — «٧٥ مجم» — and it is not this. */
+const COUNT_FORMS = new Set([
+  'قرص', 'اقراص', 'كبسول', 'كبسوله', 'كبسولات', 'امبول', 'امبولات', 'كيس', 'اكياس',
+  'لبوس', 'اقماع', 'شريط', 'شرائط', 'نقط', 'قطره', 'قطرات', 'فوار', 'فيال', 'فيالات',
+  'tab', 'cap', 'supp', 'amp', 'vial', 'sachet',
+]);
+
+/** How many are in the box, as the name says it. Empty when it says nothing:
+ *  a photograph loses the small print first, so a count that is not printed is
+ *  not a disagreement. */
+export function packCounts(text) {
+  const tokens = `${normalizeAr(text)} ${normalizeLatin(text)}`.split(' ').filter(Boolean);
+  const counts = new Set();
+  // «دلتافيت ب ١٢» is the vitamin, not twelve tablets: a number the letter
+  // before it owns is part of the brand.
+  const BRAND_LETTERS = new Set(['ب', 'b', 'فيتامين', 'vitamin']);
+  for (let i = 0; i < tokens.length - 1; i++) {
+    if (!/^\d+$/.test(tokens[i]) || !COUNT_FORMS.has(tokens[i + 1])) continue;
+    if (i > 0 && BRAND_LETTERS.has(tokens[i - 1])) continue;
+    counts.add(Number(tokens[i]));
+  }
+  return counts;
+}
+
+/** Does the box hold as many as the line says it does? «سيالونج ٢ اقراص» and a
+ *  catalogue row of four tablets are the same brand at the same price and are
+ *  not the same box, and that is exactly how a wrong item reaches his books. */
+export function packsAgree(line, item) {
+  const read = packCounts(`${line.name || ''} ${line.nameLatin || ''}`);
+  if (!read.size) return true;
+  let theySaySomething = false;
+  for (const counts of latinOf(item).counts) {
+    if (!counts.size) continue;
+    theySaySomething = true;
+    for (const count of read) if (counts.has(count)) return true;
+  }
+  return !theySaySomething;
+}
+
 /** The decision for one line, and the reason for it.
  *  matched   - one item is certain (barcode, or a name far ahead of the rest)
  *  candidates- a short list worth showing, none of them certain
@@ -381,7 +422,13 @@ export function decide(line, catalog, { limit = 3 } = {}) {
       if (latin > score.score) score = { score: latin, by: 'latin' };
       if (band.length && score.by !== 'barcode' && score.score < 0.85) {
         const brand = brandScore(line, item);
-        if (brand >= 0.75) return { item, score: Math.min(brand, 0.95), by: 'brand' };
+        if (brand >= 0.75) score = { score: Math.min(brand, 0.95), by: 'brand' };
+      }
+      // A barcode is the box itself and needs no agreement. A name that says
+      // twelve tablets never confirms a row of twenty, however close the brand
+      // word is: it stays a candidate for him to pick from.
+      if (score.by !== 'barcode' && !packsAgree(line, item)) {
+        return { item, score: Math.min(score.score, 0.5), by: score.by };
       }
       return { item, score: score.score, by: score.by };
     })

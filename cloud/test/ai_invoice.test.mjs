@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizeAr, parseExpiry, parseNumber, matchInvoice, cleanExtraction, readJson,
   buildInvoice, barcodeRepairs, ean13Valid, tiesUp, priceBand, normalizeLatin,
+  decide, packCounts,
 } from '../ai_invoice.js';
 
 const catalog = [
@@ -270,4 +271,30 @@ test('a Latin name folds the way the catalogue writes it', () => {
   const out = buildInvoice({ lines: [{ name: 'هيباماكس بلس كبسول', name_latin: 'HIPAMAX PLUS 20CAP', cost: 112, packs: 2, discount: 25, total: 168 }] }, { catalog });
   assert.equal(out.lines[0].status, 'matched', 'the Latin name finds his item');
   assert.equal(out.lines[0].item.id, 'h');
+});
+
+// --- the box holds as many as the line says ------------------------------
+
+test('a name that says twelve tablets does not confirm a row of twenty', () => {
+  const catalog = [
+    { id: 'a', name: 'SIALONGE 20MG 4 TAB', nameAr: 'سيالونج ٢٠ مجم ٤ اقراص', salesPrice: 60, costPrice: 40 },
+    { id: 'b', name: 'SIALONGE 20MG 2 TAB', nameAr: 'سيالونج ٢٠ مجم ٢ اقراص', salesPrice: 60, costPrice: 40 },
+  ];
+  const line = { name: 'سيالونج ٢ اقراص', nameLatin: 'SIALONGE 2 TAB', cost: 60 };
+  const decided = decide(line, catalog);
+  assert.equal(decided.item?.id, 'b');
+  assert.equal(decided.status, 'matched');
+});
+
+test('a line with no count in it still confirms the only box at that price', () => {
+  const catalog = [{ id: 'a', name: 'VOLTAREN 1% 25GM EMULGEL', salesPrice: 39, costPrice: 26 }];
+  const decided = decide({ name: 'فولتارين ايملجل', nameLatin: 'VOLTAREN 1% EMULGEL', cost: 39 }, catalog);
+  assert.equal(decided.status, 'matched');
+  assert.equal(decided.item.id, 'a');
+});
+
+test('B12 is the vitamin, not twelve tablets', () => {
+  assert.deepEqual([...packCounts('دلتافيت ب ١٢ اقراص')], []);
+  assert.deepEqual([...packCounts('هيباماكس ٢٠ كبسولة')], [20]);
+  assert.deepEqual([...packCounts('CIALONG 4 TAB')], [4]);
 });
