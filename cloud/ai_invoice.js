@@ -291,6 +291,13 @@ function withAliasNames(catalog, aliases) {
   return catalog;
 }
 
+/** The two readings of the same line: the name column cropped and enlarged, and
+ *  the whole page. The crop reads the brand right; the page keeps the dose and
+ *  the shape. A line uses whichever of them carries the evidence. */
+export function lineNames(line) {
+  return [line?.name, line?.nameAlt].map((name) => String(name || '').trim()).filter(Boolean);
+}
+
 export function scoreItem(line, item) {
   const barcode = String(line.barcode || '').trim();
   const codes = [item.barcode, ...(item.barcodes || [])].filter(Boolean).map(String);
@@ -304,6 +311,7 @@ export function scoreItem(line, item) {
   let best = 0;
   for (const name of names) {
     if (!name) continue;
+    for (const wanted of [normalizeAr(line.name), normalizeAr(line.nameAlt || '')].filter(Boolean)) {
     if (name === wanted) best = Math.max(best, 1);
     else if (name.startsWith(wanted) || wanted.startsWith(name)) best = Math.max(best, 0.9);
     else {
@@ -317,6 +325,7 @@ export function scoreItem(line, item) {
       if (shared === 0) continue;
       const overlap = shared / Math.max(a.size, b.size);
       best = Math.max(best, overlap * 0.95, similarity(wanted, name) * 0.85);
+    }
     }
   }
   return { score: Math.min(best, 0.99), by: best >= 0.9 ? 'name' : 'fuzzy' };
@@ -341,7 +350,7 @@ function brandWords(text) {
  *  «دايفوكستارد» against «دابوكستارد» is two letters apart and is the same
  *  medicine; the price band has already narrowed what could be this line. */
 export function brandScore(line, item) {
-  const read = brandWords(line.name);
+  const read = [...new Set(lineNames(line).flatMap((name) => brandWords(name)))];
   if (!read.length) return 0;
   let best = 0;
   for (const name of namesOf(item)) {
@@ -386,7 +395,7 @@ function doses(text) {
  *  two different doses are, and they are what stops a same-brand, same-price
  *  item of another strength being written into his books. */
 export function doseAgrees(line, item) {
-  const read = doses(line.name);
+  const read = new Set(lineNames(line).flatMap((name) => [...doses(name)]));
   if (!read.size) return true;
   for (const name of namesOf(item)) {
     const theirs = doses(name);
@@ -426,7 +435,8 @@ export function packCounts(text) {
  *  catalogue row of four tablets are the same brand at the same price and are
  *  not the same box, and that is exactly how a wrong item reaches his books. */
 export function packsAgree(line, item) {
-  const read = packCounts(`${line.name || ''} ${line.nameLatin || ''}`);
+  const read = new Set(lineNames(line).flatMap((name) => [...packCounts(name)]));
+  for (const count of packCounts(line.nameLatin || '')) read.add(count);
   if (!read.size) return true;
   let theySaySomething = false;
   for (const counts of latinOf(item).counts) {
@@ -530,7 +540,7 @@ export function decide(line, catalog, { limit = 3, aliases = null } = {}) {
       // whose full name matches must never be outranked by a brand word.
       const latin = latinScore(line, item);
       if (latin > score.score) score = { score: latin, by: 'latin' };
-      if (band.length && score.by !== 'barcode' && score.score < 0.85) {
+      if (band.length && score.by !== 'barcode' && score.score < 0.95) {
         const brand = brandScore(line, item);
         if (brand >= 0.75) score = { score: Math.min(brand, 0.95), by: 'brand' };
       }
@@ -630,6 +640,25 @@ export const EXTRACT_PROMPT = `أنت تقرأ فاتورة مورد لصيدل�
 تحقق قبل ما تكتب الرد: total لازم يساوي cost × packs ناقص discount. لو مش متساوي في سطر، اقرأ السطر ده تاني من الصورة، ولو لسه مش متساوي اكتب total اللي مطبوع زي ما هو — البرنامج بيعرف يكشف عدم الاتساق.
 قواعد: لا تخترع سطراً غير موجود. لو خانة مش موجودة سيبها null. الأرقام أرقام لاتينية بدون فواصل. تاريخ الصلاحية زي ما هو مكتوب.`;
 
+/** The names on their own, from a photograph of the name column only. The
+ *  numbers come from the whole page; the names come from here, because a name
+ *  read at a sixth of the screen is the one thing a photograph keeps losing. */
+export const NAMES_PROMPT = `أنت تقرأ عمود أسماء الأصناف في فاتورة مورد لصيدلية مصرية، من فوق لتحت. أرجع JSON فقط بدون أي كلام.
+الشكل: {"lines": [{"name": "الاسم العربي كما هو مطبوع", "name_latin": "الاسم اللاتيني زي ما بيتكتب في كتالوجات الأدوية المصرية"}]}
+- سطر واحد لكل سطر في الصورة، بنفس الترتيب، ومن غير ما تنط أي سطر أو تخترع سطر.
+- مفيش أرقام في الاسم. لو السطر مش مقروء خلي الاسم "".
+- name_latin مهم: اكتب البراند والشكل والجرعة (مثال: HIPAMAX PLUS 20CAP).`;
+
+/** The names the second reading found, in order. Nothing else is taken from it:
+ *  the numbers keep coming from the whole page, which is what reads them right. */
+export function cleanNames(raw) {
+  const lines = Array.isArray(raw?.lines) ? raw.lines : (Array.isArray(raw) ? raw : []);
+  return lines.map((line) => ({
+    name: String(line?.name ?? '').trim(),
+    nameLatin: String(line?.name_latin ?? '').trim(),
+  }));
+}
+
 /** The three fields he can ask the reader to skip. The item and its price are
  *  never on this list: without them a line is not a line. */
 export const OPTIONAL_FIELDS = {
@@ -658,6 +687,7 @@ export function buildInvoice(raw, { catalog = [], vendors = [], limit = 3, alias
   const lines = matchInvoice(clean.lines, catalog, { limit, aliases }).map((line) => ({
     index: line.index,
     name: line.name,
+    nameAlt: line.nameAlt,
     nameLatin: line.nameLatin,
     barcode: line.barcode,
     packs: line.packs,
@@ -712,6 +742,7 @@ export function cleanExtraction(raw) {
     lines: lines
       .map((line) => ({
         name: String(line?.name ?? '').trim(),
+        nameAlt: String(line?.name_page ?? '').trim(),
         nameLatin: String(line?.name_latin ?? '').trim(),
         barcode: String(line?.barcode ?? '').trim(),
         packs: parseNumber(line?.packs),

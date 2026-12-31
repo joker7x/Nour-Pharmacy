@@ -31,17 +31,33 @@ function dataUrl(mime, base64) {
 export const workersAiScout = {
   name: 'workers-ai-scout',
   async readImage(env, { base64, mime, prompt }) {
+    const messages = [
+      { role: 'system', content: SYSTEM },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: prompt },
+          { type: 'image_url', image_url: { url: dataUrl(mime, base64) } },
+        ],
+      },
+    ];
+    // Asking for JSON in the request itself is what keeps a reader from
+    // answering with a paragraph about the invoice instead of the invoice.
+    // Not every model honours it, so a refusal falls back to the plain ask.
+    try {
+      const out = await env.AI.run('@cf/meta/llama-4-scout-17b-16e-instruct', {
+        messages,
+        max_tokens: 3000,
+        temperature: 0,
+        response_format: { type: 'json_object' },
+      });
+      const text = aiText(out);
+      if (text && text.trim()) return text;
+    } catch (error) {
+      // The model or the endpoint does not take response_format: ask plainly.
+    }
     const out = await env.AI.run('@cf/meta/llama-4-scout-17b-16e-instruct', {
-      messages: [
-        { role: 'system', content: SYSTEM },
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: prompt },
-            { type: 'image_url', image_url: { url: dataUrl(mime, base64) } },
-          ],
-        },
-      ],
+      messages,
       max_tokens: 3000,
       temperature: 0,
     });

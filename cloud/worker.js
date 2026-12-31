@@ -6,7 +6,7 @@
 //  - the catalogue is versioned: the phone asks for what changed after a number
 //  - balances are derived from what happened, never written by a client
 
-import { EXTRACT_PROMPT, buildInvoice, readJson, promptFor, aliasKeys, normalizeAr } from './ai_invoice.js';
+import { EXTRACT_PROMPT, NAMES_PROMPT, buildInvoice, readJson, promptFor, aliasKeys, normalizeAr, cleanNames } from './ai_invoice.js';
 import { readImage, readText, transcribe } from './providers.js';
 
 const json = (body, status = 200) =>
@@ -695,6 +695,9 @@ async function handle(request, env) {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') return json({ ok: false, error: 'bad_body' }, 400);
     const image = typeof body.image === 'string' ? body.image : '';
+    // The name column on its own, cropped and enlarged by the phone. Optional:
+    // a photo that arrives without it is still read, only with weaker names.
+    const namesImage = typeof body.names === 'string' ? body.names : '';
     const audio = typeof body.audio === 'string' ? body.audio : '';
     const words = typeof body.text === 'string' ? body.text.trim() : '';
     if ([image, audio, words].filter(Boolean).length !== 1) {
@@ -730,6 +733,34 @@ async function handle(request, env) {
           } else {
             peek = String(again.text || '');
             reading_note = [reading_note, again.note].filter(Boolean).join('; ');
+          }
+        }
+        // A second reading of the names alone, from the cropped column. The
+        // numbers keep the answer the whole page gave; only the names are
+        // replaced, and only when the two readings agree on how many lines
+        // there are — sixteen names against sixteen rows, or nothing.
+        if (raw && namesImage) {
+          try {
+            const namesRead = await readImage(env, { base64: namesImage, mime: typeof body.mime === 'string' ? body.mime : 'image/jpeg', prompt: NAMES_PROMPT });
+            const names = cleanNames(readJson(namesRead.text));
+            const rows = Array.isArray(raw?.lines) ? raw.lines : [];
+            if (names.length && names.length === rows.length) {
+              raw = {
+                ...raw,
+                lines: rows.map((line, i) => ({
+                  ...line,
+                  // The cropped column names the line; the whole page keeps the
+                  // dose and the shape the crop lost. Both are evidence.
+                  name: names[i].name || line.name,
+                  name_page: line.name,
+                  name_latin: names[i].nameLatin || line.name_latin,
+                })),
+              };
+            } else if (names.length) {
+              reading_note = [reading_note, `names ${names.length}/${rows.length}`].filter(Boolean).join('; ');
+            }
+          } catch (error) {
+            reading_note = [reading_note, 'names failed'].filter(Boolean).join('; ');
           }
         }
       } else {

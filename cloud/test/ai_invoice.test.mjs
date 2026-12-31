@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizeAr, parseExpiry, parseNumber, matchInvoice, cleanExtraction, readJson,
   buildInvoice, barcodeRepairs, ean13Valid, tiesUp, priceBand, normalizeLatin,
-  decide, packCounts, aliasKeys, aliasHit,
+  decide, packCounts, aliasKeys, aliasHit, cleanNames,
 } from '../ai_invoice.js';
 
 const catalog = [
@@ -345,4 +345,17 @@ test('a generated name still has to survive the price on the invoice', () => {
   assert.equal(wrongPrice.status, 'candidates');
   const rightPrice = decide({ name: 'تالوينت', cost: 130 }, catalog, { aliases });
   assert.equal(rightPrice.status, 'matched');
+});
+
+// --- the names, read on their own ----------------------------------------
+
+test('the name reading gives back only names, in order', () => {
+  const raw = { lines: [
+    { name: 'هيباماكس بلس كبسول', name_latin: 'HIPAMAX PLUS CAP' },
+    { name: '  ', name_latin: '' },
+  ] };
+  const names = cleanNames(raw);
+  assert.equal(names.length, 2);
+  assert.equal(names[0].nameLatin, 'HIPAMAX PLUS CAP');
+  assert.equal(names[1].name, '');
 });
