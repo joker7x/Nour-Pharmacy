@@ -87,6 +87,31 @@ function similarity(a, b) {
   return 1 - editDistance(a, b) / Math.max(a.length, b.length);
 }
 
+/** An EAN-13 barcode carries its own check digit. A reader that drops one
+ *  zero turns a barcode that exists into one that cannot exist, and that is
+ *  exactly what the vision model did on the first live run (three of eight
+ *  lines). Putting a single zero back where the check digit says it belongs
+ *  gives back the barcode that was printed; nothing else is offered, and the
+ *  repair still has to be an exact barcode in his own catalogue. */
+export function ean13Valid(code) {
+  const digits = String(code || '');
+  if (!/^\d{13}$/.test(digits)) return false;
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(digits[i]) * (i % 2 ? 3 : 1);
+  return (10 - (sum % 10)) % 10 === Number(digits[12]);
+}
+
+export function barcodeRepairs(code) {
+  const digits = String(code || '').replace(/\D/g, '');
+  if (digits.length !== 12) return [];
+  const out = [];
+  for (let i = 0; i <= 12; i++) {
+    const candidate = digits.slice(0, i) + '0' + digits.slice(i);
+    if (ean13Valid(candidate) && !out.includes(candidate)) out.push(candidate);
+  }
+  return out;
+}
+
 /** How much a catalogue row looks like one line of the invoice, 0..1.
  *  The name, the Arabic name and the barcode all count; a line that carries a
  *  barcode and finds it is certain, whatever its name looks like. */
@@ -94,6 +119,8 @@ export function scoreItem(line, item) {
   const barcode = String(line.barcode || '').trim();
   const codes = [item.barcode, ...(item.barcodes || [])].filter(Boolean).map(String);
   if (barcode && codes.includes(barcode)) return { score: 1, by: 'barcode' };
+  const repaired = barcodeRepairs(barcode).find((code) => codes.includes(code));
+  if (repaired) return { score: 1, by: 'barcode' };
 
   const wanted = normalizeAr(line.name);
   if (!wanted) return { score: 0, by: 'none' };

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizeAr, parseExpiry, parseNumber, matchInvoice, cleanExtraction, readJson,
-  buildInvoice,
+  buildInvoice, barcodeRepairs, ean13Valid,
 } from '../ai_invoice.js';
 
 const catalog = [
@@ -139,4 +139,35 @@ test('an empty reading is an empty answer, not a guess', () => {
   assert.deepEqual(answer.lines, []);
   assert.equal(answer.vendor.status, 'unsure');
   assert.deepEqual(answer.counts, { lines: 0, matched: 0, candidates: 0, unsure: 0 });
+});
+
+
+// The live run: the vision model dropped one zero out of a 13-digit barcode on
+// three of eight lines, and each line fell to unsure even though the item was
+// sitting in the catalogue. The check digit says where the zero goes back.
+test('a barcode that lost one zero finds its item again', () => {
+  const real = '6221045000341';
+  assert.equal(ean13Valid(real), true);
+  assert.equal(ean13Valid('622104500341'), false, 'twelve digits is not a barcode');
+  const repairs = barcodeRepairs('622104500341');
+  assert.ok(repairs.includes(real), 'the printed barcode is among the repairs');
+  assert.ok(repairs.every(ean13Valid), 'every repair carries a valid check digit');
+  assert.equal(new Set(repairs).size, repairs.length, 'no repair is offered twice');
+  const cat = [{ id: 'i1', name: 'ابيمول', barcodes: [real], barcode: real }];
+  const out = buildInvoice({ supplier: '', lines: [{ name: 'سير', barcode: '622104500341', packs: 10, cost: 24 }] }, { catalog: cat });
+  assert.equal(out.lines[0].status, 'matched');
+  assert.equal(out.lines[0].item.id, 'i1');
+  assert.equal(out.lines[0].barcode, '622104500341', 'the line still shows what the reader saw');
+});
+
+test('a repair that no catalogue row carries changes nothing', () => {
+  const out = buildInvoice({ lines: [{ name: 'zzz', barcode: '622104500341', packs: 1 }] },
+    { catalog: [{ id: 'i9', name: 'ايفيركس', barcodes: ['6224000437435'], barcode: '6224000437435' }] });
+  assert.notEqual(out.lines[0].status, 'matched');
+  assert.equal(out.lines[0].item, null, 'no item is chosen on a repair nobody carries');
+});
+
+test('a thirteen digit barcode is never repaired', () => {
+  assert.deepEqual(barcodeRepairs('6221045000341'), []);
+  assert.deepEqual(barcodeRepairs('123'), []);
 });
