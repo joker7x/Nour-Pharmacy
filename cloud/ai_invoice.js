@@ -226,6 +226,74 @@ export function scoreItem(line, item) {
   return { score: Math.min(best, 0.99), by: best >= 0.9 ? 'name' : 'fuzzy' };
 }
 
+/** The words in a name that are not the dose and not the shape: the brand
+ *  word, which is what a pharmacist says when he names the item. */
+const GENERIC_WORDS = new Set([
+  'كريم', 'قرص', 'كبسول', 'امبول', 'نقط', 'كيس', 'لبوس', 'فوار', 'مرهم', 'جل',
+  'شامبو', 'سبراي', 'غسول', 'لوشن', 'مجم', 'جم', 'مل', 'كبير', 'صغير', 'وسط',
+  'سج', 'شريط', 'شرائط', 'اقراص', 'اقماع', 'قطرات', 'ملين', 'ممتد', 'المفعول',
+  'فورت', 'بلس', 'plus', 'forte', 'creme', 'cream', 'tab', 'tabs', 'caps',
+]);
+
+function brandWords(text) {
+  return normalizeAr(text)
+    .split(' ')
+    .filter((word) => word.length >= 4 && !/^\d/.test(word) && !GENERIC_WORDS.has(word));
+}
+
+/** How close the brand word he read is to a brand word in the catalogue row.
+ *  «دايفوكستارد» against «دابوكستارد» is two letters apart and is the same
+ *  medicine; the price band has already narrowed what could be this line. */
+export function brandScore(line, item) {
+  const read = brandWords(line.name);
+  if (!read.length) return 0;
+  let best = 0;
+  for (const name of namesOf(item)) {
+    for (const word of brandWords(name)) {
+      for (const mine of read) {
+        if (mine === word) return 1;
+        best = Math.max(best, similarity(mine, word));
+      }
+    }
+  }
+  return best;
+}
+
+/** The doses in a name: `60mg`, `30g`, `15ml`, `1%`. */
+function doses(text) {
+  const raw = String(text || '').toLowerCase().replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
+  const found = new Set();
+  const pattern = /(\d+(?:\.\d+)?)\s*(%|mcg|mg|ملجم|مجم|امج|كجم|كيلو|جم|جرام|مل|ml|kg|g)/g;
+  let m;
+  while ((m = pattern.exec(raw)) !== null) {
+    const number = Number(m[1]);
+    const unit = m[2];
+    if (unit === '%') { found.add(`${number}%`); continue; }
+    if (unit === 'mg' || unit === 'مجم' || unit === 'ملجم' || unit === 'امج') { found.add(`${number}mg`); continue; }
+    if (unit === 'mcg') { found.add(`${number}mcg`); continue; }
+    if (unit === 'ml' || unit === 'مل') { found.add(`${number}ml`); continue; }
+    if (unit === 'كجم' || unit === 'كيلو' || unit === 'kg') { found.add(`${number * 1000}g`); continue; }
+    found.add(`${number}g`);
+  }
+  return found;
+}
+
+/** Does the catalogue row carry a dose the line also carries? A photograph
+ *  loses the small print first, so a missing dose is not a disagreement — but
+ *  two different doses are, and they are what stops a same-brand, same-price
+ *  item of another strength being written into his books. */
+export function doseAgrees(line, item) {
+  const read = doses(line.name);
+  if (!read.size) return true;
+  for (const name of namesOf(item)) {
+    const theirs = doses(name);
+    if (!theirs.size) continue;
+    for (const dose of read) if (theirs.has(dose)) return true;
+  }
+  for (const name of namesOf(item)) if (doses(name).size) return false;
+  return true;
+}
+
 /** The decision for one line, and the reason for it.
  *  matched   - one item is certain (barcode, or a name far ahead of the rest)
  *  candidates- a short list worth showing, none of them certain
@@ -238,7 +306,19 @@ export function decide(line, catalog, { limit = 3 } = {}) {
   const band = priceBand(line, catalog);
   const pool = band.length ? band : catalog;
   const scored = pool
-    .map((item) => ({ item, ...scoreItem(line, item) }))
+    .map((item) => {
+      const score = scoreItem(line, item);
+      // Inside the price band the brand word is the evidence that matters: the
+      // rest of the printed name is the dose and the shape, and those are the
+      // parts a photograph loses first.
+      // Only when the printed name is too mangled to compare as a name: a row
+      // whose full name matches must never be outranked by a brand word.
+      if (band.length && score.by !== 'barcode' && score.score < 0.85) {
+        const brand = brandScore(line, item);
+        if (brand >= 0.75) return { item, score: Math.min(brand, 0.95), by: 'brand' };
+      }
+      return { item, ...score };
+    })
     .sort((a, b) => b.score - a.score);
   const strong = scored.filter((row) => row.score > 0.35);
   // Nothing looks like the name and nothing in the catalogue carries that
@@ -251,9 +331,14 @@ export function decide(line, catalog, { limit = 3 } = {}) {
   const [first, second] = ranked;
   const margin = first.score - (second ? second.score : 0);
   const onlyOneAtThisPrice = band.length === 1 && ranked[0].item === band[0];
+  // A brand word is strong evidence, not proof: it only decides a line when
+  // the row carries the same dose and no other row is close behind it.
+  const byBrand = first.by === 'brand';
   const certain = (onlyOneAtThisPrice && first.score >= 0.6) ||
-    first.score >= 0.99 ||
-    (first.score >= 0.92 && margin >= 0.06);
+    (byBrand && band.length > 0 && first.score >= 0.8 && margin >= 0.05 &&
+      doseAgrees(line, first.item)) ||
+    (!byBrand && first.score >= 0.99) ||
+    (!byBrand && first.score >= 0.92 && margin >= 0.06);
   const candidates = ranked.slice(0, limit).map((row) => ({
     id: row.item.id,
     name: row.item.name,
