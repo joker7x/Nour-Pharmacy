@@ -171,3 +171,14 @@ test('a thirteen digit barcode is never repaired', () => {
   assert.deepEqual(barcodeRepairs('6221045000341'), []);
   assert.deepEqual(barcodeRepairs('123'), []);
 });
+
+// The photographed invoice he sent: the label prints the day first, and the
+// reader that only looked at the first two numbers turned 01/09/2029 into
+// January 2009 for every one of its sixteen lines.
+test('a date printed day first reads the month, not the day', () => {
+  assert.equal(parseExpiry('01/09/2029'), '09-29');
+  assert.equal(parseExpiry('01-05-2029'), '05-29');
+  assert.equal(parseExpiry('2029-09-01'), '09-29');
+  assert.equal(parseExpiry('01/09/29'), '09-29');
+  assert.equal(parseExpiry('09/2029'), '09-29', 'month and year still read');
+});

@@ -39,6 +39,21 @@ export function parseExpiry(text) {
     const year = (latin.match(/20\d{2}/) || [])[0];
     if (year) return `${two(named + 1)}-${year.slice(2)}`;
   }
+  // A full date first: 01/09/2029 is the day, then the month, then the year on
+  // every supplier invoice he has shown us; 2029-09-01 is the other way round.
+  const full = latin.match(/(\d{1,4})\s*[/\-.]\s*(\d{1,2})\s*[/\-.]\s*(\d{2,4})/);
+  if (full) {
+    const first = Number(full[1]);
+    const middle = Number(full[2]);
+    const last = Number(full[3]);
+    if (String(full[1]).length === 4) {
+      if (middle >= 1 && middle <= 12) return `${two(middle)}-${String(first).slice(2)}`;
+    } else {
+      const year = last < 100 ? 2000 + last : last;
+      if (middle >= 1 && middle <= 12) return `${two(middle)}-${String(year).slice(2)}`;
+      if (first >= 1 && first <= 12) return `${two(first)}-${String(year).slice(2)}`;
+    }
+  }
   let m = latin.match(/(\d{1,2})\s*[/\-.]\s*(20\d{2}|\d{2})/);
   if (m) {
     const month = Number(m[1]);
@@ -186,7 +201,14 @@ export function matchInvoice(lines, catalog) {
 
 export const EXTRACT_PROMPT = `أنت تقرأ فاتورة مورد لصيدلية مصرية. أرجع JSON فقط بدون أي كلام.
 الشكل: {"supplier": "اسم المورد كما هو مطبوع", "lines": [{"name": "اسم الصنف كما هو مطبوع", "barcode": "الباركود إن وجد", "packs": عدد العلب, "discount": نسبة الخصم, "expiry": "تاريخ الصلاحية", "cost": سعر الشراء للعلبة}]}
-أعمدة الفاتورة من اليمين للشمال: اسم الصنف، الباركود، عدد العلب، الخصم، الصلاحية، السعر (العمود الأيسر تماماً). خانة الاسم نص عربي فقط، ممنوع تحط فيها رقم أو سعر.
+اقرأ رؤوس الأعمدة الأول، لأن ترتيبها بيختلف من فاتورة لفاتورة. في الغالب من اليمين: الصنف، الكمية (علب)، السعر، الخصم، الإجمالي، الصلاحية.
+- cost = سعر الوحدة من عمود «السعر» قبل الخصم. مش الإجمالي ومش صافي الفاتورة.
+- discount = نسبة الخصم من عمود «الخصم» كرقم (34 يعني 34%). لو الخانة فاضية أو شرطة يبقى null.
+- packs = الكمية من عمود «الكمية» أو «علب».
+- expiry = تاريخ الصلاحية زي ما هو مطبوع، حتى لو يوم/شهر/سنة.
+- supplier = اسم الشركة المطبوع أعلى الفاتورة. مش أول صنف في الجدول.
+- خانة الاسم نص عربي فقط، ممنوع تحط فيها رقم أو سعر.
+تحقق: الإجمالي في الفاتورة لازم يساوي السعر × الكمية − الخصم. لو مش متساوي راجع الأعمدة اللي اخترتها.
 قواعد: لا تخترع سطراً غير موجود. لو خانة مش موجودة سيبها null. الأرقام أرقام لاتينية بدون فواصل. تاريخ الصلاحية زي ما هو مكتوب.`;
 
 /** The whole answer the app draws: what the model read, what each line most
