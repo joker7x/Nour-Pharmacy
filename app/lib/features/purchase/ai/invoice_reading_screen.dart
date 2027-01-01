@@ -74,14 +74,19 @@ class _AiInvoiceReadingScreenState
     final client = ref.read(aiInvoiceClientProvider);
     final input = widget.input;
     final reading = switch (input) {
-      AiInvoicePhoto(:final bytes, :final mime, :final fields) =>
-        await client.readPhoto(
-          token: token,
-          bytes: bytes,
-          mime: mime,
-          fields: fields,
-          names: await nameColumn(Uint8List.fromList(bytes)),
-        ),
+      AiInvoicePhoto(:final bytes, :final mime, :final fields) => await () async {
+          // One decode, two copies: the page small enough to upload quickly and
+          // its name column. What leaves the shop is a fifth of what the camera
+          // wrote.
+          final prepared = await preparePhoto(Uint8List.fromList(bytes));
+          return client.readPhoto(
+            token: token,
+            bytes: prepared['photo'] ?? bytes,
+            mime: mime,
+            fields: fields,
+            names: prepared['names'],
+          );
+        }(),
       AiInvoiceVoice(:final bytes) =>
         await client.readVoice(token: token, bytes: bytes),
       AiInvoiceWords(:final text, :final fields) =>

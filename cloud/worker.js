@@ -715,7 +715,17 @@ async function handle(request, env) {
       if (image) {
         const mime = typeof body.mime === 'string' ? body.mime : 'image/jpeg';
         const asked = Date.now();
-        const read = await readInvoiceImage(env, image, mime, promptFor(body.fields));
+        // The numbers and the names are two questions about the same page and
+        // neither needs the other's answer, so they are asked at the same time:
+        // two readings side by side take one reading's wait, not two.
+        const namesAsk = namesImage
+          ? readImage(env, { base64: namesImage, mime: typeof body.mime === 'string' ? body.mime : 'image/jpeg', prompt: NAMES_PROMPT })
+            .catch(() => ({ text: '', provider: '', note: 'names failed' }))
+          : Promise.resolve(null);
+        const [read, namesRead] = await Promise.all([
+          readInvoiceImage(env, image, mime, promptFor(body.fields)),
+          namesAsk,
+        ]);
         peek = String(read.text || '');
         raw = readJson(read.text);
         reading_model = read.provider || '';
@@ -739,9 +749,8 @@ async function handle(request, env) {
         // numbers keep the answer the whole page gave; only the names are
         // replaced, and only when the two readings agree on how many lines
         // there are — sixteen names against sixteen rows, or nothing.
-        if (raw && namesImage) {
+        if (raw && namesRead) {
           try {
-            const namesRead = await readImage(env, { base64: namesImage, mime: typeof body.mime === 'string' ? body.mime : 'image/jpeg', prompt: NAMES_PROMPT });
             const names = cleanNames(readJson(namesRead.text));
             const rows = Array.isArray(raw?.lines) ? raw.lines : [];
             if (names.length && names.length === rows.length) {

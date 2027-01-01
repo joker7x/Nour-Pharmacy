@@ -99,10 +99,12 @@ class AiInvoiceClient {
       return const InvoiceFailed('السيرفر خد وقت أطول من اللازم. جرّب تاني.');
     } on SocketException {
       return const InvoiceFailed(_offline);
-    } on http.ClientException {
-      return const InvoiceFailed(_offline);
     } on HandshakeException {
       return const InvoiceFailed(_offline);
+    } on http.ClientException {
+      // The line dropped mid-request. It is not «مفيش نت»: the phone had a
+      // network and the request was on its way.
+      return const InvoiceFailed('الاتصال بالسيرفر اتقطع قبل ما يرد. جرّب تاني.');
     }
 
     Map<String, dynamic> answer;
@@ -116,6 +118,13 @@ class AiInvoiceClient {
     }
 
     final heard = answer['heard']?.toString() ?? '';
+    if (response.statusCode >= 500) {
+      // The server gave up or ran out of time: telling him his network is down
+      // sends him looking in the wrong place.
+      return InvoiceFailed(
+          'السيرفر خد وقت أطول من اللازم (${response.statusCode}). جرّب تاني بعد لحظات.',
+          heard: heard);
+    }
     if (response.statusCode >= 400) {
       return InvoiceFailed(_messageFor(answer['error']?.toString()), heard: heard);
     }
