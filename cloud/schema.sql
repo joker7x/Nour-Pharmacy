@@ -101,3 +101,47 @@ CREATE TABLE IF NOT EXISTS aliases (
   PRIMARY KEY (shop_id, item_id, alias_normalized)
 );
 CREATE INDEX IF NOT EXISTS aliases_lookup ON aliases(shop_id, alias_normalized);
+
+-- --- the chat inside the app ---------------------------------------------
+-- One thread per shop, the messages in it, and the invoice the chat is working
+-- on. The invoice lives here, not on the phone: every count and every pound is
+-- computed from these lines on the way out, so two screens can never disagree.
+
+CREATE TABLE IF NOT EXISTS chat_threads (
+  id         TEXT PRIMARY KEY,
+  shop_id    TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chat_threads_shop ON chat_threads(shop_id, updated_at);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id         TEXT PRIMARY KEY,
+  thread_id  TEXT NOT NULL,
+  shop_id    TEXT NOT NULL,
+  role       TEXT NOT NULL,          -- user | assistant
+  kind       TEXT NOT NULL,          -- text | photo | card | note
+  body       TEXT NOT NULL DEFAULT '',
+  data       TEXT,                   -- the card, as JSON
+  status     TEXT NOT NULL,          -- queued | delivered | failed | answered
+  seq        INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  replied_at TEXT
+);
+CREATE INDEX IF NOT EXISTS chat_messages_thread ON chat_messages(thread_id, seq);
+
+CREATE TABLE IF NOT EXISTS chat_drafts (
+  thread_id  TEXT PRIMARY KEY,
+  shop_id    TEXT NOT NULL,
+  state      TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- The same answer delivered twice is one answer: the reply endpoint is a GET
+-- behind a token, and a link opened again must not double a discount.
+CREATE TABLE IF NOT EXISTS chat_replies (
+  message_id TEXT NOT NULL,
+  reply_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (message_id, reply_hash)
+);

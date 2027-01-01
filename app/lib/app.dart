@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pharma_core/pharma_core.dart';
 
+import 'features/chat/chat_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/inventory/inventory_screen.dart';
 import 'features/inventory/item_edit_screen.dart';
@@ -101,6 +102,13 @@ GoRouter buildRouter({String initial = '/home'}) => GoRouter(
       builder: (_, __) => BackScope(
         back: '/purchase',
         child: const PurchaseArchiveScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/chat',
+      builder: (_, __) => BackScope(
+        back: '/purchase',
+        child: const ChatScreen(),
       ),
     ),
     GoRoute(

@@ -289,6 +289,18 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                     ),
                   ),
                   const SizedBox(width: 4),
+                  // The chat: the invoice opened from a photograph, matched
+                  // line by line, and edited by talking to it.
+                  InkWell(
+                    onTap: () => context.push('/chat'),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(Icons.forum_rounded,
+                          size: 22, color: palette.ink),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   // The invoice read from a photo or a voice note instead of
                   // typed line by line.
                   InkWell(

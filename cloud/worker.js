@@ -8,6 +8,7 @@
 
 import { EXTRACT_PROMPT, NAMES_PROMPT, buildInvoice, readJson, promptFor, aliasKeys, normalizeAr, cleanNames } from './ai_invoice.js';
 import { readImage, readText, transcribe } from './providers.js';
+import { applyIntent, chatEmail, choiceCard, draftFromReading, draftTotals, firstChoice, invoiceCard, readReplyData, resultCard, sendChatEmail } from './chat.js';
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -347,7 +348,95 @@ async function parseInvoiceWords(env, text) {
   return answer;
 }
 
-async function handle(request, env) {
+
+// --- chat: the thread, its messages, and the invoice it works on ----------
+
+async function chatThread(env, shopId, threadId) {
+  if (threadId) {
+    const row = await env.DB.prepare(
+      'SELECT * FROM chat_threads WHERE id = ? AND shop_id = ?').bind(String(threadId), shopId).first();
+    if (row) return row;
+  }
+  const latest = await env.DB.prepare(
+    'SELECT * FROM chat_threads WHERE shop_id = ? ORDER BY updated_at DESC LIMIT 1').bind(shopId).first();
+  if (latest) return latest;
+  const id = 'thr_' + crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+  await env.DB.prepare(
+    'INSERT INTO chat_threads (id, shop_id, created_at, updated_at) VALUES (?, ?, ?, ?)')
+    .bind(id, shopId, now(), now()).run();
+  return { id, shop_id: shopId };
+}
+
+async function addMessage(env, threadId, shopId, { role, kind, text = '', data = null, status = 'sent' }) {
+  const id = 'msg_' + crypto.randomUUID().replace(/-/g, '').slice(0, 22);
+  const last = await env.DB.prepare(
+    'SELECT COALESCE(MAX(seq), 0) AS n FROM chat_messages WHERE thread_id = ?').bind(threadId).first();
+  const seq = Number(last?.n ?? 0) + 1;
+  await env.DB.prepare(
+    `INSERT INTO chat_messages (id, thread_id, shop_id, role, kind, body, data, status, seq, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(id, threadId, shopId, role, kind, text, data ? JSON.stringify(data) : null, status, seq, now()).run();
+  return { id, seq };
+}
+
+async function chatMessages(env, threadId, after = 0) {
+  const rows = await env.DB.prepare(
+    'SELECT * FROM chat_messages WHERE thread_id = ? AND seq > ? ORDER BY seq').bind(threadId, Number(after) || 0).all();
+  return (rows.results || []).map((row) => ({
+    id: row.id,
+    seq: row.seq,
+    role: row.role,
+    kind: row.kind,
+    text: row.body || '',
+    data: row.data ? JSON.parse(row.data) : null,
+    status: row.status,
+    at: row.created_at,
+  }));
+}
+
+async function chatDraft(env, threadId) {
+  const row = await env.DB.prepare(
+    'SELECT state FROM chat_drafts WHERE thread_id = ?').bind(threadId).first();
+  if (!row) return null;
+  try { return JSON.parse(row.state); } catch { return null; }
+}
+
+async function saveDraft(env, threadId, shopId, draft) {
+  await env.DB.prepare(
+    `INSERT INTO chat_drafts (thread_id, shop_id, state, updated_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(thread_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`)
+    .bind(threadId, shopId, JSON.stringify(draft), now()).run();
+}
+
+/** One reply from the shop's Instinct, or one choice he made himself, applied
+ *  to the invoice and written back as the messages the screen draws. */
+async function applyChatChange(env, threadId, shopId, { draft, intent, text = '' }) {
+  const written = [];
+  const beforeTotals = draftTotals(draft);
+  const applied = applyIntent(draft, intent);
+  await saveDraft(env, threadId, shopId, applied.draft);
+  if (text) {
+    written.push(await addMessage(env, threadId, shopId, { role: 'assistant', kind: 'text', text }));
+  }
+  written.push(await addMessage(env, threadId, shopId, {
+    role: 'assistant',
+    kind: 'card',
+    data: resultCard(applied.draft, {
+      diff: applied.diff,
+      actions: applied.actions,
+      before: beforeTotals.total,
+    }),
+  }));
+  const waiting = firstChoice(applied.draft);
+  if (waiting) {
+    written.push(await addMessage(env, threadId, shopId, {
+      role: 'assistant', kind: 'card', data: choiceCard(applied.draft, waiting),
+    }));
+  }
+  return { written, draft: applied.draft };
+}
+
+async function handle(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
 
@@ -522,9 +611,215 @@ async function handle(request, env) {
     return json({ ok: true, shopId: shop.id, phone: shop.phone });
   }
 
+  // --- the chat bridge ----------------------------------------------------
+  // His own Instinct answers here. A dedicated token, so a reply can be
+  // delivered by opening a link from the email itself.
+  //
+  // Two doors to the same answer: a GET whose words and JSON ride in the URL
+  // (one clickable line, nothing to assemble), and a POST that takes the same
+  // three things in a JSON body for an answer too long to be a URL. Both share
+  // one idempotency key, so an answer that arrives twice — a link opened
+  // again, a fetch retried — changes the invoice once.
+  if (path === '/v1/chat/reply') {
+    const fromQuery = {
+      token: url.searchParams.get('token') || '',
+      id: url.searchParams.get('id') || '',
+      text: url.searchParams.get('text') || '',
+      data: url.searchParams.get('data') || '',
+      json: url.searchParams.get('json') === '1',
+    };
+    let given = fromQuery;
+    if (request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      given = {
+        token: String(body.token ?? fromQuery.token ?? ''),
+        id: String(body.id ?? fromQuery.id ?? ''),
+        text: String(body.text ?? ''),
+        data: typeof body.data === 'string' ? body.data : JSON.stringify(body.data ?? ''),
+        json: body.json === true || fromQuery.json,
+      };
+    }
+    const wanted = env.BRIDGE_TOKEN || '';
+    if (!wanted || given.token !== wanted) return json({ ok: false, error: 'forbidden' }, 403);
+    const messageId = given.id.trim();
+    if (!messageId) return json({ ok: false, error: 'no_id' }, 400);
+    const text = given.text.trim();
+    const data = readReplyData(given.data);
+    const message = await env.DB.prepare('SELECT * FROM chat_messages WHERE id = ?').bind(messageId).first();
+    if (!message) return json({ ok: false, error: 'no_message' }, 404);
+    const shopId = message.shop_id || 'legacy';
+    const threadId = message.thread_id;
+
+    // The same answer twice is one answer: a link opened again, or a mail
+    // client that retried, must not double a discount.
+    const hash = await sha256(`${text}|${JSON.stringify(data)}`);
+    const seen = await env.DB.prepare(
+      'SELECT 1 AS x FROM chat_replies WHERE message_id = ? AND reply_hash = ?').bind(messageId, hash).first();
+    if (seen) {
+      return given.json
+        ? json({ ok: true, duplicate: true, messageId })
+        : new Response('OK 0', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    }
+    await env.DB.prepare('INSERT INTO chat_replies (message_id, reply_hash, created_at) VALUES (?, ?, ?)')
+      .bind(messageId, hash, now()).run();
+
+    const written = [];
+    let draft = await chatDraft(env, threadId);
+    const type = String(data.type || (Array.isArray(data.lines) ? 'invoice' : data.intent ? 'intent' : 'text'));
+    if (type === 'invoice' && Array.isArray(data.lines) && data.lines.length) {
+      // The lines are his reading of the page; the catalogue, the matches and
+      // the money are this shop's own, computed here and never sent back.
+      const catalog = await loadCatalog(env, shopId);
+      const vendors = await loadVendors(env, shopId);
+      const rows = data.lines.map((line) => ({
+        name: String(line?.name ?? ''),
+        name_page: '',
+        name_latin: String(line?.nameLatin ?? line?.name_latin ?? ''),
+        packs: line?.packs ?? null,
+        cost: line?.cost ?? null,
+        discount: line?.discount ?? null,
+        expiry: line?.expiry ?? null,
+        total: line?.total ?? null,
+        barcode: line?.barcode ?? null,
+      }));
+      const aliases = await loadAliases(env, shopId, [...new Set(rows.flatMap((line) => aliasKeys(line)))]);
+      const built = buildInvoice({ supplier: data.supplier || '', lines: rows }, { catalog, vendors, aliases });
+      draft = draftFromReading(built, { number: data.number || '', supplier: data.supplier || '' });
+      await saveDraft(env, threadId, shopId, draft);
+      if (text) written.push(await addMessage(env, threadId, shopId, { role: 'assistant', kind: 'text', text }));
+      written.push(await addMessage(env, threadId, shopId, {
+        role: 'assistant', kind: 'card', data: invoiceCard(draft),
+      }));
+      const waiting = firstChoice(draft);
+      if (waiting) {
+        written.push(await addMessage(env, threadId, shopId, {
+          role: 'assistant', kind: 'card', data: choiceCard(draft, waiting),
+        }));
+      }
+    } else if (type === 'intent' && draft) {
+      const applied = await applyChatChange(env, threadId, shopId, { draft, intent: data.intent || {}, text });
+      draft = applied.draft;
+      written.push(...applied.written);
+    } else if (text) {
+      written.push(await addMessage(env, threadId, shopId, { role: 'assistant', kind: 'text', text }));
+    }
+    await env.DB.prepare('UPDATE chat_messages SET status = ?, replied_at = ? WHERE id = ?')
+      .bind('answered', now(), messageId).run();
+    await env.DB.prepare('UPDATE chat_threads SET updated_at = ? WHERE id = ?').bind(now(), threadId).run();
+    const totals = draft ? draftTotals(draft) : null;
+    if (given.json) {
+      return json({ ok: true, threadId, messageId, messages: written.map((row) => row.id), totals });
+    }
+    // A short line a fetch can read without parsing anything.
+    return new Response(`OK ${written.length}`, {
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    });
+  }
+
   const device = await deviceFrom(request, env);
   if (!device) return json({ ok: false, error: 'unauthorized' }, 401);
   await env.DB.prepare('UPDATE devices SET last_seen = ? WHERE id = ?').bind(now(), device.id).run();
+
+  // --- chat: the screen in the app ---------------------------------------
+  if (path === '/v1/chat/thread' && request.method === 'GET') {
+    const shopId = device.shop_id || 'legacy';
+    const thread = await chatThread(env, shopId, url.searchParams.get('threadId'));
+    const messages = await chatMessages(env, thread.id, url.searchParams.get('after') || 0);
+    const draft = await chatDraft(env, thread.id);
+    return json({
+      ok: true,
+      threadId: thread.id,
+      messages,
+      draft: draft ? {
+        ...draftTotals(draft),
+        supplier: draft.supplier || '',
+        number: draft.number || '',
+        saved: Boolean(draft.saved),
+      } : null,
+      // What the screen needs to know to keep asking: a message he sent that
+      // has not been answered yet.
+      pending: messages.some((row) => row.role === 'user' && row.status !== 'answered' && row.status !== 'failed'),
+    });
+  }
+
+  if (path === '/v1/chat/send' && request.method === 'POST') {
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return json({ ok: false, error: 'bad_body' }, 400);
+    const shopId = device.shop_id || 'legacy';
+    const thread = await chatThread(env, shopId, body.threadId);
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    const image = typeof body.image === 'string' ? body.image : '';
+    const pick = body.pick && typeof body.pick === 'object' ? body.pick : null;
+    const action = typeof body.action === 'string' ? body.action : '';
+    if (image.length > MAX_B64) return json({ ok: false, error: 'too_big' }, 413);
+    if ([text, image, pick, action].filter(Boolean).length !== 1) {
+      return json({ ok: false, error: 'one_input' }, 400);
+    }
+
+    // A choice he made from a shortlist the server already showed him, or a
+    // save: nothing to read, nothing to wait for, the same second.
+    if (pick || action) {
+      const draft = await chatDraft(env, thread.id);
+      if (!draft) return json({ ok: false, error: 'no_draft' }, 409);
+      const intent = pick
+        ? { op: 'resolve', line: Number(pick.lineNo), itemId: pick.itemId }
+        : { op: action === 'undo' ? 'undo' : action === 'save' ? 'save' : 'none' };
+      const applied = await applyChatChange(env, thread.id, shopId, { draft, intent });
+      await env.DB.prepare('UPDATE chat_threads SET updated_at = ? WHERE id = ?').bind(now(), thread.id).run();
+      return json({
+        ok: true,
+        threadId: thread.id,
+        instant: true,
+        messages: applied.written.map((row) => row.id),
+        totals: draftTotals(applied.draft),
+      });
+    }
+
+    const kind = image ? 'photo' : 'text';
+    const message = await addMessage(env, thread.id, shopId, {
+      role: 'user', kind, text, status: 'queued',
+    });
+    await env.DB.prepare('UPDATE chat_threads SET updated_at = ? WHERE id = ?').bind(now(), thread.id).run();
+
+    // The email goes out after this answer is on its way: his screen never
+    // waits for a mail provider, and a send that fails is a status on the
+    // message, not a message that vanished.
+    const deliver = (async () => {
+      const shop = await env.DB.prepare('SELECT name, phone FROM shops WHERE id = ?').bind(shopId).first();
+      const base = url.origin;
+      const mail = chatEmail({
+        message: { id: message.id, kind, text },
+        threadId: thread.id,
+        shop: shop ? (shop.name || shop.phone) : '',
+        base,
+        token: env.BRIDGE_TOKEN || '',
+      });
+      const sent = await sendChatEmail(env, {
+        to: env.CHAT_TO_EMAIL || 'youvet-preview@mail.instinct.com',
+        from: env.CHAT_FROM_EMAIL || '',
+        fromName: shop?.name || 'Nour Pharmacy',
+        subject: mail.subject,
+        text: mail.text,
+        html: mail.html,
+        attachment: image ? { content: image, name: 'invoice.jpg' } : null,
+      });
+      await env.DB.prepare('UPDATE chat_messages SET status = ? WHERE id = ?')
+        .bind(sent.ok ? 'delivered' : 'failed', message.id).run();
+      if (!sent.ok) {
+        console.log('chat email failed', sent.error, (sent.detail || '').slice(0, 200));
+        await addMessage(env, thread.id, shopId, {
+          role: 'assistant',
+          kind: 'note',
+          text: 'الإيميل مش راجع من السيرفر',
+          data: { card: 'note', reason: sent.error },
+        });
+      }
+    })();
+    if (ctx && ctx.waitUntil) ctx.waitUntil(deliver);
+    else await deliver;
+
+    return json({ ok: true, threadId: thread.id, messageId: message.id, seq: message.seq, status: 'queued' });
+  }
 
   if (path === '/v1/logout' && request.method === 'POST') {
     // One phone is cut off, deliberately, and the other stays signed in.
@@ -955,9 +1250,9 @@ async function handle(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     try {
-      return await handle(request, env);
+      return await handle(request, env, ctx);
     } catch (error) {
       return json({ ok: false, error: String(error && error.message ? error.message : error) }, 500);
     }
