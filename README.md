@@ -1,13 +1,20 @@
-# تطبيق الصيدلية — pharmacy-app
+# نور فارما — BS Pharmacy
 
-A Flutter rewrite of Corely Desktop for the pharmacy counter, built on the same
-data model. This repository holds the sale and supplier-invoice flows end to
-end, on a local database, with the cloud outbox in place but not yet draining
-anywhere.
+**آخر نسخة: 0.9.101 (versionCode 4161)** · الكود: `c15c35e` · الـAPK:
+[`nour-0.9.101-2161-arm64.apk`](https://github.com/joker7x/Nour-Pharmacy/releases/download/v0.9.101/nour-0.9.101-2161-arm64.apk)
+(sha256 `8e653601d3ae68235336bdc346093a484db2294596cf8411eb9af09896aa0e7a`)
+
+A Flutter app for the pharmacy counter: selling, supplier invoices, and reading
+a supplier invoice from a photograph, a voice note or typed words. The source in
+this repository is the source each release was built from; the tag `vX.Y.Z`
+points at the commit that built that release.
 
 ```
 packages/pharma_core/   pure Dart: money, models, use cases, SQLite (drift), stores
-app/                    Flutter UI: home, sale, supplier invoice
+app/                    Flutter UI: counter, stock, supplier invoice, AI reading
+cloud/                  Cloudflare Worker + D1: sync, catalogue, invoice reading
+tools/                  build and measurement scripts
+signing/                the release key (never regenerate it)
 ```
 
 ## Run it
@@ -19,59 +26,39 @@ flutter run
 ```
 
 The app seeds a demo shelf on an empty database, so it opens with something to
-sell. It never connects to Neon.
+sell.
 
-## What is verified
+## What it does
 
-`packages/pharma_core` — 33 tests, analyzer clean:
-
-- money is integer piasters; `0.10 x 1000` is exactly `100.00`
-- strip price rounds to the piaster, a whole pack never drifts
-- the mockup sale: `175.00 + 24.00 + 46.00 = 245.00`, less `2.40`, `242.60`
-- the mockup supplier invoice: `620.00 + 330.60 + 408.00 + 255.00 = 1,613.60`,
-  72 boxes, `2,282.00` public, `113.60` over the `1,500.00` minimum
-- a sale bigger than the shelf is refused and changes nothing
-- selling 3 loose strips breaks a pack: 12 packs becomes 11 packs + 7 strips
-- the same ticket submitted twice leaves one ticket, one stock ledger and
-  unchanged stock — against real SQLite, and again after closing and reopening
-  the file
-- the same supplier invoice submitted twice receives stock once
-
-`app` — 2 tests: the home screen renders, and the sale controller prices the
-cart to `242.60` and saves it once.
+- **Counter**: cash sales only, integer piasters, strips break a pack, a replayed
+  sale is a no-op through the stock ledger.
+- **Supplier invoice**: whole boxes only, expiry as MM-YY, totals that must tie.
+- **AI invoice reading**: a photograph is read twice — the whole page for the
+  numbers, the name column cut out and enlarged for the names — and each line is
+  tied to the shop's own catalogue. A line that is not certain comes back as
+  «اختار» with a shortlist; nothing is written until he confirms.
+- **The shop's own dictionary**: the names the shop uses for its items
+  (`aliases`), learned from his picks and generated once per item, consulted
+  before any guessing.
+- **Sync**: the app mirrors to its own Cloudflare Worker and D1 database.
 
 ## Data model
 
-Tables, column names and the `lines` JSON documents mirror the cloud schema the
-desktop app writes (`db/cloud/schema.sql` in the DesktopCarly repo), so rows are
-readable by both apps:
+`packages/pharma_core` holds the tables and the `lines` JSON documents. Two
+decisions worth knowing:
 
-`items`, `vendors`, `shifts`, `pos_tickets`, `purchase_invoices`,
-`cash_movements`, plus two local-only tables: `stock_movements` (append-only
-ledger) and `sync_outbox`.
-
-Two deliberate differences from the desktop build:
-
-1. **Money is an integer of piasters** in the app and in SQLite, rendered as
-   `NUMERIC(12,2)` on the way to Postgres. The desktop stores floats, which is
-   where its rounding errors come from.
-2. **Stock is a ledger.** `items.stock_packs` is a cache of
-   `stock_movements`, and the ledger has a unique key on
-   `(ref_type, ref_id, item_id)`. That is what makes a replayed sale a no-op
-   instead of a double deduction.
-
-## Not built yet
-
-- the outbox does not drain: there is no transport to Neon in this repo, by
-  design, because nothing may write to production data
-- day close / shift report
-- label printing over ESC/POS to the XP-233B
-- pull sync and conflict resolution (`rev` is stored, the merge is not written)
-- the Arabic UI font: IBM Plex Sans Arabic is referenced by name and falls back
-  to the system face until the TTFs are added under `app/assets/fonts`
+1. **Money is an integer of piasters**, rendered as `NUMERIC(12,2)` on the way to
+   Postgres, so `0.10 x 1000` is exactly `100.00`.
+2. **Stock is a ledger.** `stock_movements` is append-only with a unique key on
+   `(ref_type, ref_id, item_id)`, and `items.stock_packs` is a cache of it. That
+   is what makes a replayed sale a no-op instead of a double deduction.
 
 ## Palette
 
-`app/lib/theme/tokens.dart` holds six complete palettes and one line,
-`const Palette kPalette = corely;`, that decides which one the app draws. The
-palette the pharmacist picks is a one-line change.
+`app/lib/theme/tokens.dart` holds the palettes and one line,
+`const Palette kPalette = corely;`, that decides which one the app draws.
+
+## Releases
+
+Every release is an APK built from the tagged commit, with its sha256 in the
+release notes. `master` is the only branch.
