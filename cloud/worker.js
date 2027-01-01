@@ -715,17 +715,15 @@ async function handle(request, env) {
       if (image) {
         const mime = typeof body.mime === 'string' ? body.mime : 'image/jpeg';
         const asked = Date.now();
-        // The numbers and the names are two questions about the same page and
-        // neither needs the other's answer, so they are asked at the same time:
-        // two readings side by side take one reading's wait, not two.
-        const namesAsk = namesImage
-          ? readImage(env, { base64: namesImage, mime: typeof body.mime === 'string' ? body.mime : 'image/jpeg', prompt: NAMES_PROMPT })
+        // Asked one after the other, not side by side: two readings at once
+        // against the same model took seventy seconds where the two in turn
+        // take thirty. The numbers first, because without them there is no
+        // invoice to name.
+        const read = await readInvoiceImage(env, image, mime, promptFor(body.fields));
+        const namesRead = namesImage
+          ? await readImage(env, { base64: namesImage, mime: typeof body.mime === 'string' ? body.mime : 'image/jpeg', prompt: NAMES_PROMPT })
             .catch(() => ({ text: '', provider: '', note: 'names failed' }))
-          : Promise.resolve(null);
-        const [read, namesRead] = await Promise.all([
-          readInvoiceImage(env, image, mime, promptFor(body.fields)),
-          namesAsk,
-        ]);
+          : null;
         peek = String(read.text || '');
         raw = readJson(read.text);
         reading_model = read.provider || '';
