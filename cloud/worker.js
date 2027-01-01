@@ -720,10 +720,6 @@ async function handle(request, env) {
         // take thirty. The numbers first, because without them there is no
         // invoice to name.
         const read = await readInvoiceImage(env, image, mime, promptFor(body.fields));
-        const namesRead = namesImage
-          ? await readImage(env, { base64: namesImage, mime: typeof body.mime === 'string' ? body.mime : 'image/jpeg', prompt: NAMES_PROMPT })
-            .catch(() => ({ text: '', provider: '', note: 'names failed' }))
-          : null;
         peek = String(read.text || '');
         raw = readJson(read.text);
         reading_model = read.provider || '';
@@ -743,33 +739,6 @@ async function handle(request, env) {
             reading_note = [reading_note, again.note].filter(Boolean).join('; ');
           }
         }
-        // A second reading of the names alone, from the cropped column. The
-        // numbers keep the answer the whole page gave; only the names are
-        // replaced, and only when the two readings agree on how many lines
-        // there are — sixteen names against sixteen rows, or nothing.
-        if (raw && namesRead) {
-          try {
-            const names = cleanNames(readJson(namesRead.text));
-            const rows = Array.isArray(raw?.lines) ? raw.lines : [];
-            if (names.length && names.length === rows.length) {
-              raw = {
-                ...raw,
-                lines: rows.map((line, i) => ({
-                  ...line,
-                  // The cropped column names the line; the whole page keeps the
-                  // dose and the shape the crop lost. Both are evidence.
-                  name: names[i].name || line.name,
-                  name_page: line.name,
-                  name_latin: names[i].nameLatin || line.name_latin,
-                })),
-              };
-            } else if (names.length) {
-              reading_note = [reading_note, `names ${names.length}/${rows.length}`].filter(Boolean).join('; ');
-            }
-          } catch (error) {
-            reading_note = [reading_note, 'names failed'].filter(Boolean).join('; ');
-          }
-        }
       } else {
         heard = audio ? await transcribeArabic(env, audio) : words;
         if (heard) raw = readJson(await parseInvoiceWords(env, heard));
@@ -787,18 +756,60 @@ async function handle(request, env) {
     }
     const catalog = await loadCatalog(env, shopId);
     const vendors = await loadVendors(env, shopId);
-    const keys = [...new Set((Array.isArray(raw?.lines) ? raw.lines : []).flatMap((line) => aliasKeys({
+    const aliasesFor = (lines) => loadAliases(env, shopId, [...new Set(lines.flatMap((line) => aliasKeys({
       name: String(line?.name ?? ''),
       nameLatin: String(line?.name_latin ?? ''),
-    })))];
-    const aliases = await loadAliases(env, shopId, keys).catch(() => new Map());
+    })))]).catch(() => new Map());
+    let aliases = await aliasesFor(Array.isArray(raw?.lines) ? raw.lines : []);
+    let draft = buildInvoice(raw, { catalog, vendors, aliases });
+    // The names are read a second time only when the first reading did not
+    // settle the page: a clean invoice costs one reading, and the slow second
+    // one is spent where it buys something. Six lines out of ten is the line
+    // between «the page was read» and «the page needs help».
+    const weakLines = (Array.isArray(raw?.lines) ? raw.lines : []).filter((line) => {
+      const name = String(line?.name ?? '').trim();
+      return name.length < 4 || !/[\u0600-\u06FF]{4,}|[A-Za-z]{4,}/.test(name);
+    }).length;
+    const weak = `${weakLines} of ${draft.counts.lines} names weak`;
+    const needsNames = weakLines > 0 || draft.counts.matched < Math.ceil(draft.counts.lines * 0.6);
+    if (namesImage && draft.counts.lines && needsNames) {
+      try {
+        const namesRead = await readImage(env, {
+          base64: namesImage,
+          mime: typeof body.mime === 'string' ? body.mime : 'image/jpeg',
+          prompt: NAMES_PROMPT,
+        });
+        const names = cleanNames(readJson(namesRead.text));
+        const rows = Array.isArray(raw?.lines) ? raw.lines : [];
+        if (names.length && names.length === rows.length) {
+          raw = {
+            ...raw,
+            lines: rows.map((line, i) => ({
+              ...line,
+              // The cropped column names the line; the whole page keeps the
+              // dose and the shape the crop lost. Both are evidence.
+              name: names[i].name || line.name,
+              name_page: line.name,
+              name_latin: names[i].nameLatin || line.name_latin,
+            })),
+          };
+          aliases = await aliasesFor(raw.lines);
+          draft = buildInvoice(raw, { catalog, vendors, aliases });
+          reading_note = [reading_note, 'names read twice: ' + weak].filter(Boolean).join('; ');
+        }
+      } catch (error) {
+        reading_note = [reading_note, 'names failed'].filter(Boolean).join('; ');
+      }
+    } else {
+      reading_note = [reading_note, 'one reading: names ' + weak].filter(Boolean).join('; ');
+    }
     return json({
       ok: true,
       heard,
       model: reading_model,
       provider: reading_model,
       note: reading_note,
-      ...buildInvoice(raw, { catalog, vendors, aliases }),
+      ...draft,
     });
   }
 

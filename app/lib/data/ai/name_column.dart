@@ -29,7 +29,10 @@ Map<String, Uint8List?> prepareSync(Uint8List bytes) {
         )
       : page;
   final photo = Uint8List.fromList(img.encodeJpg(small, quality: kPhotoQuality));
-  return {'photo': photo, 'names': columnOf(small)};
+  // The column is cut from the photograph itself, not from the shrunken copy:
+  // a name enlarged from a small copy is only a blurrier name, and the names
+  // are the whole reason the column is sent at all.
+  return {'photo': photo, 'names': columnOf(page)};
 }
 
 /// The right 45% of the width in an Arabic invoice is the name column, and
@@ -45,13 +48,15 @@ Uint8List? columnOf(img.Image page) {
       width: page.width - left,
       height: page.height,
     );
+    // One and a half times the original, which is a third more letters than
+    // the page and a quarter of the bytes of doubling it.
     final bigger = img.copyResize(
       column,
-      width: column.width * 2,
-      height: column.height * 2,
+      width: (column.width * 1.5).round(),
+      height: (column.height * 1.5).round(),
       interpolation: img.Interpolation.cubic,
     );
-    return Uint8List.fromList(img.encodeJpg(bigger, quality: 78));
+    return Uint8List.fromList(img.encodeJpg(bigger, quality: 80));
   } catch (_) {
     return null;
   }

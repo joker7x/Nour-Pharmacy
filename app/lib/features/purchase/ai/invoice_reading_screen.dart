@@ -38,6 +38,11 @@ class _AiInvoiceReadingScreenState
   Timer? _clock;
   int _seconds = 0;
 
+  /// What is actually being sent, once the phone has shrunk it. The preview
+  /// shows that copy and not the file he picked: it is the thing that has to be
+  /// readable, and it is the one that is known to decode.
+  Uint8List? _preview;
+
   @override
   void initState() {
     super.initState();
@@ -79,6 +84,10 @@ class _AiInvoiceReadingScreenState
           // its name column. What leaves the shop is a fifth of what the camera
           // wrote.
           final prepared = await preparePhoto(Uint8List.fromList(bytes));
+          final sent = prepared['photo'];
+          if (mounted && sent != null && sent.isNotEmpty) {
+            setState(() => _preview = sent);
+          }
           return client.readPhoto(
             token: token,
             bytes: prepared['photo'] ?? bytes,
@@ -133,15 +142,23 @@ class _AiInvoiceReadingScreenState
               if (photo is AiInvoicePhoto)
                 Container(
                   height: 200,
+                  width: double.infinity,
                   decoration: BoxDecoration(
                       color: palette.tint,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: palette.line)),
                   clipBehavior: Clip.antiAlias,
-                  child: Image.memory(
-                    Uint8List.fromList(photo.bytes),
-                    fit: BoxFit.contain,
-                  ),
+                  child: (_preview ?? Uint8List.fromList(photo.bytes)).isEmpty
+                      ? _noPreview(palette)
+                      : Image.memory(
+                          _preview ?? Uint8List.fromList(photo.bytes),
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                          // A photograph that will not draw is a bug, not a
+                          // blank box: say so instead of leaving him staring
+                          // at nothing.
+                          errorBuilder: (_, __, ___) => _noPreview(palette),
+                        ),
                 )
               else
                 Container(
@@ -268,6 +285,17 @@ class _AiInvoiceReadingScreenState
     );
   }
 }
+
+Widget _noPreview(Palette palette) => Center(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Text(
+          'الصورة مش ظاهرة على الشاشة، بس اللي اتبعت اتقرأ.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 11.5, color: palette.muted),
+        ),
+      ),
+    );
 
 class _Step extends StatelessWidget {
   const _Step({
