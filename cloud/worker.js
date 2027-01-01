@@ -786,10 +786,12 @@ async function handle(request, env) {
             ...raw,
             lines: rows.map((line, i) => ({
               ...line,
-              // The cropped column names the line; the whole page keeps the
-              // dose and the shape the crop lost. Both are evidence.
+              // The cropped column names the line, and it is the only name
+              // used: the page's own reading of a name that small is what was
+              // wrong in the first place, and keeping it beside the good one
+              // gave the reader two names to disagree about.
               name: names[i].name || line.name,
-              name_page: line.name,
+              name_page: names[i].name ? '' : line.name,
               name_latin: names[i].nameLatin || line.name_latin,
             })),
           };

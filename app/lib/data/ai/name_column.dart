@@ -48,15 +48,17 @@ Uint8List? columnOf(img.Image page) {
       width: page.width - left,
       height: page.height,
     );
-    // One and a half times the original, which is a third more letters than
-    // the page and a quarter of the bytes of doubling it.
+    // Doubled, which is what the reader needs: at one and a half the names came
+    // back as «ايبراكارد» and «ديلتافيد» where doubling read them right. The
+    // bytes are saved in the quality instead, where nothing is lost that the
+    // reader uses.
     final bigger = img.copyResize(
       column,
-      width: (column.width * 1.5).round(),
-      height: (column.height * 1.5).round(),
+      width: column.width * 2,
+      height: column.height * 2,
       interpolation: img.Interpolation.cubic,
     );
-    return Uint8List.fromList(img.encodeJpg(bigger, quality: 80));
+    return Uint8List.fromList(img.encodeJpg(bigger, quality: 72));
   } catch (_) {
     return null;
   }
