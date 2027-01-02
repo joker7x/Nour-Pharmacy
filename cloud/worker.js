@@ -8,7 +8,7 @@
 
 import { EXTRACT_PROMPT, NAMES_PROMPT, buildInvoice, readJson, promptFor, aliasKeys, normalizeAr, cleanNames } from './ai_invoice.js';
 import { readImage, readText, transcribe } from './providers.js';
-import { applyIntent, chatEmail, choiceCard, draftFromReading, draftTotals, firstChoice, invoiceCard, readReplyData, resultCard, sendChatEmail } from './chat.js';
+import { applyIntent, chatEmail, verifyReply, choiceCard, draftFromReading, draftTotals, firstChoice, invoiceCard, readReplyData, resultCard, sendChatEmail } from './chat.js';
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -254,6 +254,12 @@ async function applyOps(env, ops, deviceId, shopId) {
 // Base64 that a phone can send in one request without the worker choking on
 // it: a 6 MB photo or a long voice note, and no more.
 const MAX_B64 = 8_000_000;
+
+// What a reply may carry. The words of an answer, and the lines of a reading,
+// are small; anything larger is not an answer and is refused rather than
+// stored.
+const MAX_REPLY_TEXT = 8_000;
+const MAX_REPLY_DATA = 60_000;
 
 // The catalogue the matcher reads. The version number is the one the sync
 // already bumps, so a copy kept between requests is never older than the
@@ -627,6 +633,8 @@ async function handle(request, env, ctx) {
       text: url.searchParams.get('text') || '',
       data: url.searchParams.get('data') || '',
       json: url.searchParams.get('json') === '1',
+      t: url.searchParams.get('t') || '',
+      e: url.searchParams.get('e') || '',
     };
     let given = fromQuery;
     if (request.method === 'POST') {
@@ -635,18 +643,49 @@ async function handle(request, env, ctx) {
         token: String(body.token ?? fromQuery.token ?? ''),
         id: String(body.id ?? fromQuery.id ?? ''),
         text: String(body.text ?? ''),
-        data: typeof body.data === 'string' ? body.data : JSON.stringify(body.data ?? ''),
+        data: body.data == null
+          ? ''
+          : (typeof body.data === 'string' ? body.data : JSON.stringify(body.data)),
         json: body.json === true || fromQuery.json,
+        t: String(body.t ?? fromQuery.t ?? ''),
+        e: String(body.e ?? fromQuery.e ?? ''),
       };
     }
     const wanted = env.BRIDGE_TOKEN || '';
-    if (!wanted || given.token !== wanted) return json({ ok: false, error: 'forbidden' }, 403);
     const messageId = given.id.trim();
+    // Two ways in: the shop's own key (a person answering by hand) or the
+    // signature that was minted for this one message, which is all the email
+    // carries. Neither is spent by a refusal, and neither is ever logged.
+    let allowed = Boolean(wanted) && given.token === wanted;
+    if (!allowed && messageId) {
+      allowed = await verifyReply(wanted, messageId, given.t, given.e);
+    }
+    if (!allowed) return json({ ok: false, error: 'forbidden' }, 403);
     if (!messageId) return json({ ok: false, error: 'no_id' }, 400);
     const text = given.text.trim();
-    const data = readReplyData(given.data);
+    const rawData = String(given.data || '').trim();
+    // A reply has to say something. This endpoint is a GET behind a token in an
+    // email, so a link preview or a mail scanner that fetches the URL would
+    // otherwise write an empty answer into his thread. Nothing is written, and
+    // the token is not spent, when the call carries no answer.
+    if (!text && !rawData) return json({ ok: false, error: 'empty_reply' }, 400);
+    if (text.length > MAX_REPLY_TEXT || rawData.length > MAX_REPLY_DATA) {
+      return json({ ok: false, error: 'too_big' }, 413);
+    }
+    const data = readReplyData(rawData);
+    const hasData = data && typeof data === 'object' && Object.keys(data).length > 0;
+    // A `data` that was sent but did not parse is a mistake, not an empty
+    // answer: saying so beats writing half a reply.
+    if (rawData && !hasData) return json({ ok: false, error: 'bad_data' }, 400);
     const message = await env.DB.prepare('SELECT * FROM chat_messages WHERE id = ?').bind(messageId).first();
     if (!message) return json({ ok: false, error: 'no_message' }, 404);
+    // A reply answers something he asked. A card or a note is never the
+    // question, and an id from another thread is refused rather than followed.
+    if (message.role !== 'user') return json({ ok: false, error: 'not_a_question' }, 400);
+    const askedThread = (url.searchParams.get('thread') || '').trim();
+    if (askedThread && askedThread !== message.thread_id) {
+      return json({ ok: false, error: 'wrong_thread' }, 400);
+    }
     const shopId = message.shop_id || 'legacy';
     const threadId = message.thread_id;
 
@@ -787,12 +826,12 @@ async function handle(request, env, ctx) {
     const deliver = (async () => {
       const shop = await env.DB.prepare('SELECT name, phone FROM shops WHERE id = ?').bind(shopId).first();
       const base = url.origin;
-      const mail = chatEmail({
+      const mail = await chatEmail({
         message: { id: message.id, kind, text },
         threadId: thread.id,
         shop: shop ? (shop.name || shop.phone) : '',
         base,
-        token: env.BRIDGE_TOKEN || '',
+        secret: env.BRIDGE_TOKEN || '',
       });
       const sent = await sendChatEmail(env, {
         to: env.CHAT_TO_EMAIL || 'youvet-preview@mail.instinct.com',

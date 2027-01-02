@@ -442,6 +442,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (message.kind == 'photo') return _photoBubble(message);
     if (message.kind == 'note') return _noteBubble(message);
     if (message.kind == 'card') {
+      // A card with nothing in it is a blank bubble, and a blank bubble reads
+      // as the app being broken. The server refuses to write one; the screen
+      // refuses to draw one.
+      if (message.data == null) return const SizedBox.shrink();
       switch (message.card) {
         case 'invoice':
           return _InvoiceCard(
@@ -467,6 +471,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           return const SizedBox.shrink();
       }
     }
+    if (message.text.trim().isEmpty) return const SizedBox.shrink();
     return message.isUser ? _textBubble(message) : _assistantBubble(message);
   }
 

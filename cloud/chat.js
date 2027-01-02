@@ -240,17 +240,54 @@ export function resultCard(draft, { diff = [], actions = [], before = 0 } = {}) 
 
 // --- the email that carries one message to the shop's Instinct ------------
 
-export function replyUrl({ base, token, messageId }) {
-  // Complete and usable as it stands: opening it marks nothing and answers
-  // nothing, and the words are added by appending text= and data=.
-  return `${base}/v1/chat/reply?token=${encodeURIComponent(token)}&id=${encodeURIComponent(messageId)}&text=&data=`;
+const b64url = (bytes) =>
+  btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/** A reply link that is worth only the message it was made for, and only for
+ *  a day. The email travels; a key that opens one door is a different thing
+ *  from a key that opens the house. */
+export async function signReply(secret, messageId, expiresAt) {
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(String(secret)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signature = await crypto.subtle.sign(
+    'HMAC', key, new TextEncoder().encode(`${messageId}.${expiresAt}`));
+  return b64url(new Uint8Array(signature));
+}
+
+function sameString(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/** True when [t] is this shop's signature for [messageId] and [e] has not
+ *  passed. An expired or borrowed signature is a refusal, never a warning. */
+export async function verifyReply(secret, messageId, t, e, at = Date.now()) {
+  const expiry = Number(e || 0);
+  if (!secret || !messageId || !t || !expiry) return false;
+  if (expiry < at) return false;
+  const wanted = await signReply(secret, messageId, expiry);
+  return sameString(wanted, String(t));
+}
+
+export const REPLY_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** The one line in the email: complete, scoped to this message, and good for
+ *  a day. Opening it with no words writes nothing. */
+export async function replyUrl({ base, secret, messageId, ttl = REPLY_TTL_MS }) {
+  const expires = Date.now() + ttl;
+  const signature = await signReply(secret, messageId, expires);
+  return `${base}/v1/chat/reply?id=${encodeURIComponent(messageId)}` +
+    `&t=${signature}&e=${expires}&text=&data=`;
 }
 
 /** The message the shop's Instinct receives. Short, and machine-readable. */
-export function chatEmail({ message, threadId, shop, base, token }) {
+export async function chatEmail({ message, threadId, shop, base, secret, ttl }) {
   const id = message.id;
   const isPhoto = message.kind === 'photo';
-  const url = replyUrl({ base, token, messageId: id });
+  const url = await replyUrl({ base, secret, messageId: id, ttl });
+  const hours = Math.round((ttl || REPLY_TTL_MS) / 3600000);
   const lines = [
     `NourChat v${CHAT_SCHEMA}`,
     `shop: ${shop || '—'}`,
@@ -260,10 +297,10 @@ export function chatEmail({ message, threadId, shop, base, token }) {
     `text: ${message.text || ''}`,
     isPhoto ? 'image: attached (the invoice photograph)' : 'image: none',
     '',
-    'Reply — open this line, or append &text=...&data=... to it:',
+    `Reply — open this line, or append &text=...&data=... to it (valid ${hours}h, this message only):`,
     url,
-    'Reply, when the answer is too long for a URL (same key, same result):',
-    `POST ${base}/v1/chat/reply  {"token":"<BRIDGE_TOKEN>","id":"${id}","text":"...","data":{...}}`,
+    'Reply, when the answer is too long for a URL (same message, same result):',
+    `POST ${base}/v1/chat/reply  {"id":"${id}","t":"<t from the line above>","e":<e from the line above>,"text":"...","data":{...}}`,
     'A successful reply answers with one plain line: OK <n>.',
     '',
     'data, one of (JSON; the GET carries it base64url-encoded, the POST as an object):',
@@ -274,11 +311,7 @@ export function chatEmail({ message, threadId, shop, base, token }) {
   ];
   const text = lines.join('\n');
   const html = `<div dir="rtl" style="font:14px/1.7 -apple-system,Segoe UI,sans-serif;white-space:pre-wrap">${escapeHtml(text)}</div>`;
-  return {
-    subject: `[NourChat] ${id}`,
-    text,
-    html,
-  };
+  return { subject: `[NourChat] ${id}`, text, html };
 }
 
 function escapeHtml(text) {
